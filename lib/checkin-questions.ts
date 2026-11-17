@@ -6,6 +6,7 @@
 // lib/strings/patientHome.ts — so a new question id needs a key there too.
 
 import type { MonitoringTier, RiskTier } from '../types/database'
+import { hasMemoryDifficulty } from './cognition'
 
 export interface CheckinQuestion {
   id: string
@@ -122,7 +123,7 @@ export function shouldSkipCheckin(context: {
   cognitiveStatus?: string | null
 }): boolean {
   return (
-    context.cognitiveStatus === 'impaired' ||
+    hasMemoryDifficulty(context.cognitiveStatus) ||
     // Stored condition names vary in case ("Dementia" from the options table).
     (context.chronicIllnesses ?? []).some((c) => /dementia|alzheimer/i.test(c))
   )

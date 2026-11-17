@@ -8,7 +8,8 @@
 
 export type UserRole = 'patient' | 'caregiver'
 export type MobilityStatus = 'walks' | 'wheelchair' | 'bedbound'
-export type CognitiveStatus = 'normal' | 'impaired'
+/** 'severe' = "Significant difficulty" (17 Nov 2026); check with hasMemoryDifficulty(). */
+export type CognitiveStatus = 'normal' | 'impaired' | 'severe'
 // Legacy risk tier - kept for backward compatibility during migration
 export type RiskTier = 'low' | 'medium' | 'high'
 // New monitoring tier system: 1=Weekly, 2=Every 48hrs, 3=Daily

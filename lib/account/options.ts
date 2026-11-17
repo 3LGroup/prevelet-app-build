@@ -21,7 +21,7 @@ export interface Choice<V extends string = string> {
 
 export const GENDERS: Gender[] = ['male', 'female', 'other', 'not_specified']
 export const MOBILITY: MobilityStatus[] = ['walks', 'wheelchair', 'bedbound']
-export const COGNITIVE: CognitiveStatus[] = ['normal', 'impaired']
+export const COGNITIVE: CognitiveStatus[] = ['normal', 'impaired', 'severe']
 export const ACTIVITY: ActivityLevel[] = ['low', 'moderate', 'active']
 export const SHARING: SharingIntent[] = ['personal', 'with_caregiver']
 export const PURPOSES: MonitoringPurpose[] = ['condition', 'prevention']
@@ -53,10 +53,10 @@ export const mobilityChoices = (): Choice<MobilityStatus>[] =>
   MOBILITY.map((value) => ({ value, label: mobilityLabel(value) }))
 
 export const cognitiveChoices = (): Choice<CognitiveStatus>[] =>
-  COGNITIVE.map((value) => ({ value, label: cognitiveLabel(value), description: t(`acct.cognitive_${value}Desc`) }))
+  COGNITIVE.map((value) => ({ value, label: cognitiveLabel(value) }))
 
 export const activityChoices = (): Choice<ActivityLevel>[] =>
-  ACTIVITY.map((value) => ({ value, label: activityLabel(value), description: t(`acct.activity_${value}Desc`) }))
+  ACTIVITY.map((value) => ({ value, label: activityLabel(value) }))
 
 export const sharingChoices = (): Choice<SharingIntent>[] =>
   SHARING.map((value) => ({ value, label: sharingLabel(value), description: t(`acct.sharing_${value}Desc`) }))

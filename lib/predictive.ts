@@ -20,6 +20,7 @@ import type {
 import { calculateAge } from './risk-engine'
 import { glucoseStatus } from './glucose'
 import { t } from './i18n'
+import { hasMemoryDifficulty } from './cognition'
 
 export type RiskLevel = 'low' | 'medium' | 'high'
 
@@ -119,7 +120,7 @@ export function analyzePatient(input: PredictiveInput): PredictiveAnalysis {
   if (nightMoving) { fallScore += 1; addFall('Active at night (wandering risk)', t('common.predActiveAtNight')) }
   const lowBP = ordered.some((r) => r.systolic != null && r.systolic < 95)
   if (lowBP) { fallScore += 1; addFall('Low blood-pressure episodes (dizziness risk)', t('common.predLowBpEpisodes')) }
-  if (patient.cognitive_status === 'impaired') { fallScore += 1; addFall('Cognitive impairment', t('common.predCognitiveImpairment')) }
+  if (hasMemoryDifficulty(patient.cognitive_status)) { fallScore += 1; addFall('Cognitive impairment', t('common.predCognitiveImpairment')) }
   const fallRisk = { level: levelFromScore(fallScore), score: fallScore, factors: fallFactorsShown }
 
   // ---- Health-risk prediction ----

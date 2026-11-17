@@ -26,6 +26,7 @@ import type {
   MonitoringTier,
 } from '../types/database'
 import { t } from './i18n'
+import { hasMemoryDifficulty } from './cognition'
 
 // ============================================
 // EVENT CONFIGURATION
@@ -440,7 +441,7 @@ export function getCheckInFrequencyLabel(tier: MonitoringTier): string {
 export interface InitialRiskInput {
   dateOfBirth: string | null
   mobilityStatus: 'walks' | 'wheelchair' | 'bedbound' | null
-  cognitiveStatus: 'normal' | 'impaired' | null
+  cognitiveStatus: 'normal' | 'impaired' | 'severe' | null
   bloodThinner: boolean
   dialysis: boolean
   chronicIllnesses: string[]
@@ -503,7 +504,7 @@ export function calculateInitialRisk(input: InitialRiskInput): InitialRiskResult
     default: breakdown.mobility = 0
   }
 
-  if (input.cognitiveStatus === 'impaired') breakdown.cognitive = 3
+  if (hasMemoryDifficulty(input.cognitiveStatus)) breakdown.cognitive = 3
   if (input.bloodThinner) breakdown.bloodThinner = 2
   if (input.dialysis) breakdown.dialysis = 2
 
@@ -678,7 +679,7 @@ export function evaluateBraceletReading(
   }
 
   // Patient outside with cognitive impairment
-  if (reading.location === 'outside' && patient.cognitive_status === 'impaired') {
+  if (reading.location === 'outside' && hasMemoryDifficulty(patient.cognitive_status)) {
     alerts.push({
       severity: 'medium',
       reason: 'Patient with cognitive impairment is outside',
