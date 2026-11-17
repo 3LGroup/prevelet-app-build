@@ -1,0 +1,61 @@
+/**
+ * Lab trends, built to the founder's Lab trend SFDA note and Engineering rules
+ * (Nov 2026). A trend is the same test, identified by its code, with the
+ * IDENTICAL recorded unit string, ordered by specimen date, from imported reports
+ * only, and only when there are at least two dated numeric results. Nothing is
+ * converted, combined or interpreted: no labels, directions, risk or advice.
+ *
+ * Off until SFDA confirms the display and the founder says so. Pure, so
+ * `npm test` covers every rule.
+ */
+import type { LabResultLike } from './labTemplate'
+
+/** Switched on only on the founder's word, after SFDA's answer. */
+export const LAB_TREND_ENABLED = false
+
+/** At least this many dated numeric results before a trend is drawn. */
+export const TREND_MIN_POINTS = 2
+
+export interface TrendPoint {
+  /** The specimen date, YYYY-MM-DD. */
+  day: string
+  value: number
+  resultId: string
+  reportId: string
+}
+
+export interface TrendSeries {
+  code: string
+  name: string
+  /** Exactly as the laboratory printed it. */
+  unit: string
+  points: TrendPoint[]
+}
+
+const usable = (r: LabResultLike) =>
+  r.readable && r.value_num != null && Number.isFinite(Number(r.value_num)) && !!r.unit?.trim() && !!r.collected_on
+
+/**
+ * The trend for one result: every comparable result (this one included) from
+ * imported reports, oldest first. Null when there are fewer than two.
+ */
+export function trendFor(target: LabResultLike, all: LabResultLike[], importedReportIds: ReadonlySet<string>): TrendSeries | null {
+  if (!usable(target) || !importedReportIds.has(target.report_id)) return null
+  const seen = new Set<string>()
+  const points: TrendPoint[] = []
+  for (const r of [target, ...all]) {
+    if (seen.has(r.id)) continue
+    seen.add(r.id)
+    if (!usable(r) || !importedReportIds.has(r.report_id)) continue
+    if (r.analyte_code !== target.analyte_code || r.unit !== target.unit) continue
+    points.push({ day: String(r.collected_on).slice(0, 10), value: Number(r.value_num), resultId: r.id, reportId: r.report_id })
+  }
+  if (points.length < TREND_MIN_POINTS) return null
+  points.sort((a, b) => a.day.localeCompare(b.day) || a.resultId.localeCompare(b.resultId))
+  return { code: target.analyte_code, name: target.analyte_name, unit: target.unit as string, points }
+}
+
+/** A trend for each result of a report that has one, in the report's order. */
+export function trendsForReport(results: LabResultLike[], history: LabResultLike[], importedReportIds: ReadonlySet<string>): TrendSeries[] {
+  return results.map((r) => trendFor(r, history, importedReportIds)).filter((s): s is TrendSeries => s !== null)
+}

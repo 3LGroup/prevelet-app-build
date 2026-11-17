@@ -1,0 +1,68 @@
+/**
+ * Strings for File 06 V1 response guidance — "cv1.<band>" (lib/clinical/v1Rules.ts).
+ *
+ * Tone: calm, proportionate, unambiguous. Clear formal Arabic — no colloquial
+ * warmth in clinical guidance. Wrist values are ESTIMATES and say so. Never a
+ * diagnosis; emergency advice only where symptoms warrant it (Call 997).
+ */
+export const en: Record<string, string> = {
+  'cv1.hr_130_149': 'Your resting heart rate is higher than expected. Rest for a few minutes and notice how you feel. If you feel unwell, contact your doctor.',
+  'cv1.hr_150_189': 'Your heart rate is very fast while resting. Sit down and rest. If you have chest pain, shortness of breath, dizziness or fainting, call 997.',
+  'cv1.hr_190': 'Your heart rate reading is extremely fast. Sit down and rest now. If you have chest pain, shortness of breath, dizziness or fainting, call 997. If it continues, seek medical care.',
+  'cv1.hr_40_49': 'Your resting heart rate is lower than expected. If this is new, or you feel dizzy, weak or faint, contact your doctor.',
+  'cv1.hr_below_40': 'Your heart rate reading is very slow. If you feel dizzy, faint, confused or short of breath, call 997.',
+  'cv1.hrex_190_199': 'Your heart rate is very high for this activity. Slow down or pause and rest.',
+  'cv1.hrex_200': 'Your heart rate is extremely high. Stop exercising and rest. If you have chest pain, dizziness or shortness of breath, call 997.',
+  'cv1.bp_160': 'Your estimated blood pressure is high. Rest for a few minutes and notice how you feel. A validated upper-arm cuff reading can confirm it.',
+  'cv1.bp_180': 'Your estimated blood pressure is very high. Confirm it with a validated upper-arm cuff and seek prompt medical review. If you have chest pain, shortness of breath, weakness, or changes in vision or speech, call 997.',
+  'cv1.bp_low': 'Your estimated blood pressure is low. If you feel dizzy or faint, sit or lie down. If you faint or feel very unwell, call 997.',
+  'cv1.bp_repeat_high': 'Your estimated blood pressure has been above the usual range several times. Consider a proper blood pressure check with your doctor.',
+  'cv1.temp_38': 'Your skin temperature reading is raised. Wrist readings can differ from body temperature — confirm with a thermometer if you feel unwell.',
+  'cv1.temp_394': 'Your temperature reading is high. Confirm it with a thermometer and seek medical advice, especially if you feel unwell.',
+  'cv1.temp_below35': 'Your temperature reading is very low. Confirm it with a thermometer. If you feel very cold, confused or unwell, seek medical help now.',
+  'cv1.spo2_93': 'Your estimated oxygen level is slightly lower than expected. Confirm it if you are concerned.',
+  'cv1.spo2_89': 'Your estimated oxygen level is low. Confirm it with a reliable pulse oximeter and seek medical review.',
+  'cv1.spo2_88': 'Your estimated oxygen level is very low. If it is confirmed, or you are short of breath or feel unwell, seek urgent medical assessment or call 997.',
+  'cv1.glucose_below54': 'Your blood sugar is very low. If you can swallow safely, take fast-acting sugar now and recheck in 15 minutes. If you cannot swallow safely, feel confused or need help, call 997.',
+  'cv1.glucose_54_69': 'Your blood sugar is low. If you can swallow safely, take fast-acting sugar (such as juice or glucose tablets) and recheck in 15 minutes.',
+  'cv1.glucose_70_180': 'Saved to your history.',
+  'cv1.glucose_181_249': 'Saved. This reading is above 180 mg/dL and is included in your trends.',
+  'cv1.glucose_250': 'Your blood sugar is high. Drink water and recheck later. If you have a ketone-check plan, follow it.',
+  'cv1.glucose_300_recheck': 'Your blood sugar is very high. Recheck now. If it stays this high, follow your plan and seek medical advice.',
+  'cv1.glucose_300': 'Your blood sugar has stayed very high. Seek medical advice today. If you are vomiting, very drowsy or have trouble breathing, call 997.',
+  'cv1.glucose_historical': 'Saved for the time you entered. Earlier readings are added to your history and trends.',
+  'cv1.cgmMismatch': 'If how you feel does not match your sensor, check with a glucose meter.',
+  'cv1.estimated': 'Estimated',
+  'cv1.unverified': 'Rechecking this reading',
+}
+
+export const ar: Record<string, string> = {
+  'cv1.hr_130_149': 'نبض قلبك أثناء الراحة أعلى من المتوقع. استرح بضع دقائق ولاحظ كيف تشعر. إذا شعرت بتوعك، تواصل مع طبيبك.',
+  'cv1.hr_150_189': 'نبض قلبك سريع جدًا أثناء الراحة. اجلس واسترح. إذا شعرت بألم في الصدر أو ضيق في التنفس أو دوخة أو إغماء، اتصل بـ 997.',
+  'cv1.hr_190': 'قراءة نبض قلبك سريعة جدًا. اجلس واسترح الآن. إذا شعرت بألم في الصدر أو ضيق في التنفس أو دوخة أو إغماء، اتصل بـ 997. وإذا استمرت، اطلب الرعاية الطبية.',
+  'cv1.hr_40_49': 'نبض قلبك أثناء الراحة أقل من المتوقع. إذا كان هذا جديدًا، أو شعرت بدوخة أو ضعف أو إغماء، تواصل مع طبيبك.',
+  'cv1.hr_below_40': 'قراءة نبض قلبك بطيئة جدًا. إذا شعرت بدوخة أو إغماء أو تشوش أو ضيق في التنفس، اتصل بـ 997.',
+  'cv1.hrex_190_199': 'نبض قلبك مرتفع جدًا بالنسبة لهذا النشاط. خفّف من وتيرتك أو توقف واسترح.',
+  'cv1.hrex_200': 'نبض قلبك مرتفع للغاية. توقف عن التمرين واسترح. إذا شعرت بألم في الصدر أو دوخة أو ضيق في التنفس، اتصل بـ 997.',
+  'cv1.bp_160': 'ضغط دمك التقديري مرتفع. استرح بضع دقائق ولاحظ كيف تشعر. يمكن تأكيد القراءة بجهاز ضغط معتمد على أعلى الذراع.',
+  'cv1.bp_180': 'ضغط دمك التقديري مرتفع جدًا. أكّد القراءة بجهاز ضغط معتمد على أعلى الذراع واطلب مراجعة طبية عاجلة. إذا شعرت بألم في الصدر أو ضيق في التنفس أو ضعف أو تغيّر في الرؤية أو الكلام، اتصل بـ 997.',
+  'cv1.bp_low': 'ضغط دمك التقديري منخفض. إذا شعرت بدوخة أو إغماء، اجلس أو استلقِ. إذا فقدت الوعي أو شعرت بتوعك شديد، اتصل بـ 997.',
+  'cv1.bp_repeat_high': 'كان ضغط دمك التقديري أعلى من المعتاد عدة مرات. ننصحك بقياس ضغط الدم بشكل دقيق لدى طبيبك.',
+  'cv1.temp_38': 'قراءة حرارة الجلد مرتفعة. قد تختلف قراءات المعصم عن حرارة الجسم — أكّدها بميزان حرارة إذا شعرت بتوعك.',
+  'cv1.temp_394': 'قراءة الحرارة مرتفعة. أكّدها بميزان حرارة واطلب استشارة طبية، خاصة إذا شعرت بتوعك.',
+  'cv1.temp_below35': 'قراءة الحرارة منخفضة جدًا. أكّدها بميزان حرارة. إذا شعرت ببرد شديد أو تشوش أو توعك، اطلب المساعدة الطبية الآن.',
+  'cv1.spo2_93': 'مستوى الأكسجين التقديري أقل قليلًا من المتوقع. أكّده إذا كان لديك قلق.',
+  'cv1.spo2_89': 'مستوى الأكسجين التقديري منخفض. أكّده بجهاز قياس أكسجين موثوق واطلب مراجعة طبية.',
+  'cv1.spo2_88': 'مستوى الأكسجين التقديري منخفض جدًا. إذا تأكدت القراءة، أو شعرت بضيق في التنفس أو توعك، اطلب تقييمًا طبيًا عاجلًا أو اتصل بـ 997.',
+  'cv1.glucose_below54': 'مستوى السكر في دمك منخفض جدًا. إذا كنت تستطيع البلع بأمان، تناول سكرًا سريع المفعول الآن وأعد القياس بعد 15 دقيقة. إذا لم تستطع البلع بأمان أو شعرت بتشوش أو احتجت إلى مساعدة، اتصل بـ 997.',
+  'cv1.glucose_54_69': 'مستوى السكر في دمك منخفض. إذا كنت تستطيع البلع بأمان، تناول سكرًا سريع المفعول (مثل العصير أو أقراص الجلوكوز) وأعد القياس بعد 15 دقيقة.',
+  'cv1.glucose_70_180': 'تم الحفظ في سجلك.',
+  'cv1.glucose_181_249': 'تم الحفظ. هذه القراءة أعلى من 180 ملغ/دل وستُضاف إلى اتجاهاتك.',
+  'cv1.glucose_250': 'مستوى السكر في دمك مرتفع. اشرب الماء وأعد القياس لاحقًا. إذا كانت لديك خطة لفحص الكيتون، فاتبعها.',
+  'cv1.glucose_300_recheck': 'مستوى السكر في دمك مرتفع جدًا. أعد القياس الآن. إذا بقي مرتفعًا بهذا الشكل، اتبع خطتك واطلب استشارة طبية.',
+  'cv1.glucose_300': 'بقي مستوى السكر في دمك مرتفعًا جدًا. اطلب استشارة طبية اليوم. إذا كنت تتقيأ أو تشعر بنعاس شديد أو صعوبة في التنفس، اتصل بـ 997.',
+  'cv1.glucose_historical': 'تم الحفظ للوقت الذي أدخلته. تُضاف القراءات السابقة إلى سجلك واتجاهاتك.',
+  'cv1.cgmMismatch': 'إذا لم يتوافق شعورك مع قراءة المستشعر، تحقق باستخدام جهاز قياس السكر.',
+  'cv1.estimated': 'تقديري',
+  'cv1.unverified': 'جارٍ التحقق من هذه القراءة',
+}

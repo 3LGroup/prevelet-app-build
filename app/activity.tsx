@@ -1,0 +1,173 @@
+/**
+ * Activity (founder's concept video, 15 Nov 2026), opened from Home's Activity
+ * section:
+ *   Today's Activity · a ring for the share of the daily step goal, today's
+ *     steps, "Daily goal: n", Edit goal → slider → Save Goal (the person only;
+ *     saved on the account, patients.step_goal).
+ *   Activity Trends · Month / Week / Day bars; tap a bar to read it; the average
+ *     steps per recorded day.
+ * Steps only: the bands send no distance or active minutes yet, so those tiles
+ * stay hidden until they do (her sheet: they wait for the device data).
+ *
+ * One read of the server's vitals_history (reliable readings, hour buckets,
+ * 28 days = 672 rows, under the API's 1,000-row cap) feeds everything.
+ * A caregiver opens it with ?patientId= and sees the same, without Edit goal.
+ */
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { View, Pressable, RefreshControl, StyleSheet } from 'react-native'
+import { Screen, Card, AppText, Body, Footnote, Button, Segmented, iOS } from '../components/ui'
+import { ProgressRing } from '../components/ui/ProgressRing'
+import { GoalSlider } from '../components/activity/GoalSlider'
+import { StepBars, type Bar } from '../components/activity/StepBars'
+import { HomeSectionTitle } from '../components/home/HomeSectionTitle'
+import { useTargetPatient } from '../hooks/useTargetPatient'
+import { supabase } from '../lib/supabase'
+import { theme } from '../lib/theme'
+import { t, fmtDate, fmtTime } from '../lib/i18n'
+import { safeZone } from '../lib/insights/weekly'
+import { RANGE_LABEL_KEY } from '../lib/vitalsHistory'
+import {
+  STEP_GOAL_DEFAULT, averageDaily, clampGoal, dayBars, dayTotalsBars, goalProgress, localMidnight, stepsToday,
+  weekAverageBars, type StepRow,
+} from '../lib/activity'
+
+const RANGES = ['Month', 'Week', 'Day'] as const // her order
+const n = (v: number) => v.toLocaleString('en-US')
+
+export default function ActivityScreen() {
+  const { patient, viewer, refresh } = useTargetPatient()
+  const tz = safeZone(patient?.timezone)
+  const [rows, setRows] = useState<StepRow[] | null>(null)
+  const [range, setRange] = useState(1) // Week
+  const [selected, setSelected] = useState<number | null>(null)
+  const [editing, setEditing] = useState(false)
+  const goal = patient?.step_goal ?? STEP_GOAL_DEFAULT
+  const [draft, setDraft] = useState(goal)
+  const [saving, setSaving] = useState(false)
+  const [note, setNote] = useState('')
+  const [refreshing, setRefreshing] = useState(false)
+
+  const load = useCallback(async () => {
+    if (!patient?.id) return
+    const since = localMidnight(new Date(), tz, 27).toISOString()
+    const { data, error } = await supabase.rpc('vitals_history', {
+      p_patient: patient.id, p_since: since, p_bucket: '1 hour', p_origin: since,
+    })
+    if (error) console.warn('[activity] not loaded:', error.message)
+    setRows((data as StepRow[]) ?? [])
+  }, [patient?.id, tz])
+  useEffect(() => { load() }, [load])
+  useEffect(() => { setDraft(goal) }, [goal])
+
+  const now = new Date()
+  const today = rows ? stepsToday(rows, now, tz) : 0
+  const progress = goalProgress(today, goal)
+
+  const bars: Bar[] = useMemo(() => {
+    if (!rows) return []
+    const key = RANGES[range]
+    if (key === 'Day') {
+      return dayBars(rows, now, tz, localMidnight(now, tz)).map((b) => {
+        const time = fmtTime(new Date(b.start.getTime() + 2 * 3600e3), { hour: 'numeric', hour12: true })
+        return { key: b.start.toISOString(), label: time, value: b.value, a11y: t('ind.actBarDay', { time, n: n(b.value) }) }
+      })
+    }
+    if (key === 'Week') {
+      return dayTotalsBars(rows, now, tz, 7).map((b) => {
+        const day = fmtDate(b.start, { weekday: 'short' })
+        return { key: b.start.toISOString(), label: day, value: b.value, a11y: t('ind.actBarWeek', { day, n: n(b.value) }) }
+      })
+    }
+    return weekAverageBars(rows, now, tz).map((b) => {
+      const date = fmtDate(b.start, { day: 'numeric', month: 'short' })
+      return { key: b.start.toISOString(), label: date, value: b.value, a11y: t('ind.actBarMonth', { date, n: n(b.value) }) }
+    })
+  }, [rows, range, tz]) // eslint-disable-line react-hooks/exhaustive-deps
+  const sel = selected ?? bars.length - 1
+  const average = rows ? averageDaily(rows, now, tz, RANGES[range] === 'Month' ? 28 : 7) : null
+
+  const saveGoal = async () => {
+    if (!patient?.id) return
+    setSaving(true); setNote('')
+    const { error } = await supabase.from('patients').update({ step_goal: clampGoal(draft) }).eq('id', patient.id)
+    setSaving(false)
+    if (error) { setNote(t('ind.actSaveFailed')); return }
+    await refresh()
+    setEditing(false)
+    setNote(t('ind.actSaved'))
+  }
+
+  return (
+    <Screen back title={t('ind.vitalActivity')} ground="home"
+      refreshControl={<RefreshControl refreshing={refreshing} tintColor={iOS.label}
+        onRefresh={async () => { setRefreshing(true); await Promise.all([load(), refresh()]); setRefreshing(false) }} />}>
+      <View style={{ gap: 12 }}>
+        {/* Today's Activity */}
+        <Card>
+          <HomeSectionTitle>{t('ind.actToday')}</HomeSectionTitle>
+          <View style={styles.todayRow} accessible accessibilityLabel={`${n(today)} ${t('ind.actStepsToday')}. ${t('ind.actDailyGoal', { n: n(goal) })}. ${t('ind.actRingA11y', { pct: progress.pct })}`}>
+            <ProgressRing share={progress.share} label={`${progress.pct}%`} />
+            <View style={{ flex: 1, alignItems: 'flex-end' }}>
+              <AppText weight="600" style={styles.big}>{n(today)}</AppText>
+              <Body color={iOS.secondaryLabel}>{t('ind.actStepsToday')}</Body>
+              <Footnote color={iOS.secondaryLabel}>{t('ind.actDailyGoal', { n: n(goal) })}</Footnote>
+            </View>
+          </View>
+          <View style={styles.goalRow}>
+            {viewer === 'patient' && !editing ? (
+              <Pressable onPress={() => { setDraft(goal); setEditing(true); setNote('') }} accessibilityRole="button" style={styles.editPill}>
+                <AppText variant="subhead" weight="600" color={theme.brand.tintText}>{t('ind.actEditGoal')}</AppText>
+              </Pressable>
+            ) : <View />}
+            <Footnote color={iOS.secondaryLabel}>{t('ind.actGoalProgress')}</Footnote>
+          </View>
+          {editing ? (
+            <View style={styles.editor}>
+              <AppText weight="600" style={{ fontSize: 16, color: iOS.label, textAlign: 'right' }}>{t('ind.actGoalSteps', { n: n(draft) })}</AppText>
+              <GoalSlider value={draft} onChange={setDraft} label={t('ind.actGoalA11y')} />
+              <Button fullWidth onPress={saveGoal} disabled={saving}>{t('ind.actSaveGoal')}</Button>
+            </View>
+          ) : null}
+          {note ? <Footnote color={iOS.secondaryLabel} style={{ marginTop: 8 }} accessibilityLiveRegion="polite">{note}</Footnote> : null}
+        </Card>
+
+        {/* Activity Trends */}
+        <Card>
+          <HomeSectionTitle>{t('ind.actTrends')}</HomeSectionTitle>
+          <Segmented options={RANGES.map((r) => t(RANGE_LABEL_KEY[r]))} selectedIndex={range}
+            onChange={(i) => { setRange(i); setSelected(null) }} style={{ marginTop: 8 }} />
+          {rows && bars.some((b) => b.value > 0) ? (
+            <>
+              <StepBars bars={bars} selected={sel} onSelect={setSelected} />
+              <View style={styles.inspect}>
+                <AppText weight="600" style={{ fontSize: 16, color: iOS.label }}>{bars[sel] ? t('ind.actGoalSteps', { n: n(bars[sel].value) }) : ''}</AppText>
+                <Footnote color={iOS.secondaryLabel}>{t('ind.actSelectBar')}</Footnote>
+              </View>
+              {average != null ? (
+                <View style={styles.average}>
+                  <AppText weight="600" style={{ fontSize: 16, color: iOS.label }}>{t('ind.actAverage', { n: n(average) })}</AppText>
+                  <Footnote color={iOS.secondaryLabel}>{t('ind.actRecorded')}</Footnote>
+                </View>
+              ) : null}
+            </>
+          ) : (
+            <Body color={iOS.secondaryLabel} style={{ marginTop: 16 }}>{rows ? t('ind.activityNoData') : t('loading')}</Body>
+          )}
+        </Card>
+      </View>
+    </Screen>
+  )
+}
+
+const styles = StyleSheet.create({
+  todayRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 },
+  big: { fontSize: 32, lineHeight: 38, color: iOS.label },
+  goalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 },
+  editPill: {
+    minHeight: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center',
+    borderWidth: 1, borderColor: theme.surface.separator,
+  },
+  editor: { marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: iOS.fillSecondary, gap: 8 },
+  inspect: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 },
+  average: { marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: iOS.fillSecondary, alignItems: 'flex-end' },
+})

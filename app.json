@@ -1,0 +1,84 @@
+{
+  "expo": {
+    "name": "Prevelet",
+    "slug": "vitala",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "vitala",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "updates": {
+      "url": "https://u.expo.dev/63229abe-fd21-42f9-9002-cb155fecef8b",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
+    "runtimeVersion": "exposdk:54.0.0",
+    "splash": {
+      "image": "./assets/images/splash-mark.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1E1B4B"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.threelines.vivoracare",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Use Face ID to quickly and securely sign in to Prevelet",
+        "NSCameraUsageDescription": "Prevelet needs camera access for health documentation",
+        "NSLocationWhenInUseUsageDescription": "Prevelet captures your location when a fall is detected so caregivers can reach you quickly.",
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true
+      },
+      "buildNumber": "21"
+    },
+    "android": {
+      "package": "com.vitala.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#13273F"
+      },
+      "edgeToEdgeEnabled": true,
+      "permissions": [
+        "USE_BIOMETRIC",
+        "USE_FINGERPRINT",
+        "VIBRATE",
+        "RECEIVE_BOOT_COMPLETED",
+        "ACCESS_FINE_LOCATION",
+        "BLUETOOTH_SCAN",
+        "BLUETOOTH_CONNECT"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "react-native-ble-plx",
+        {
+          "isBackgroundEnabled": false,
+          "modes": [
+            "central"
+          ],
+          "bluetoothAlwaysPermission": "Aimura uses Bluetooth to connect to your health watch and read your vitals."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "63229abe-fd21-42f9-9002-cb155fecef8b"
+      }
+    },
+    "owner": "ai3lines"
+  }
+}

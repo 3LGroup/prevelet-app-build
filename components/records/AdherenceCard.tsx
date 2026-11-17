@@ -1,0 +1,99 @@
+/**
+ * "Medication adherence · this month" — Scheduled / On time / On-time
+ * adherence, with the explicit numerator and denominator (File 04 §05).
+ * Unconfirmed doses are never counted as missed. Opens My Medications.
+ */
+import React, { useCallback, useEffect, useState } from 'react'
+import { View, Pressable, StyleSheet, ActivityIndicator } from 'react-native'
+import { useRouter } from 'expo-router'
+import { AppText, ForwardChevron, Glass, iOS, iOSRadius as radius } from '../ui'
+import { supabase } from '../../lib/supabase'
+import { adherenceSummary, withScheduleHistory, type AdherenceSummary } from '../../lib/meds/doses'
+import { monthBounds } from '../../lib/records/summaries'
+import type { Medication, MedicationChange, MedicationLog } from '../../types/database'
+import { t } from '../../lib/i18n'
+
+export function AdherenceCard({ patientId, refreshKey = 0 }: { patientId: string; refreshKey?: number }) {
+  const router = useRouter()
+  const [sum, setSum] = useState<AdherenceSummary | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [loading, setLoading] = useState(true)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    const { from, to } = monthBounds()
+    const [meds, logs, changes] = await Promise.all([
+      supabase.from('medications').select('*').eq('patient_id', patientId),
+      supabase.from('medication_logs').select('*').eq('patient_id', patientId)
+        .gte('scheduled_time', new Date(from.getTime() - 864e5).toISOString())
+        .lt('scheduled_time', new Date(to.getTime() + 864e5).toISOString()),
+      // Schedule edits since the month began: past days keep the times in force then.
+      supabase.from('medication_changes').select('*').eq('patient_id', patientId)
+        .eq('change_type', 'schedule_changed').gte('effective_at', from.toISOString()),
+    ])
+    if (meds.error || logs.error) {
+      setFailed(true)
+    } else {
+      setFailed(false)
+      const history = withScheduleHistory((meds.data as Medication[]) ?? [], (changes.data as MedicationChange[]) ?? [])
+      setSum(adherenceSummary(history, (logs.data as MedicationLog[]) ?? [], from, to))
+    }
+    setLoading(false)
+  }, [patientId])
+
+  useEffect(() => { load() }, [load, refreshKey])
+
+  const pct = sum?.onTimePct
+  const stats = [
+    { label: t('rec.adhScheduled'), value: sum ? String(sum.scheduled) : '—' },
+    { label: t('rec.adhOnTime'), value: sum ? String(sum.onTime) : '—' },
+    { label: t('rec.adhPct'), value: pct != null ? `${pct}%` : '—' },
+  ]
+  const a11y = sum && sum.scheduled > 0
+    ? t('rec.adhA11y', { onTime: sum.onTime, scheduled: sum.scheduled, pct: pct ?? 0 })
+    : t('rec.adhTitle')
+
+  return (
+    <Pressable
+      onPress={() => router.push('/medical/medications' as any)}
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      accessibilityHint={t('rec.adhHint')}
+    >
+      <Glass material="thick" radius={radius.card} border={false} style={styles.card}>
+        <View style={styles.head}>
+          <AppText variant="headline" color={iOS.label} style={{ flex: 1 }}>{t('rec.adhTitle')}</AppText>
+          <ForwardChevron size={18} color={iOS.quaternary} />
+        </View>
+        {loading && !sum ? (
+          <ActivityIndicator color={iOS.secondaryLabel} style={{ marginVertical: 16 }} />
+        ) : failed ? (
+          <AppText variant="callout" color={iOS.secondaryLabel} style={{ marginTop: 8 }}>{t('rec.loadFailed')}</AppText>
+        ) : sum && sum.scheduled === 0 ? (
+          <AppText variant="callout" color={iOS.secondaryLabel} style={{ marginTop: 8 }}>{t('rec.adhNone')}</AppText>
+        ) : (
+          <View style={styles.stats}>
+            {stats.map((s, i) => (
+              <React.Fragment key={s.label}>
+                {i > 0 ? <View style={styles.divider} /> : null}
+                <View style={styles.stat}>
+                  <AppText variant="title2" color={iOS.label} style={{ fontVariant: ['tabular-nums'] }}>{s.value}</AppText>
+                  <AppText variant="subhead" color={iOS.secondaryLabel} center>{s.label}</AppText>
+                </View>
+              </React.Fragment>
+            ))}
+          </View>
+        )}
+        <AppText variant="subhead" color={iOS.secondaryLabel} style={{ marginTop: 10 }}>{t('rec.adhFootnote')}</AppText>
+      </Glass>
+    </Pressable>
+  )
+}
+
+const styles = StyleSheet.create({
+  card: { padding: 16 },
+  head: { flexDirection: 'row', alignItems: 'center', minHeight: 24 },
+  stats: { flexDirection: 'row', alignItems: 'stretch', marginTop: 12 },
+  stat: { flex: 1, alignItems: 'center' },
+  divider: { width: StyleSheet.hairlineWidth, backgroundColor: iOS.separator },
+})

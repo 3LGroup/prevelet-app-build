@@ -1,0 +1,194 @@
+/**
+ * Loads one patient's records for a reporting period and turns them into the
+ * physician export (lib/records/physicianReport.ts builds the HTML), then
+ * prints it to an A4 PDF and hands it to the share sheet.
+ *
+ * Only RELIABLE bracelet readings are read (quality = 'reliable'): unverified
+ * extremes and artefacts never reach a physician document. Check-ins are not read
+ * at all: the export excludes them.
+ */
+import { Platform } from 'react-native'
+import { supabase } from '../supabase'
+import type {
+  Patient, Medication, MedicationLog, MedicationChange, Encounter, HealthObservation, LabResult,
+} from '../../types/database'
+import {
+  buildReportHtml, computeReport,
+  type Period, type ReportSource, type BraceletRow, type LabReportRow,
+} from './physicianReport'
+import { resultDay } from './labTemplate'
+import { localDateKey } from '../dates'
+import { isImage, storedImageDataUri, RecordsError } from './files'
+
+const PAGE = 1000
+const MAX_ROWS = 50_000
+
+/** Page through a PostgREST query (the API returns at most 1000 rows a call). */
+async function all<T>(make: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
+  const out: T[] = []
+  for (let from = 0; from < MAX_ROWS; from += PAGE) {
+    const { data, error } = await make(from, from + PAGE - 1)
+    if (error) throw new RecordsError('read')
+    const rows = (data as T[]) ?? []
+    out.push(...rows)
+    if (rows.length < PAGE) break
+  }
+  return out
+}
+
+async function logoDataUri(): Promise<string | null> {
+  try {
+    const { Asset } = require('expo-asset') as typeof import('expo-asset')
+    const asset = Asset.fromModule(require('../../assets/images/brand-mark.png'))
+    await asset.downloadAsync()
+    if (Platform.OS === 'web') {
+      const blob = await (await fetch(asset.uri)).blob()
+      return await new Promise<string>((resolve, reject) => {
+        const r = new FileReader()
+        r.onload = () => resolve(String(r.result))
+        r.onerror = () => reject(r.error)
+        r.readAsDataURL(blob)
+      })
+    }
+    if (!asset.localUri) return null
+    const { File } = require('expo-file-system') as typeof import('expo-file-system')
+    return `data:image/png;base64,${await new File(asset.localUri).base64()}`
+  } catch (e) {
+    console.warn('[report] logo unavailable:', e)
+    return null
+  }
+}
+
+export async function loadReportSource(patient: Patient, period: Period, includeAttachments: boolean): Promise<ReportSource> {
+  const pid = patient.id
+  const fromIso = period.from.toISOString(), toIso = period.to.toISOString()
+
+  const [profile, bracelet, meds, logs, changes, reports, encounters, observations, results] = await Promise.all([
+    supabase.from('profiles').select('name, phone').eq('id', patient.profile_id).maybeSingle(),
+    all<BraceletRow>((a, b) => supabase.from('bracelet_readings')
+      .select('timestamp, heart_rate, spo2, body_temperature, steps, sleep_minutes')
+      .eq('patient_id', pid).eq('quality', 'reliable')
+      .gte('timestamp', fromIso).lt('timestamp', toIso).order('timestamp', { ascending: true }).range(a, b)),
+    supabase.from('medications').select('*').eq('patient_id', pid),
+    all<MedicationLog>((a, b) => supabase.from('medication_logs').select('*')
+      .eq('patient_id', pid).gte('scheduled_time', new Date(period.from.getTime() - 864e5).toISOString())
+      .lt('scheduled_time', new Date(period.to.getTime() + 864e5).toISOString()).range(a, b)),
+    supabase.from('medication_changes').select('*').eq('patient_id', pid).gte('effective_at', fromIso).lt('effective_at', toIso),
+    supabase.from('lab_reports').select('id, lab_name, report_date, created_at, file_name, file_path, mime_type, extraction_status').eq('patient_id', pid),
+    supabase.from('encounters').select('*').eq('patient_id', pid),
+    supabase.from('health_logs').select('*').eq('patient_id', pid).in('log_type', ['observation', 'symptom'])
+      .gte('created_at', fromIso).lt('created_at', toIso).order('created_at', { ascending: true }),
+    supabase.from('lab_results').select('*').eq('patient_id', pid).limit(2000),
+  ])
+  for (const r of [meds, changes, reports, encounters, observations, results]) {
+    if (r.error) throw new RecordsError('read')
+  }
+
+  const startKey = localDateKey(period.start)
+  const endKey = localDateKey(period.end)
+  const inPeriod = (day: string | null | undefined) => !!day && day >= startKey && day <= endKey
+
+  // Only the chosen period: a previous result outside it stays out of this file.
+  const labResults = ((results.data as LabResult[]) ?? []).filter((r) => inPeriod(resultDay(r)))
+  const usedReports = new Set(labResults.map((r) => r.report_id))
+  const reportRows = ((reports.data as (LabReportRow & { file_path: string | null })[]) ?? [])
+  const labReports = reportRows.filter((r) => usedReports.has(r.id) || inPeriod(r.report_date ?? r.created_at.slice(0, 10)))
+
+  const encounterRows = ((encounters.data as Encounter[]) ?? []).filter((e) =>
+    e.kind === 'emergency' ? (!!e.visit_at && new Date(e.visit_at) >= period.from && new Date(e.visit_at) < period.to)
+      : inPeriod(e.admitted_on) || inPeriod(e.discharged_on))
+
+  let attachments: ReportSource['attachments'] = null
+  if (includeAttachments) {
+    const images: { label: string; dataUri: string }[] = []
+    const documents: { label: string }[] = []
+    const items: { path: string; mime: string; label: string }[] = []
+    for (const r of labReports) {
+      const fp = (r as any).file_path as string | null
+      if (fp && r.mime_type) items.push({ path: fp, mime: r.mime_type, label: `Lab report ${r.id.slice(0, 8).toUpperCase()}${r.lab_name ? ` · ${r.lab_name}` : ''}${r.file_name ? ` · ${r.file_name}` : ''}` })
+    }
+    const seen = new Set<string>()
+    for (const e of encounterRows) {
+      if (!e.attachment_path || seen.has(e.attachment_path)) continue
+      seen.add(e.attachment_path)
+      const mime = /\.pdf$/i.test(e.attachment_path) ? 'application/pdf' : /\.png$/i.test(e.attachment_path) ? 'image/png' : 'image/jpeg'
+      items.push({ path: e.attachment_path, mime, label: `${e.kind === 'emergency' ? 'Emergency visit' : 'Hospital admission'}${e.attachment_name ? ` · ${e.attachment_name}` : ''}` })
+    }
+    for (const it of items) {
+      if (isImage(it.mime)) {
+        const uri = await storedImageDataUri(it.path, it.mime)
+        if (uri) images.push({ label: it.label, dataUri: uri })
+        else documents.push({ label: `${it.label} (image could not be included)` })
+      } else {
+        documents.push({ label: it.label })
+      }
+    }
+    attachments = { images, documents }
+  }
+
+  const who = profile.data as { name?: string | null; phone?: string | null } | null
+  return {
+    patientName: (who?.name ?? '').trim(),
+    dateOfBirth: patient.date_of_birth,
+    gender: patient.gender,
+    phone: who?.phone ?? null,
+    conditions: [...(patient.chronic_illnesses ?? []), ...(patient.other_conditions ?? [])],
+    timeZone: patient.timezone,
+    period,
+    generatedAt: new Date(),
+    bracelet,
+    medications: (meds.data as Medication[]) ?? [],
+    medicationLogs: logs,
+    medicationChanges: (changes.data as MedicationChange[]) ?? [],
+    labReports,
+    labResults,
+    encounters: encounterRows,
+    observations: (observations.data as HealthObservation[]) ?? [],
+    logoDataUri: await logoDataUri(),
+    attachments,
+  }
+}
+
+/** Build, print and share. Resolves when the share sheet (or print dialog) closes. */
+export async function exportPhysicianReport(patient: Patient, period: Period, includeAttachments: boolean): Promise<void> {
+  const src = await loadReportSource(patient, period, includeAttachments)
+  const html = buildReportHtml(src, computeReport(src))
+  if (Platform.OS === 'web') {
+    await printOnWeb(html)
+    return
+  }
+  const Print = require('expo-print') as typeof import('expo-print')
+  // Margins live inside the document's own page boxes (see physicianReport's
+  // paginator), so the printable area is the whole A4 sheet.
+  const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842 })
+  const Sharing = require('expo-sharing') as typeof import('expo-sharing')
+  if (await Sharing.isAvailableAsync()) {
+    await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: 'Prevelet physician export' })
+  } else {
+    await Print.printAsync({ uri })
+  }
+}
+
+/**
+ * expo-print's web build ignores `html` and prints the current app page, so
+ * on the web the report is printed from an off-screen frame laid out at A4
+ * width (794 CSS px) — the browser's dialog then offers "Save as PDF".
+ */
+function printOnWeb(html: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const frame = document.createElement('iframe')
+    frame.setAttribute('aria-hidden', 'true')
+    frame.setAttribute('title', 'Prevelet physician export')
+    Object.assign(frame.style, { position: 'fixed', left: '-10000px', top: '0', width: '794px', height: '1123px', border: '0' })
+    frame.onload = () => {
+      const w = frame.contentWindow
+      if (!w) { frame.remove(); reject(new Error('print frame unavailable')); return }
+      // Let the paginator run, then print; the dialog blocks until it closes.
+      setTimeout(() => {
+        try { w.focus(); w.print(); resolve() } catch (e) { reject(e) } finally { setTimeout(() => frame.remove(), 1000) }
+      }, 300)
+    }
+    frame.srcdoc = html
+    document.body.appendChild(frame)
+  })
+}

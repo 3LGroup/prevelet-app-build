@@ -1,0 +1,109 @@
+/**
+ * Home's last two sections, after Tasks (founder's handoff, 15 Nov 2026,
+ * Home "Section order": Weekly → Vitals → Medications → Tasks → Activity → Sleep).
+ *
+ * Each shows what the band recorded and opens the trends, where its time shows
+ * (no "Updated" line on Home: 16 Nov 2026 review).
+ * No goal, active minutes or distance yet: her sheet says those need the
+ * device data confirmed first. Only reliable readings count, as everywhere.
+ */
+import React from 'react'
+import { View, Pressable, StyleSheet } from 'react-native'
+import { router } from 'expo-router'
+import { Card, AppText, Footnote, iOS, ForwardChevron } from '../ui'
+import { HomeSectionTitle } from './HomeSectionTitle'
+import { ProgressRing } from '../ui/ProgressRing'
+import { STEP_GOAL_DEFAULT, goalProgress } from '../../lib/activity'
+import { theme } from '../../lib/theme'
+import { t, fmtWhen } from '../../lib/i18n'
+import type { BraceletReading } from '../../types/database'
+
+type Row = BraceletReading & { quality?: string | null }
+
+const reliable = (r: Row) => (r.quality ?? 'reliable') === 'reliable'
+
+/** Today's step count: the largest count reported since local midnight. */
+export function stepsToday(rows: Row[], now = new Date()): { value: number; at: string } | null {
+  const midnight = new Date(now); midnight.setHours(0, 0, 0, 0)
+  const today = rows.filter((r) => reliable(r) && r.steps != null && Date.parse(r.timestamp) >= midnight.getTime())
+  if (!today.length) return null
+  return { value: Math.max(...today.map((r) => Number(r.steps))), at: today[0].timestamp }
+}
+
+/** The newest recorded sleep. */
+export function latestSleep(rows: Row[]): { minutes: number; at: string } | null {
+  const r = rows.find((x) => reliable(x) && x.sleep_minutes != null && x.sleep_minutes > 0)
+  return r ? { minutes: Number(r.sleep_minutes), at: r.timestamp } : null
+}
+
+function Section({ title, label, value, unit, at, empty }: {
+  title: string; label: string; value: string | null; unit?: string; at: string | null; empty: string
+}) {
+  return (
+    <Card>
+      <Pressable onPress={() => router.push('/insights')} accessibilityRole="button"
+        accessibilityLabel={`${title}. ${value ? `${label}: ${value} ${unit ?? ''}` : empty}`} accessibilityHint={t('ind.viewTrends')}>
+        <HomeSectionTitle trailing={<ForwardChevron size={14} color={iOS.tertiaryLabel} />}>{title}</HomeSectionTitle>
+        {value ? (
+          <>
+            <AppText weight="500" style={styles.label}>{label}</AppText>
+            <View style={styles.valueRow}>
+              <AppText weight="600" style={styles.value}>{value}</AppText>
+              {unit ? <AppText weight="400" style={styles.unit}>{unit}</AppText> : null}
+            </View>
+          </>
+        ) : (
+          <Footnote color={iOS.secondaryLabel}>{empty}</Footnote>
+        )}
+        <AppText variant="subhead" weight="600" color={theme.brand.tintText} style={{ marginTop: 8 }}>{t('ind.viewTrends')}</AppText>
+      </Pressable>
+    </Card>
+  )
+}
+
+/**
+ * Home's Activity: today's steps against the daily goal, as on her Activity
+ * screen (concept video, 15 Nov 2026). Opens Activity, with the goal and trends.
+ */
+export function ActivitySection({ rows, goal }: { rows: Row[]; goal?: number | null }) {
+  const s = stepsToday(rows)
+  const g = goal ?? STEP_GOAL_DEFAULT
+  const steps = s?.value ?? 0
+  const p = goalProgress(steps, g)
+  const words = `${steps.toLocaleString('en-US')} ${t('ind.actStepsToday')}. ${t('ind.actDailyGoal', { n: g.toLocaleString('en-US') })}`
+  return (
+    <Card>
+      <Pressable onPress={() => router.push('/activity' as never)} accessibilityRole="button"
+        accessibilityLabel={`${t('ind.vitalActivity')}. ${words}. ${t('ind.actRingA11y', { pct: p.pct })}`}>
+        <HomeSectionTitle trailing={<ForwardChevron size={14} color={iOS.tertiaryLabel} />}>{t('ind.vitalActivity')}</HomeSectionTitle>
+        <View style={styles.activityRow}>
+          <ProgressRing share={p.share} label={`${p.pct}%`} size={72} />
+          <View style={{ flex: 1 }}>
+            <View style={styles.valueRow}>
+              <AppText weight="600" style={styles.value}>{steps.toLocaleString('en-US')}</AppText>
+              <AppText weight="400" style={styles.unit}>{t('ind.actStepsToday')}</AppText>
+            </View>
+            <Footnote color={iOS.secondaryLabel}>{t('ind.actDailyGoal', { n: g.toLocaleString('en-US') })}</Footnote>
+          </View>
+        </View>
+      </Pressable>
+    </Card>
+  )
+}
+
+export function SleepSection({ rows }: { rows: Row[] }) {
+  const s = latestSleep(rows)
+  return (
+    <Section title={t('ind.vitalSleep')} label={t('ind.sleepRecorded')}
+      value={s ? t('ind.sleepValue', { h: Math.floor(s.minutes / 60), m: s.minutes % 60 }) : null} at={s?.at ?? null}
+      empty={t('ind.sleepNoData')} />
+  )
+}
+
+const styles = StyleSheet.create({
+  label: { fontSize: 12, color: iOS.secondaryLabel, marginTop: 2 },
+  valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 2 },
+  value: { fontSize: 28, lineHeight: 34, color: iOS.label },
+  unit: { fontSize: 12, color: iOS.secondaryLabel },
+  activityRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 4 },
+})

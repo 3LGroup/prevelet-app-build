@@ -1,0 +1,207 @@
+/**
+ * Connect your bracelet — the brand board's pairing step, shown once setup
+ * is done (and from Profile → My Bracelet any time after). Copy follows the
+ * Language & Personality library ("Connect your bracelet.", "Keep your
+ * bracelet nearby.", "Searching for your bracelet…"). No location is asked
+ * for here — pairing doesn't need it.
+ *
+ * The search is real: H59Device scans for the band by name (native BLE; on
+ * web, the browser's own Bluetooth chooser, which needs a tap to open). When
+ * the band answers we remember its name and let go of the link — the home
+ * screen owns the live connection and reconnects to the remembered band on
+ * its own. If nothing answers in ~12s the screen says so plainly and offers
+ * Try again / Skip for now; it never pretends a band was found.
+ */
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { View, Pressable, Animated, Easing, StyleSheet, Platform } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { router } from 'expo-router'
+import { Ionicons } from '@expo/vector-icons'
+import { LinearGradient } from 'expo-linear-gradient'
+import * as Haptics from 'expo-haptics'
+import { ScreenGround } from '../../components/ui/Aura'
+import { Button, AppText } from '../../components/ui'
+import { iOS } from '../../components/ui/ios'
+import { BRAND, GRADIENT, dyn, BRAND_EXT, tintAlpha, FONT } from '../../constants/design'
+import { H59Device } from '../../lib/ble/H59Device'
+import { useSettingsStore } from '../../stores/settingsStore'
+import { theme } from '../../lib/theme'
+import { t } from '../../lib/i18n'
+import { IS_RTL } from '../../lib/locale'
+import { goBack } from '../../lib/nav'
+
+type Phase = 'ready' | 'searching' | 'notfound'
+
+const SEARCH_MS = 12000
+const RING = 250
+
+/** Three rings breathing outward from the band, staggered — the radar. */
+function Radar({ active }: { active: boolean }) {
+  const rings = useRef([0, 1, 2].map(() => new Animated.Value(0))).current
+  useEffect(() => {
+    if (!active) { rings.forEach((r) => r.setValue(0)); return }
+    const loops = rings.map((r, i) =>
+      Animated.loop(Animated.sequence([
+        Animated.delay(i * 700),
+        Animated.timing(r, { toValue: 1, duration: 2100, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      ])),
+    )
+    loops.forEach((l) => l.start())
+    return () => loops.forEach((l) => l.stop())
+  }, [active, rings])
+
+  return (
+    <View style={styles.radar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {/* the resting rings — visible whether or not we're searching */}
+      {[1, 0.74, 0.5].map((k) => (
+        <View key={k} style={[styles.staticRing, { width: RING * k, height: RING * k, borderRadius: RING * k / 2 }]} />
+      ))}
+      {rings.map((r, i) => (
+        <Animated.View key={i} style={[styles.pulse, {
+          opacity: r.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.55, 0] }),
+          transform: [{ scale: r.interpolate({ inputRange: [0, 1], outputRange: [0.42, 1] }) }],
+        }]} />
+      ))}
+      <LinearGradient colors={GRADIENT.identity as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.core}>
+        <Ionicons name="watch-outline" size={44} color={theme.text.onTint} />
+      </LinearGradient>
+    </View>
+  )
+}
+
+export default function ConnectBracelet() {
+  const setPairedBand = useSettingsStore((s) => s.setPairedBand)
+  const available = H59Device.available()
+  // Web Bluetooth's chooser can only open from a tap, so web waits for one.
+  const [phase, setPhase] = useState<Phase>(Platform.OS === 'web' ? 'ready' : 'searching')
+  const [detail, setDetail] = useState<string | null>(null)
+  const alive = useRef(true)
+  useEffect(() => () => { alive.current = false }, [])
+
+  const search = useCallback(async () => {
+    setPhase('searching')
+    setDetail(null)
+    if (!available) {
+      // Give the radar a beat so the result doesn't flash, then be honest.
+      await new Promise((r) => setTimeout(r, 1600))
+      if (!alive.current) return
+      setDetail(Platform.OS === 'web'
+        ? t('auth.bleBrowserUnsupported')
+        : t('auth.bleUnavailable'))
+      setPhase('notfound')
+      return
+    }
+    const device = new H59Device()
+    try {
+      const name = await device.connect('', SEARCH_MS)
+      await device.disconnect().catch(() => {})
+      if (!alive.current) return
+      setPairedBand(name)
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
+      router.replace({ pathname: '/bracelet/connected', params: { name } })
+    } catch (e) {
+      await device.disconnect().catch(() => {})
+      if (!alive.current) return
+      const msg = e instanceof Error ? e.message : ''
+      setDetail(/permission|unauthor/i.test(msg)
+        ? t('auth.blePermission')
+        : /cancel/i.test(msg) ? null
+        : t('auth.braceletTips'))
+      setPhase('notfound')
+    }
+  }, [available, setPairedBand])
+
+  // Native starts looking straight away, as the brand board shows.
+  useEffect(() => { if (Platform.OS !== 'web') search() }, [search])
+
+  // Back to where the bracelet flow was opened (Profile), or Home after onboarding.
+  const skip = () => goBack('/(patient)')
+  const searching = phase === 'searching'
+
+  return (
+    <ScreenGround variant="home">
+      <SafeAreaView style={styles.safe}>
+        <View style={styles.top}>
+          <Pressable onPress={skip} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('auth.skipPairingA11y')}>
+            <AppText weight="500" style={styles.skip}>{t('auth.skip')}</AppText>
+          </Pressable>
+        </View>
+
+        <View style={styles.copy}>
+          <AppText style={styles.title} accessibilityRole="header">
+            {phase === 'notfound' ? t('acct.braceletNotFoundTitle') : t('acct.connectYourBracelet')}
+          </AppText>
+          <AppText style={styles.body}>
+            {phase === 'notfound'
+              ? (detail ?? t('auth.braceletTips'))
+              : t('acct.keepBraceletNearby')}
+          </AppText>
+          {phase !== 'notfound' ? (
+            <AppText style={styles.hint}>{t('acct.braceletPairingHint')}</AppText>
+          ) : null}
+        </View>
+
+        <View style={styles.center}>
+          <Radar active={searching} />
+          <View style={styles.statusRow} accessibilityLiveRegion="polite">
+            {searching ? <View style={styles.statusDot} /> : (
+              <Ionicons
+                name={phase === 'notfound' ? 'close-circle-outline' : 'ellipse-outline'}
+                size={18}
+                color={iOS.secondaryLabel}
+              />
+            )}
+            <AppText style={styles.status}>
+              {searching ? t('acct.searchingBracelet')
+                : phase === 'notfound' ? t('acct.braceletNotConnected')
+                : t('acct.braceletNotConnectedYet')}
+            </AppText>
+          </View>
+        </View>
+
+        <View style={styles.actions}>
+          {phase === 'ready' && (
+            <Button onPress={search} fullWidth>{t('auth.searchMyBracelet')}</Button>
+          )}
+          {phase === 'notfound' && (
+            <Button onPress={search} fullWidth>{t('auth.tryAgain')}</Button>
+          )}
+          {phase !== 'searching' && (
+            <Button onPress={skip} variant="plain" fullWidth>{t('auth.skipForNow')}</Button>
+          )}
+        </View>
+      </SafeAreaView>
+    </ScreenGround>
+  )
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, paddingHorizontal: 24, backgroundColor: 'transparent' },
+  top: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 8, minHeight: 36 },
+  skip: { fontSize: 17, color: iOS.secondaryLabel, padding: 6 },
+  copy: { marginTop: 20, alignItems: 'center' },
+  title: {
+    fontFamily: FONT.BRAND.semibold, fontWeight: '600', fontSize: 28, lineHeight: 36, letterSpacing: IS_RTL ? 0 : -0.5,
+    color: dyn(BRAND.midnight, BRAND_EXT.onMidnight), textAlign: 'center',
+  },
+  body: { fontSize: 17, lineHeight: 24, color: iOS.secondaryLabel, textAlign: 'center', marginTop: 10, maxWidth: 320 },
+  hint: { fontSize: 16, lineHeight: 22, color: iOS.secondaryLabel, textAlign: 'center', marginTop: 6, maxWidth: 320 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  radar: { width: RING, height: RING, alignItems: 'center', justifyContent: 'center' },
+  staticRing: {
+    position: 'absolute', borderWidth: 1, borderColor: tintAlpha(0.16),
+    backgroundColor: tintAlpha(0.07, BRAND.soft),
+  },
+  pulse: {
+    position: 'absolute', width: RING, height: RING, borderRadius: RING / 2,
+    borderWidth: 2, borderColor: BRAND.periwinkle,
+  },
+  core: {
+    width: 104, height: 104, borderRadius: 52, alignItems: 'center', justifyContent: 'center',
+    shadowColor: BRAND.indigo, shadowOpacity: 0.35, shadowRadius: 22, shadowOffset: { width: 0, height: 10 },
+  },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 28 },
+  statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: BRAND.indigo },
+  status: { fontSize: 16, color: iOS.secondaryLabel },
+  actions: { gap: 6, paddingBottom: 12 },
+})

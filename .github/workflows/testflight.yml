@@ -1,0 +1,194 @@
+# Prevelet iOS pipeline — Expo prebuild ▸ archive ▸ sign ▸ upload to TestFlight
+#
+# Cloned from the proven Najm pipeline (3LGroup/Najm .github/workflows/testflight.yml).
+# Bundle id com.threelines.vivoracare, signed MANUALLY with the 3LINES Apple Distribution
+# cert from the .p12 secret plus an App Store profile that scripts/ci/asc-app-store-profile.mjs
+# finds or creates via the App Store Connect API key. Never automatic signing: it creates a
+# new Apple Development certificate per run. Build number = 112 + workflow run number (kept above the numbers Expo builds used, up to 205).
+#
+# Secrets required (Settings ▸ Secrets and variables ▸ Actions):
+#   APPLE_DISTRIBUTION_P12_BASE64     Apple Distribution cert + key, base64 .p12
+#   APPLE_DISTRIBUTION_P12_PASSWORD   password for that .p12
+#   APP_STORE_CONNECT_API_KEY_P8      contents of AuthKey_<KEY_ID>.p8
+#   APP_STORE_CONNECT_KEY_ID          e.g. 8DTTU4QBX8
+#   APP_STORE_CONNECT_ISSUER_ID       UUID from ASC ▸ Users and Access ▸ Integrations
+#
+# Prereq (one-time, ASC website): an app record for com.threelines.vivoracare must
+# exist or the final upload fails with "no suitable application records".
+# com.threelines.prevelet is unusable: its deleted app record burned it forever.)
+# (The bundle id itself is already registered: 65Q54BJV99. The original
+
+name: Prevelet TestFlight (build copy)
+
+# Runs only when started by hand (Actions ▸ Prevelet TestFlight ▸ Run workflow, or the
+# API), never on every push (17 Nov 2026). Each build uses about 17 macOS minutes, which
+# GitHub counts 10× against the free 2,000, so about 12 builds a month: build when a
+# version is ready to test, not on each commit.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: prevelet-ios
+  cancel-in-progress: false
+
+env:
+  APPLE_TEAM_ID: J6BZW9ZZ6L
+  BUNDLE_ID: com.threelines.vivoracare
+  APP_SCHEME: Prevelet # expo prebuild names the workspace/scheme after app.json "name"
+  # EXPO_PUBLIC_* are inlined into the JS bundle at archive time (expo export:embed).
+  # These are client-shipped values (already committed in eas.json), not secrets.
+  EXPO_PUBLIC_SUPABASE_URL: https://vivora-db.3lines.com.sa
+  EXPO_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk0MTIzMTM2LCJleHAiOjIxMDk0ODMxMzZ9.3VIQ_OmMompx5ex1m_5RhlOL1YhtONoXC3zxlQWfgTY
+
+jobs:
+  testflight:
+    name: Archive & upload to TestFlight
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      # Expo SDK 54 supports Xcode 26; App Store uploads require the iOS 26 SDK
+      # since April 2026, so always pick the newest Xcode on the image.
+      - name: Select Xcode
+        run: |
+          echo "Available Xcodes:"; ls -d /Applications/Xcode*.app
+          PICK=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          echo "Selecting $PICK"
+          sudo xcode-select -s "$PICK"
+          xcodebuild -version
+          swift --version
+
+      # The device platform behind 'generic/platform=iOS' is a separate component
+      # on fresh Xcode images — always install it (CLI form of Xcode ▸ Settings ▸
+      # Components ▸ iOS).
+      - name: Install iOS device platform
+        run: |
+          xcodebuild -downloadPlatform iOS || sudo xcodebuild -downloadPlatform iOS || true
+          xcodebuild -runFirstLaunch 2>/dev/null || true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install JS dependencies
+        run: npm ci || npm install
+
+      - name: Expo prebuild (generate ios/)
+        run: npx expo prebuild -p ios --no-install
+
+      - name: Install CocoaPods
+        run: |
+          cd ios
+          pod install
+
+      - name: Set build number
+        run: |
+          BUILD_NUM=$((230 + ${{ github.run_number }}))  # public build copy: above the 3LGroup/vitala-mobile numbers (up to 225)
+          echo "BUILD_NUM=$BUILD_NUM" >> "$GITHUB_ENV"
+          echo "Build number: $BUILD_NUM"
+          # Prebuild writes app.json's buildNumber into Info.plist as a literal, so
+          # CURRENT_PROJECT_VERSION alone never reaches the app. (Automatic export used
+          # to bump it via App Store Connect; manual signing doesn't.)
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUM" "ios/${APP_SCHEME}/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "ios/${APP_SCHEME}/Info.plist"
+
+      - name: Stage App Store Connect API key
+        env:
+          P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+        run: |
+          mkdir -p ~/.private_keys
+          printf '%s' "$P8" > ~/.private_keys/AuthKey_${KEY_ID}.p8
+          chmod 600 ~/.private_keys/AuthKey_${KEY_ID}.p8
+          echo "ASC_KEY_PATH=$HOME/.private_keys/AuthKey_${KEY_ID}.p8" >> "$GITHUB_ENV"
+
+      - name: Import signing certificate into a throwaway keychain
+        env:
+          P12_B64: ${{ secrets.APPLE_DISTRIBUTION_P12_BASE64 }}
+          P12_PASS: ${{ secrets.APPLE_DISTRIBUTION_P12_PASSWORD }}
+        run: |
+          KC=$RUNNER_TEMP/signing.keychain-db
+          KC_PASS=$(openssl rand -base64 24)
+          security create-keychain -p "$KC_PASS" "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$KC_PASS" "$KC"
+          echo "$P12_B64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security import "$RUNNER_TEMP/dist.p12" -k "$KC" -P "$P12_PASS" \
+            -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KC_PASS" "$KC"
+          security list-keychains -d user -s "$KC" login.keychain-db
+          rm -f "$RUNNER_TEMP/dist.p12"
+          security find-identity -v -p codesigning "$KC"
+          # The distribution identity everything below signs with, by exact name + SHA-1.
+          LINE=$(security find-identity -v -p codesigning "$KC" | grep -E '"(Apple|iPhone|iOS) Distribution' | head -1)
+          [ -n "$LINE" ] || { echo "::error::No distribution identity in the .p12"; exit 1; }
+          echo "SIGN_CERT_SHA1=$(echo "$LINE" | awk '{print $2}')" >> "$GITHUB_ENV"
+          echo "SIGN_IDENTITY=$(echo "$LINE" | sed -E 's/^[^"]*"(.*)"$/\1/')" >> "$GITHUB_ENV"
+
+      # Manual signing with the existing Apple Distribution cert. Automatic signing
+      # made Xcode create a new "Apple Development" certificate on every fresh
+      # runner until Apple's per-team limit blocked all builds (Oct 2026). Nothing
+      # below can create a certificate: no -allowProvisioningUpdates anywhere.
+      - name: App Store provisioning profile (find or create, then install)
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: node scripts/ci/asc-app-store-profile.mjs
+
+      - name: Manual signing on the app target
+        run: |
+          ruby -e 'require "xcodeproj"' 2>/dev/null || gem install --user-install xcodeproj
+          ruby scripts/ci/manual-signing.rb "ios/${APP_SCHEME}.xcodeproj"
+
+      - name: Archive
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -workspace "ios/${APP_SCHEME}.xcworkspace" -scheme "$APP_SCHEME" -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/App.xcarchive \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUM" \
+            2>&1 | tee archive.log | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" || true
+          grep -q "ARCHIVE SUCCEEDED" archive.log
+          echo "Archive signed by:"
+          codesign -dvv build/App.xcarchive/Products/Applications/*.app 2>&1 | grep -E "^Authority=|^TeamIdentifier="
+
+      - name: Export IPA
+        run: |
+          cat > build/ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>${SIGN_CERT_SHA1}</string>
+            <key>provisioningProfiles</key><dict>
+              <key>${BUNDLE_ID}</key><string>${PROFILE_UUID}</string>
+            </dict>
+            <key>uploadSymbols</key><true/>
+            <key>destination</key><string>export</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath build/App.xcarchive \
+            -exportOptionsPlist build/ExportOptions.plist \
+            -exportPath build/export
+          ls -la build/export/*.ipa
+
+      - name: Upload to App Store Connect
+        run: |
+          xcrun altool --upload-app -t ios -f build/export/*.ipa \
+            --apiKey "${{ secrets.APP_STORE_CONNECT_KEY_ID }}" \
+            --apiIssuer "${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: prevelet-archive-log, path: archive.log, if-no-files-found: ignore }
+
+      - name: Clean up keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
