@@ -102,7 +102,7 @@ export function VitalsPanel({
         guidance: o2 && recent(o2.at) ? classifySpo2(o2.v) : null, onPress: () => onOpenVital('spo2') },
       { key: 'temp', value: tc ? tc.v.toFixed(1) : null, unit: '°C', at: tc?.at ?? null, rechecking: recheck((r) => r.body_temperature),
         guidance: tc && recent(tc.at) ? classifyTemperature(tc.v, { skin: true }) : null, onPress: () => onOpenVital('temperature') },
-      { key: 'sleep', value: sl ? t('ind.sleepValue', { h: Math.floor(sl.v / 60), m: sl.v % 60 }) : null, at: sl?.at ?? null, onPress: onOpenInsights },
+      { key: 'sleep', value: sl ? t('ind.sleepValue', { h: Math.floor(sl.v / 60), m: sl.v % 60 }) : null, at: sl?.at ?? null, onPress: () => router.push('/sleep' as never) },
       { key: 'activity', value: steps ? steps.v.toLocaleString('en-US') : null, unit: t('ind.steps'), at: steps?.at ?? null, onPress: () => router.push('/activity' as never) },
     ]
     out.push({ key: 'glucose', value: glucose ? String(Math.round(glucose.value)) : null, unit: 'mg/dL', at: glucose?.at ?? null,

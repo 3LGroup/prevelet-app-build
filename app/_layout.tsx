@@ -177,6 +177,7 @@ function RootLayoutNav() {
             <Stack.Screen name="vital/[type]" options={nativeHeader()} />
             <Stack.Screen name="vitals" options={nativeHeader()} />
             <Stack.Screen name="activity" options={nativeHeader()} />
+            <Stack.Screen name="sleep" options={nativeHeader()} />
             {/* Detail screens push OVER the tab bar from here. They used to be
                 hidden tabs, and iOS's native tab bar can't navigate to a hidden
                 tab — tapping a patient card silently did nothing. */}

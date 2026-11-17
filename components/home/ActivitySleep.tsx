@@ -16,6 +16,7 @@ import { ProgressRing } from '../ui/ProgressRing'
 import { STEP_GOAL_DEFAULT, goalProgress } from '../../lib/activity'
 import { theme } from '../../lib/theme'
 import { t, fmtWhen } from '../../lib/i18n'
+import { fmtSleep } from '../../lib/sleep/format'
 import type { BraceletReading } from '../../types/database'
 
 type Row = BraceletReading & { quality?: string | null }
@@ -36,12 +37,12 @@ export function latestSleep(rows: Row[]): { minutes: number; at: string } | null
   return r ? { minutes: Number(r.sleep_minutes), at: r.timestamp } : null
 }
 
-function Section({ title, label, value, unit, at, empty }: {
-  title: string; label: string; value: string | null; unit?: string; at: string | null; empty: string
+function Section({ title, label, value, unit, at, empty, href = '/insights' }: {
+  title: string; label: string; value: string | null; unit?: string; at: string | null; empty: string; href?: string
 }) {
   return (
     <Card>
-      <Pressable onPress={() => router.push('/insights')} accessibilityRole="button"
+      <Pressable onPress={() => router.push(href as any)} accessibilityRole="button"
         accessibilityLabel={`${title}. ${value ? `${label}: ${value} ${unit ?? ''}` : empty}`} accessibilityHint={t('ind.viewTrends')}>
         <HomeSectionTitle trailing={<ForwardChevron size={14} color={iOS.tertiaryLabel} />}>{title}</HomeSectionTitle>
         {value ? (
@@ -95,8 +96,8 @@ export function SleepSection({ rows }: { rows: Row[] }) {
   const s = latestSleep(rows)
   return (
     <Section title={t('ind.vitalSleep')} label={t('ind.sleepRecorded')}
-      value={s ? t('ind.sleepValue', { h: Math.floor(s.minutes / 60), m: s.minutes % 60 }) : null} at={s?.at ?? null}
-      empty={t('ind.sleepNoData')} />
+      value={s ? fmtSleep(s.minutes) : null} at={s?.at ?? null}
+      empty={t('ind.sleepNoData')} href="/sleep" />
   )
 }
 

@@ -21,7 +21,7 @@ export interface StepRow { bucket: string; steps?: number | null }
 
 export interface StepBar { start: Date; value: number }
 
-function dayKey(t: Date, tz: string): string {
+export function dayKey(t: Date, tz: string): string {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
     timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
   }).formatToParts(t).map((x) => [x.type, x.value]))

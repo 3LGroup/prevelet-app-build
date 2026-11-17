@@ -12,6 +12,15 @@ const storage: StateStorage = {
 
 export type Language = 'en' | 'ar'
 
+export interface SleepAlarm {
+  hour: number
+  minute: number
+  repeats: boolean
+  /** alarmkit = a real iOS 26 alarm; notification = a sound notification; clock = Android's Clock app. */
+  kind: 'alarmkit' | 'notification' | 'clock'
+  id?: string
+}
+
 interface SettingsState {
   language: Language
   largeText: boolean
@@ -33,6 +42,12 @@ interface SettingsState {
   notifHigh: boolean
   notifMedium: boolean
   notifLow: boolean
+  // Sleep screen (lib/sleep/alarm.ts): the wake-up alarm and bedtime reminder set
+  // on THIS phone (an alarm belongs to the phone, not the account).
+  sleepAlarm: SleepAlarm | null
+  bedtimeReminder: { hour: number; minute: number } | null
+  setSleepAlarm: (a: SleepAlarm | null) => void
+  setBedtimeReminder: (r: { hour: number; minute: number } | null) => void
   setNotif: (patch: Partial<Pick<SettingsState, 'notifPush' | 'notifSound' | 'notifMedReminders' | 'notifHigh' | 'notifMedium' | 'notifLow'>>) => void
   setLanguage: (l: Language) => void
   setLargeText: (v: boolean) => void
@@ -61,6 +76,10 @@ export const useSettingsStore = create<SettingsState>()(
       notifHigh: true,
       notifMedium: true,
       notifLow: false,
+      sleepAlarm: null,
+      bedtimeReminder: null,
+      setSleepAlarm: (sleepAlarm) => set({ sleepAlarm }),
+      setBedtimeReminder: (bedtimeReminder) => set({ bedtimeReminder }),
       setNotif: (patch) => set(patch),
       setLanguage: (language) => set({ language }),
       setLargeText: (largeText) => set({ largeText }),

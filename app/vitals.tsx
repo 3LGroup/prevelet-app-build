@@ -73,6 +73,7 @@ const DETAIL: Partial<Record<VitalKey, string>> = {
   hr: '/vital/heart_rate', bp: '/vital/blood_pressure', spo2: '/vital/spo2', temp: '/vital/temperature',
   glucose: '/medical/glucose',
   activity: '/activity',
+  sleep: '/sleep',
 }
 /** Rows of two, as on Home. */
 function pairs<T>(list: T[]): T[][] {

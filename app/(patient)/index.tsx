@@ -6,7 +6,7 @@ import { Screen, AppText, Footnote, Card, Button, iOS, iOSRadius as radius } fro
 import { PatientTasks, FallCheckModal } from '../../components/patient'
 import { NetworkStatus } from '../../components/common'
 import { WeeklyProgressCard } from '../../components/home/WeeklyProgressCard'
-import { ActivitySection } from '../../components/home/ActivitySleep'
+import { ActivitySection, SleepSection } from '../../components/home/ActivitySleep'
 import { VitalsPanel } from '../../components/home/VitalsPanel'
 import { SOSButton, SOSSheet } from '../../components/home/SOSSheet'
 import { HomeMedicationCard } from '../../components/meds/HomeMedicationCard'
@@ -302,10 +302,10 @@ export default function PatientDashboard() {
             {/* 5 · Today's tasks */}
             <PatientTasks tasks={tasks} patientId={patient.id} onTaskCompleted={fetchData} collapsible />
 
-            {/* 6 · Activity: what the band recorded; opens the Activity screen.
-                Sleep is off Home for now (17 Nov 2026): the founder will say what the
-                Sleep section should be. SleepSection stays in components/home/ActivitySleep. */}
+            {/* 6 · Activity, 7 · Sleep: what the band recorded; each opens its screen
+                (Activity; Sleep with the bedtime planner and alarm, 17 Nov 2026). */}
             <ActivitySection rows={rows} goal={patient.step_goal} />
+            <SleepSection rows={rows} />
           </View>
         ) : null}
 

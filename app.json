@@ -27,6 +27,7 @@
         "NSFaceIDUsageDescription": "Use Face ID to quickly and securely sign in to Prevelet",
         "NSCameraUsageDescription": "Prevelet needs camera access for health documentation",
         "NSLocationWhenInUseUsageDescription": "Prevelet captures your location when a fall is detected so caregivers can reach you quickly.",
+        "NSAlarmKitUsageDescription": "Prevelet rings the wake-up alarm you set on the Sleep screen.",
         "ITSAppUsesNonExemptEncryption": false
       },
       "entitlements": {
@@ -46,6 +47,7 @@
         "USE_FINGERPRINT",
         "VIBRATE",
         "RECEIVE_BOOT_COMPLETED",
+        "com.android.alarm.permission.SET_ALARM",
         "ACCESS_FINE_LOCATION",
         "BLUETOOTH_SCAN",
         "BLUETOOTH_CONNECT"
