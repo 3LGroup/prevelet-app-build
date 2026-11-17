@@ -5,7 +5,7 @@
  */
 import React, { useState } from 'react'
 import { View, StyleSheet } from 'react-native'
-import { ListSection, Row, Input, FullScreenDialog, AppText } from '../../ui'
+import { ListSection, Row, Input } from '../../ui'
 import { ConsentCard } from '../../patient'
 import { SupportCard } from '../../common'
 import { ThemePicker } from '../../common/ThemePicker'
@@ -13,12 +13,11 @@ import { EditDialog } from '../EditDialog'
 import { useAuthStore } from '../../../stores/authStore'
 import { supabase } from '../../../lib/supabase'
 import { notify } from '../../../lib/account/notify'
-import { PRIVACY_POLICY } from '../../../constants/privacy'
+import { openTerms, openPrivacy } from '../../../lib/legal'
 import { t } from '../../../lib/i18n'
 
 export function PrivacySection() {
   const { profile, patient } = useAuthStore()
-  const [policyOpen, setPolicyOpen] = useState(false)
   const [passwordOpen, setPasswordOpen] = useState(false)
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -43,7 +42,9 @@ export function PrivacySection() {
       <ConsentCard />
 
       <ListSection style={styles.gap}>
-        <Row label={t('acct.privacyPolicy')} icon="document-text-outline" onPress={() => setPolicyOpen(true)} />
+        {/* The two documents open as their own pages (lib/legal.ts), not long text here. */}
+        <Row label={t('acct.legalTerms')} icon="document-text-outline" onPress={openTerms} />
+        <Row label={t('acct.legalPrivacy')} icon="shield-checkmark-outline" onPress={openPrivacy} />
       </ListSection>
 
       <View style={styles.gap}>
@@ -91,11 +92,6 @@ export function PrivacySection() {
         </View>
       </EditDialog>
 
-      <FullScreenDialog open={policyOpen} onClose={() => setPolicyOpen(false)} title={t('acct.privacyPolicy')}>
-        <View style={styles.policy}>
-          <AppText variant="body" selectable>{PRIVACY_POLICY}</AppText>
-        </View>
-      </FullScreenDialog>
     </View>
   )
 }
@@ -103,7 +99,6 @@ export function PrivacySection() {
 const styles = StyleSheet.create({
   gap: { marginTop: 28 },
   fields: { gap: 16 },
-  policy: { padding: 16, paddingBottom: 40 },
 })
 
 export default PrivacySection

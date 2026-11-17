@@ -338,6 +338,19 @@ export const en: Record<string, string> = {
   'acct.consentCheckbox': 'I agree that Prevelet may collect and use my health data as described.',
   'acct.iAgree': 'I agree',
   'acct.consentSaveFailed': 'We couldn’t record your consent. Please check your connection and try again.',
+  // Terms of Use and Privacy Policy, founder's in-app consent copy (17 Nov 2026).
+  'acct.legalRequired': 'Required — Terms and Privacy',
+  'acct.legalAgreeBefore': 'I have read and agree to the ',
+  'acct.legalTerms': 'Terms of Use',
+  'acct.legalAgreeMiddle': ' and acknowledge the ',
+  'acct.legalPrivacy': 'Privacy Policy',
+  'acct.legalAgreeAfter': '.',
+  'acct.legalOptional': 'Optional — Marketing',
+  'acct.legalMarketing': 'I would like to receive PREVELET marketing updates and offers. (Optional)',
+  'acct.legalAgreeContinue': 'Agree & Continue',
+  'acct.legalUpdatedTitle': 'We’ve updated our Terms of Use and Privacy Policy',
+  'acct.legalUpdatedBody': 'Please read them and agree to keep using Prevelet.',
+  'acct.legalOpensPage': 'Opens the page',
 
   // ── Onboarding · steps ───────────────────────────────────────────────────
   'acct.stepOf': 'Step {step} of {total}',
@@ -741,6 +754,18 @@ export const ar: Record<string, string> = {
   'acct.consentCheckbox': 'أوافق على أن يجمع بريڤيلت بياناتي الصحية ويستخدمها كما هو موضّح.',
   'acct.iAgree': 'أوافق',
   'acct.consentSaveFailed': 'تعذّر تسجيل موافقتك. يُرجى التحقق من الاتصال والمحاولة مرة أخرى.',
+  'acct.legalRequired': 'إلزامي — الشروط والخصوصية',
+  'acct.legalAgreeBefore': 'قرأت وأوافق على ',
+  'acct.legalTerms': 'شروط وأحكام الاستخدام',
+  'acct.legalAgreeMiddle': ' وأقر باطلاعي على ',
+  'acct.legalPrivacy': 'سياسة الخصوصية',
+  'acct.legalAgreeAfter': '.',
+  'acct.legalOptional': 'اختياري — التسويق',
+  'acct.legalMarketing': 'أرغب في تلقي العروض والأخبار التسويقية من بريڤيلت. (اختياري)',
+  'acct.legalAgreeContinue': 'الموافقة والمتابعة',
+  'acct.legalUpdatedTitle': 'حدّثنا شروط الاستخدام وسياسة الخصوصية',
+  'acct.legalUpdatedBody': 'يُرجى الاطلاع عليها والموافقة لمتابعة استخدام بريڤيلت.',
+  'acct.legalOpensPage': 'يفتح الصفحة',
 
   // ── Onboarding · steps ───────────────────────────────────────────────────
   'acct.stepOf': 'الخطوة {step} من {total}',

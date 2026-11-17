@@ -202,6 +202,7 @@ function RootLayoutNav() {
             <Stack.Screen name="account/[section]" options={nativeHeader()} />
             <Stack.Screen name="notifications" options={nativeHeader()} />
             <Stack.Screen name="bracelet" options={{ headerShown: false, gestureEnabled: false }} />
+            <Stack.Screen name="legal/accept" options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="band-test" options={{ headerShown: true, title: 'Watch Test' }} />
           </Stack>
           {/* Urgent caregiver alerts (falls, SOS) reach every screen. */}

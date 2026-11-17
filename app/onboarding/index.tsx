@@ -13,7 +13,7 @@
  * The language can be changed here as well as on Welcome and in Profile.
  */
 import React, { useState } from 'react'
-import { View, Pressable, ScrollView, StyleSheet, Modal } from 'react-native'
+import { View, Pressable, ScrollView, StyleSheet } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
@@ -25,7 +25,8 @@ import { LanguagePills } from '../../components/account/LanguageSwitch'
 import { useAuthStore } from '../../stores/authStore'
 import { supabase } from '../../lib/supabase'
 import { insuranceLabel } from '../../constants/insurance'
-import { CONSENT_SUMMARY, PRIVACY_POLICY, PRIVACY_POLICY_VERSION } from '../../constants/privacy'
+import { LegalConsent } from '../../components/legal/LegalConsent'
+import { saveLegalAgreement } from '../../lib/legal'
 import type { UserRole } from '../../types/database'
 import { TOUCH, tintAlpha } from '../../constants/design'
 import { theme } from '../../lib/theme'
@@ -58,9 +59,9 @@ export default function OnboardingScreen() {
   const [showInsurance, setShowInsurance] = useState(false)
   const needsInsurance = selectedRole === 'caregiver'
 
-  // PDPL consent (required before any health-data processing)
+  // Terms of Use + Privacy Policy (required) and marketing (optional, unticked).
   const [consented, setConsented] = useState(false)
-  const [showPolicy, setShowPolicy] = useState(false)
+  const [marketing, setMarketing] = useState(false)
 
   const canContinue = !!selectedRole && consented && (!needsInsurance || !!insurance)
 
@@ -91,19 +92,10 @@ export default function OnboardingScreen() {
             return
           }
         }
-        // Versioned PDPL consent — must be on record before role routing.
-        const { error: consentError } = await supabase.from('consents').upsert(
-          {
-            profile_id: user.id,
-            consent_type: 'pdpl_data_processing',
-            granted: true,
-            version: PRIVACY_POLICY_VERSION,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'profile_id,consent_type' },
-        )
+        // Versioned agreement (lib/legal.ts) — must be on record before role routing.
+        const consentError = await saveLegalAgreement(user.id, marketing, 'signup')
         if (consentError) {
-          console.warn('[onboarding] consent save failed:', consentError.message)
+          console.warn('[onboarding] consent save failed:', consentError)
           setError(t('acct.consentSaveFailed'))
           return
         }
@@ -212,33 +204,14 @@ export default function OnboardingScreen() {
               </View>
             ) : null}
 
-            {/* PDPL consent (explicit, versioned; required to proceed) */}
+            {/* Terms and Privacy: one required box with links to the two pages, and an
+                optional marketing box (founder's in-app consent copy, 17 Nov 2026). */}
             <View style={{ marginBottom: 24 }}>
-              <Card>
-                <AppText variant="callout" color={iOS.secondaryLabel}>{CONSENT_SUMMARY}</AppText>
-                <Pressable
-                  onPress={() => setShowPolicy(true)}
-                  accessibilityRole="button"
-                  style={styles.policyLink}
-                >
-                  <AppText variant="callout" weight="600" color={iOS.link}>{t('acct.readPrivacyPolicy')}</AppText>
-                </Pressable>
-                <Pressable
-                  onPress={() => setConsented(!consented)}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: consented }}
-                  style={styles.consentRow}
-                >
-                  <View style={[styles.radioDot, { backgroundColor: consented ? iOS.tint : iOS.fill, marginStart: 0, marginEnd: 12 }]}>
-                    {consented && <Ionicons name="checkmark" size={16} color={theme.text.onTint} />}
-                  </View>
-                  <Body style={{ flex: 1 }}>{t('acct.consentCheckbox')}</Body>
-                </Pressable>
-              </Card>
+              <LegalConsent agreed={consented} onAgreed={setConsented} marketing={marketing} onMarketing={setMarketing} />
             </View>
 
             <Button onPress={handleContinue} disabled={!canContinue || isLoading || busy} loading={isLoading || busy} fullWidth>
-              {t('acct.continue')}
+              {t('acct.legalAgreeContinue')}
             </Button>
 
             <View style={styles.signOutWrap}>
@@ -258,31 +231,6 @@ export default function OnboardingScreen() {
         onSave={(p, o) => { setInsurance(p); setInsuranceOther(o); setShowInsurance(false) }}
       />
 
-      {/* Full privacy policy sheet */}
-      <Modal visible={showPolicy} transparent animationType="slide" onRequestClose={() => setShowPolicy(false)}>
-        <View style={styles.policyScrim}>
-          <View style={styles.policySheet}>
-            <View style={styles.policyHeader}>
-              <Title3>{t('acct.privacyPolicy')}</Title3>
-              <Pressable
-                onPress={() => setShowPolicy(false)}
-                hitSlop={10}
-                style={styles.closeBtn}
-                accessibilityRole="button"
-                accessibilityLabel={t('acct.closePrivacyPolicy')}
-              >
-                <Ionicons name="close" size={24} color={iOS.secondaryLabel} />
-              </Pressable>
-            </View>
-            <ScrollView style={{ maxHeight: 460 }} showsVerticalScrollIndicator={false}>
-              <Body style={{ lineHeight: 24 }}>{PRIVACY_POLICY}</Body>
-            </ScrollView>
-            <View style={{ marginTop: 14 }}>
-              <Button fullWidth onPress={() => { setConsented(true); setShowPolicy(false) }}>{t('acct.iAgree')}</Button>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </View>
   )
 }
@@ -303,15 +251,6 @@ const styles = StyleSheet.create({
   roleIconTile: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginEnd: 14 },
   radioDot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginStart: 8 },
   insuranceRow: { flexDirection: 'row', alignItems: 'center', minHeight: TOUCH.min },
-  policyLink: { minHeight: TOUCH.min, justifyContent: 'center', alignSelf: 'flex-start' },
-  consentRow: {
-    flexDirection: 'row', alignItems: 'center', minHeight: TOUCH.min, marginTop: 6, paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: iOS.separator,
-  },
   signOutWrap: { alignItems: 'center', marginTop: 24, marginBottom: 4 },
   signOut: { minHeight: TOUCH.min, justifyContent: 'center', paddingHorizontal: 12 },
-  policyScrim: { flex: 1, backgroundColor: theme.surface.scrim, justifyContent: 'flex-end' },
-  policySheet: { backgroundColor: iOS.groupedBg, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 34 },
-  policyHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  closeBtn: { minWidth: TOUCH.min, minHeight: TOUCH.min, alignItems: 'center', justifyContent: 'center' },
 })

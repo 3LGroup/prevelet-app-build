@@ -9,7 +9,7 @@ import { FeedbackCard } from '../../common'
 import { notify } from '../../../lib/account/notify'
 import { t } from '../../../lib/i18n'
 
-export const SUPPORT_EMAIL = 'support@prevelet.com'
+export const SUPPORT_EMAIL = 'prevelet@gmail.com'
 
 // The existing help questions (lib/strings/patientMore.ts).
 const FAQ = [1, 2, 3, 4].map((n) => ({ q: `patient.helpQ${n}`, a: `patient.helpA${n}` }))

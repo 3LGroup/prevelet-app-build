@@ -21,7 +21,7 @@ import {
 } from '../../components/ui'
 import { AccessibilityCard, FeedbackCard, SupportCard, InsurancePicker } from '../../components/common'
 import { insuranceLabel } from '../../constants/insurance'
-import { PRIVACY_POLICY } from '../../constants/privacy'
+import { openTerms, openPrivacy } from '../../lib/legal'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { useAuthStore } from '../../stores/authStore'
 import { PHONE_VERIFY_ENABLED } from '../../lib/phone'
@@ -58,8 +58,6 @@ export default function SettingsScreen() {
   const [showNotificationSettings, setShowNotificationSettings] = useState(false)
   const [showHelpFAQ, setShowHelpFAQ] = useState(false)
   const [showContactSupport, setShowContactSupport] = useState(false)
-  const [showTerms, setShowTerms] = useState(false)
-  const [showPrivacy, setShowPrivacy] = useState(false)
   const [showInsurance, setShowInsurance] = useState(false)
 
   const saveInsurance = async (provider: string, other: string | null) => {
@@ -178,7 +176,7 @@ export default function SettingsScreen() {
   }
 
   const handleContactSupport = () => {
-    const email = 'support@prevelet.com'
+    const email = 'prevelet@gmail.com'
     const subject = t('cg.supportEmailSubject')
     const mailtoUrl = `mailto:${email}?subject=${encodeURIComponent(subject)}`
 
@@ -235,8 +233,8 @@ export default function SettingsScreen() {
       items: [
         { icon: 'help-circle', label: t('cg.helpFaq'), action: () => setShowHelpFAQ(true) },
         { icon: 'chatbubble', label: t('cg.contactSupport'), action: handleContactSupport },
-        { icon: 'document-text', label: t('cg.termsOfService'), action: () => setShowTerms(true) },
-        { icon: 'shield-checkmark', label: t('cg.privacyPolicy'), action: () => setShowPrivacy(true) },
+        { icon: 'document-text', label: t('cg.termsOfService'), action: openTerms },
+        { icon: 'shield-checkmark', label: t('cg.privacyPolicy'), action: openPrivacy },
       ],
     },
   ]
@@ -572,42 +570,6 @@ export default function SettingsScreen() {
         </DialogFooter>
       </Dialog>
 
-      {/* Terms of Service Dialog */}
-      <Dialog open={showTerms} onClose={() => setShowTerms(false)}>
-        <DialogHeader onClose={() => setShowTerms(false)}>
-          <DialogTitle>{t('cg.termsOfService')}</DialogTitle>
-        </DialogHeader>
-        <DialogContent>
-          <ScrollView className="max-h-80">
-            <Footnote color={iOS.secondaryLabel} style={{ marginBottom: 16 }}>{t('cg.termsLastUpdated')}</Footnote>
-
-            <Body weight="600" style={{ marginBottom: 8 }}>{t('cg.terms1Title')}</Body>
-            <Footnote color={iOS.secondaryLabel} style={{ marginBottom: 16 }}>
-              {t('cg.terms1Body')}
-            </Footnote>
-
-            <Body weight="600" style={{ marginBottom: 8 }}>{t('cg.terms2Title')}</Body>
-            <Footnote color={iOS.secondaryLabel} style={{ marginBottom: 16 }}>
-              {t('cg.terms2Body')}
-            </Footnote>
-
-            <Body weight="600" style={{ marginBottom: 8 }}>{t('cg.terms3Title')}</Body>
-            <Footnote color={iOS.secondaryLabel} style={{ marginBottom: 16 }}>
-              {t('cg.terms3Body')}
-            </Footnote>
-
-            <Body weight="600" style={{ marginBottom: 8 }}>{t('cg.terms4Title')}</Body>
-            <Footnote color={iOS.secondaryLabel} style={{ marginBottom: 16 }}>
-              {t('cg.terms4Body')}
-            </Footnote>
-          </ScrollView>
-        </DialogContent>
-        <DialogFooter>
-          <Button onPress={() => setShowTerms(false)}>
-            {t('cg.close')}
-          </Button>
-        </DialogFooter>
-      </Dialog>
 
       {/* Insurance picker (shared with onboarding) */}
       <InsurancePicker
@@ -618,22 +580,6 @@ export default function SettingsScreen() {
         onSave={saveInsurance}
       />
 
-      {/* Privacy Policy Dialog */}
-      <Dialog open={showPrivacy} onClose={() => setShowPrivacy(false)}>
-        <DialogHeader onClose={() => setShowPrivacy(false)}>
-          <DialogTitle>{t('cg.privacyPolicy')}</DialogTitle>
-        </DialogHeader>
-        <DialogContent>
-          <ScrollView className="max-h-80">
-            <Body style={{ lineHeight: 22 }}>{PRIVACY_POLICY}</Body>
-          </ScrollView>
-        </DialogContent>
-        <DialogFooter>
-          <Button onPress={() => setShowPrivacy(false)}>
-            {t('cg.close')}
-          </Button>
-        </DialogFooter>
-      </Dialog>
     </Screen>
   )
 }

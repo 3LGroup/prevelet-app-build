@@ -12,6 +12,7 @@ import { recordAttendance } from '../lib/reminders/api'
 import { switchToPerson } from '../lib/my-health'
 import { leaveOnboarding } from '../lib/plans'
 import { needsPhoneVerification } from '../lib/phone'
+import { checkLegal, useLegalStore } from '../lib/legal'
 
 interface AuthGuardProps {
   children: React.ReactNode
@@ -29,6 +30,8 @@ export function AuthGuard({ children }: AuthGuardProps) {
   const segments = useSegments()
   const navigationState = useRootNavigationState()
   const [hasHydrated, setHasHydrated] = useState(false)
+  // Agreed to the current Terms and Privacy Policy? (lib/legal.ts; 'unknown' until checked)
+  const legalStatus = useLegalStore((s) => (s.userId === user?.id ? s.status : 'unknown'))
 
   // Wait for Zustand to hydrate from storage
   useEffect(() => {
@@ -198,6 +201,15 @@ export function AuthGuard({ children }: AuthGuardProps) {
     return () => sub.remove()
   }, [])
 
+  // Accounts from before the current Terms and Privacy Policy are asked once
+  // (app/legal/accept.tsx). Checked once per sign-in; a failed lookup lets them in.
+  useEffect(() => {
+    if (!user?.id || !profile?.role) return
+    const s = useLegalStore.getState()
+    if (s.userId === user.id && s.status !== 'unknown') return
+    checkLegal(user.id, user.email).catch(() => useLegalStore.getState().setStatus(user.id, 'ok'))
+  }, [user?.id, profile?.role])
+
   // Handle navigation based on auth state
   useEffect(() => {
     if (!isInitialized || isLoading) return
@@ -242,6 +254,9 @@ export function AuthGuard({ children }: AuthGuardProps) {
       } else if (!inOnboarding) {
         router.replace('/onboarding')
       }
+    } else if (legalStatus === 'needed' && !inOnboarding) {
+      // Agree to the updated Terms and Privacy Policy first (once).
+      if (seg !== 'legal') router.replace('/legal/accept' as any)
     } else if (activeRole(profile.role, myHealthMode) === 'patient') {
       // Patient (or a caregiver in My Health) - check if setup is complete
       if (!patient && patientState !== 'none') {
@@ -270,7 +285,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
         router.replace('/(caregiver)')
       }
     }
-  }, [user, profile, patient, patientState, myHealthMode, isLoading, isInitialized, segments, navigationState?.key])
+  }, [user, profile, patient, patientState, myHealthMode, isLoading, isInitialized, segments, navigationState?.key, legalStatus])
 
   // A failed patient-record load is retried quietly rather than treated as "no record".
   useEffect(() => {
