@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react'
-import { View, RefreshControl, Switch, Platform, StyleSheet } from 'react-native'
+import { View, Pressable, RefreshControl, Switch, Platform, StyleSheet } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
 import { Screen, AppText, Footnote, Card, Button, iOS, iOSRadius as radius } from '../../components/ui'
@@ -14,6 +14,8 @@ import { clearLegacyDoseNotifications } from '../../lib/meds/doseNotifications'
 import { NotificationBell } from '../../components/notifications/NotificationBell'
 import { cardDoses, doseState } from '../../lib/meds/doses'
 import { AlertFrame } from '../../components/home/AlertFrame'
+import { ArrangeHomeSheet } from '../../components/home/ArrangeHomeSheet'
+import { homeSectionOrder, toSavedOrder, type HomeSection } from '../../lib/homeSections'
 import type { Medication, MedicationLog } from '../../types/database'
 import { useAuthStore } from '../../stores/authStore'
 import { useBraceletSimulator, useBraceletDevice, useFallCheck, useGlucoseSimulator } from '../../hooks'
@@ -229,6 +231,16 @@ export default function PatientDashboard() {
   const hasDevice = !!pairedBand || device.state === 'connected'
     || WATCH_ACCESS.includes(patient?.access_method || '') || rows.length > 0
 
+  // Home's lower sections in the person's order (founder's voice note, 17 Nov 2026).
+  const [arranging, setArranging] = useState(false)
+  const sectionOrder = useMemo(() => homeSectionOrder(patient?.home_sections), [patient?.home_sections])
+  const saveOrder = async (order: HomeSection[]) => {
+    setArranging(false)
+    if (!patient) return
+    await supabase.from('patients').update({ home_sections: toSavedOrder(order) }).eq('id', patient.id)
+    await fetchPatient()
+  }
+
   const saveHidden = async (hidden: string[], glucoseOnHome: boolean) => {
     if (!patient) return
     await supabase.from('patients').update({ hidden_vitals: hidden, glucose_on_home: glucoseOnHome }).eq('id', patient.id)
@@ -286,26 +298,33 @@ export default function PatientDashboard() {
               loading={!loaded}
             />
 
-            {/* 4 · Medications */}
-            <AlertFrame active={doseDue}>
-            <HomeMedicationCard
-              collapsible
-              key={`meds-${refreshKey}`}
-              patientId={patient.id}
-              patientPreferredName={name}
-              viewer="patient"
-              onData={onMedData}
-              onChanged={fetchData}
-            />
-            </AlertFrame>
+            {/* 4–7 · Medications, Today's tasks, Activity, Sleep: in the person's order
+                (Arrange Home). The sections above stay fixed. */}
+            {sectionOrder.map((key) => {
+              if (key === 'meds') return (
+                <AlertFrame key="meds" active={doseDue}>
+                <HomeMedicationCard
+                  collapsible
+                  key={`meds-${refreshKey}`}
+                  patientId={patient.id}
+                  patientPreferredName={name}
+                  viewer="patient"
+                  onData={onMedData}
+                  onChanged={fetchData}
+                />
+                </AlertFrame>
+              )
+              if (key === 'tasks') return <PatientTasks key="tasks" tasks={tasks} patientId={patient.id} onTaskCompleted={fetchData} collapsible />
+              // Activity and Sleep: what the band recorded; each opens its screen.
+              if (key === 'activity') return <ActivitySection key="activity" rows={rows} goal={patient.step_goal} />
+              return <SleepSection key="sleep" rows={rows} />
+            })}
 
-            {/* 5 · Today's tasks */}
-            <PatientTasks tasks={tasks} patientId={patient.id} onTaskCompleted={fetchData} collapsible />
-
-            {/* 6 · Activity, 7 · Sleep: what the band recorded; each opens its screen
-                (Activity; Sleep with the bedtime planner and alarm, 17 Nov 2026). */}
-            <ActivitySection rows={rows} goal={patient.step_goal} />
-            <SleepSection rows={rows} />
+            <Pressable onPress={() => setArranging(true)} accessibilityRole="button" style={styles.arrange}>
+              <Ionicons name="swap-vertical-outline" size={18} color={theme.brand.tintText} />
+              <AppText variant="subhead" weight="600" color={theme.brand.tintText}>{tr('ind.arrangeButton')}</AppText>
+            </Pressable>
+            <ArrangeHomeSheet visible={arranging} order={sectionOrder} onClose={() => setArranging(false)} onSave={saveOrder} />
           </View>
         ) : null}
 
@@ -416,6 +435,7 @@ export default function PatientDashboard() {
 }
 
 const styles = StyleSheet.create({
+  arrange: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, alignSelf: 'center', paddingHorizontal: 16 },
   notifBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   notifBadge: {
     position: 'absolute', top: 2, right: 0, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4,

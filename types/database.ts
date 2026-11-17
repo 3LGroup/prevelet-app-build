@@ -124,6 +124,8 @@ export interface Patient {
   timezone?: string | null
   /** Vitals the person chose to hide from Home. Safety checks still run. */
   hidden_vitals?: string[]
+  /** Home's lower sections in the person's order (lib/homeSections.ts); null = default. */
+  home_sections?: string[] | null
   // V1 safety (migration 20261019000000)
   /** File 05 §3: fall detection is opt-in. Off → a sensor fall raises nothing. */
   fall_detection_enabled?: boolean
