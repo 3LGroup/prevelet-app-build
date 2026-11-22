@@ -5,9 +5,9 @@
  *  −30 min  the dose appears ("6:00 AM · Upcoming")
  *  due      Taken / Skipped / Remind me later
  *  +30 min  still unconfirmed → "!" + "Awaiting confirmation" (never "missed")
- *  Taken    two-step: "Did you take your medication?" / "Did {name} take
- *           their medication?" → Cancel / Yes, confirm; optional earlier
- *           intake time. One idempotent medication_logs row; a repeat shows
+ *  Taken    records at once, at the time of the tap (founder, 18 Nov 2026: no
+ *           double check). A different intake time is corrected in Today's
+ *           history. One idempotent medication_logs row; a repeat shows
  *           "This medication has already been recorded."
  *  after    the dose leaves the card; "Medication recorded successfully"
  *  nothing active → "All caught up!" + the next dose; the chevron opens
@@ -204,12 +204,10 @@ export function HomeMedicationCard({
     await handle(res, { med, doseKey: null, scheduled: takenAt, status: 'taken', additional: () => writePrn(med, takenAt, true) })
   }, [patientId, handle])
 
-  // Taken: pre-dose questions (if configured) → the second confirmation.
+  // Taken: pre-dose questions (if a caregiver set any), then recorded at once, now.
   const openConfirm = (dose: ScheduledDose) => {
-    setEarlier(false)
-    setIntakeAt(dose.scheduled.getTime() < Date.now() ? dose.scheduled : new Date())
     setDialogError('')
-    setAction({ type: 'confirm', dose })
+    writeDose(dose, 'taken', new Date())
   }
   const onTaken = async (dose: ScheduledDose) => {
     const qs = await fetchPreDoseQuestions(dose.medication.id)

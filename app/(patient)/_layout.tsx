@@ -44,6 +44,8 @@ const TAB_SURFACE = {
     paddingBottom: CONTROL.tabBar.inset,
     backgroundColor: 'transparent',
     borderTopWidth: 0,
+    // Same tab order in Arabic as in English (founder, 18 Nov 2026).
+    direction: 'ltr' as const,
     ...SHADOW.bar,
   },
   rail: {
@@ -98,8 +100,11 @@ function PatientNativeTabs() {
         cognitiveStatus: patient.cognitive_status,
       })
     : false
+  // Labels in the system's own face and size in both languages: Noto's tall Arabic
+  // lines made them big and close to the icons (founder, 18 Nov 2026). The order of
+  // the tabs stays the same in Arabic (modules/prevelet-rtl).
   return (
-    <NativeTabs minimizeBehavior="onScrollDown" tintColor={BRAND.indigo} labelStyle={IS_RTL ? ARABIC_TAB_LABEL : undefined}>
+    <NativeTabs minimizeBehavior="onScrollDown" tintColor={BRAND.indigo}>
       {/* File 01 §01: Records · Reminders · HOME · Check-in · Profile. Home
           sits in the centre and wears the Prevelet mark — never a generic
           house. Insights, Medications and Tasks live inside Home, not here. */}

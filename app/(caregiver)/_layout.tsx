@@ -41,6 +41,8 @@ const TAB_SURFACE = {
     paddingBottom: CONTROL.tabBar.inset,
     backgroundColor: 'transparent',
     borderTopWidth: 0,
+    // Same tab order in Arabic as in English (founder, 18 Nov 2026).
+    direction: 'ltr' as const,
     ...SHADOW.bar,
   },
   rail: {
@@ -84,8 +86,11 @@ function TabBarSurface() {
  * UIKit's own Liquid Glass tab bar, not a view drawn to resemble it.
  */
 function CaregiverNativeTabs() {
+  // Labels in the system's own face and size in both languages: Noto's tall Arabic
+  // lines made them big and close to the icons (founder, 18 Nov 2026). The order of
+  // the tabs stays the same in Arabic (modules/prevelet-rtl).
   return (
-    <NativeTabs minimizeBehavior="onScrollDown" tintColor={BRAND.indigo} labelStyle={IS_RTL ? ARABIC_TAB_LABEL : undefined}>
+    <NativeTabs minimizeBehavior="onScrollDown" tintColor={BRAND.indigo}>
       {/* File 02 §3 / File 03a: Notifications · HOME (centre, the Prevelet
           mark) · Profile — only three. Each person's medications, tasks,
           records and check-ins live in their dashboard (app/patient/[id]);

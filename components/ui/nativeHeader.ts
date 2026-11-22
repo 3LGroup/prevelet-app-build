@@ -5,10 +5,6 @@ import { BackChevron } from './DirectionalIcon'
 import type { NativeStackNavigationOptions } from '@react-navigation/native-stack'
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
-import { IS_RTL } from '../../lib/locale'
-import { ARABIC_FACE } from '../../lib/arabicType'
-
-const ARABIC_TITLE = IS_RTL ? { fontFamily: ARABIC_FACE.medium } : null
 
 /**
  * A pushed detail screen with the real iOS navigation bar: a large title that
@@ -35,9 +31,11 @@ export function nativeHeader(opts: { largeTitle?: boolean } = {}): NativeStackNa
     // name ("(patient), back").
     headerBackTitle: t('back'),
     headerTintColor: theme.brand.tint,
-    // The system face in English; in Arabic, the Arabic heading face.
-    headerTitleStyle: { color: theme.text.primary, ...ARABIC_TITLE },
-    headerLargeTitleStyle: { color: theme.text.primary, ...ARABIC_TITLE },
+    // The system face in both languages (SF Pro / SF Arabic). Handing UIKit's bar
+    // our Noto Sans Arabic garbled the large title on iPhone (founder, 18 Nov 2026:
+    // "This still happens"), so the bar keeps Apple's own Arabic face.
+    headerTitleStyle: { color: theme.text.primary },
+    headerLargeTitleStyle: { color: theme.text.primary },
     contentStyle: { backgroundColor: theme.surface.ground[0] },
     // Web: the stack's own back button is a 30px target. A 44px one instead
     // (iOS and Android keep their native buttons).

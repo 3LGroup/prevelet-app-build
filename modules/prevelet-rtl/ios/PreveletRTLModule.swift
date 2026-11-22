@@ -27,7 +27,9 @@ public class PreveletRTLModule: Module {
   static func apply(_ rtl: Bool) {
     let attribute: UISemanticContentAttribute = rtl ? .forceRightToLeft : .forceLeftToRight
     UIView.appearance().semanticContentAttribute = attribute
-    UITabBar.appearance().semanticContentAttribute = attribute
+    // The tab bar keeps the same order in both languages (founder, 18 Nov 2026:
+    // "the order of the icons shouldn't change when switched to Arabic").
+    UITabBar.appearance().semanticContentAttribute = .forceLeftToRight
     UINavigationBar.appearance().semanticContentAttribute = attribute
     UISearchBar.appearance().semanticContentAttribute = attribute
     UISegmentedControl.appearance().semanticContentAttribute = attribute
