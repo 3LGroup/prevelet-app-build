@@ -16,6 +16,9 @@ on:
       description:
         description: The beta's English description (optional)
         required: false
+      privacy_url:
+        description: App Store Privacy Policy URL (optional)
+        required: false
 
 permissions:
   contents: read
@@ -37,4 +40,5 @@ jobs:
           BUILD_NUMBER: ${{ inputs.build }}
           NOTES: ${{ inputs.notes }}
           DESCRIPTION: ${{ inputs.description }}
+          PRIVACY_URL: ${{ inputs.privacy_url }}
         run: node scripts/ci/asc-external-beta.mjs

@@ -6,7 +6,8 @@
 // submits it. Safe to run twice: each step skips what is already done.
 //
 // Env in: ASC_KEY_P8 (contents of the .p8), ASC_KEY_ID, ASC_ISSUER_ID, BUILD_NUMBER, NOTES,
-// DESCRIPTION (optional: the beta's English description; with no BUILD_NUMBER only that is done)
+// DESCRIPTION (optional: the beta's English description), PRIVACY_URL (optional: the App Store
+// Privacy Policy URL; Arabic listings get ?lang=ar). With no BUILD_NUMBER only those are done.
 
 import { createPrivateKey, sign } from 'node:crypto';
 
@@ -24,7 +25,8 @@ const KEY_ID = need('ASC_KEY_ID');
 const ISSUER_ID = need('ASC_ISSUER_ID');
 const BUILD_NUMBER = (process.env.BUILD_NUMBER ?? '').trim();
 const DESCRIPTION = (process.env.DESCRIPTION ?? '').trim();
-if (!BUILD_NUMBER && !DESCRIPTION) throw new Error('Give BUILD_NUMBER, DESCRIPTION or both');
+const PRIVACY_URL = (process.env.PRIVACY_URL ?? '').trim();
+if (!BUILD_NUMBER && !DESCRIPTION && !PRIVACY_URL) throw new Error('Give BUILD_NUMBER, DESCRIPTION or PRIVACY_URL');
 const NOTES = (process.env.NOTES ?? '').trim();
 
 const b64url = (input) => Buffer.from(input).toString('base64url');
@@ -74,6 +76,20 @@ if (DESCRIPTION) {
     });
   }
   console.log('Description: updated');
+}
+// 0b. The App Store Privacy Policy URL, on every listing language Apple lets us edit now.
+if (PRIVACY_URL) {
+  const { json: infos } = await asc('GET', `/apps/${APP_ID}/appInfos`);
+  for (const info of infos.data ?? []) {
+    const { json: locs } = await asc('GET', `/appInfos/${info.id}/appInfoLocalizations`);
+    for (const l of locs.data ?? []) {
+      const url = l.attributes.locale?.startsWith('ar') ? `${PRIVACY_URL}?lang=ar` : PRIVACY_URL;
+      const r = await asc('PATCH', `/appInfoLocalizations/${l.id}`, {
+        data: { type: 'appInfoLocalizations', id: l.id, attributes: { privacyPolicyUrl: url } },
+      }, [409]);
+      console.log(`Privacy URL ${l.attributes.locale} (${info.attributes?.state ?? info.attributes?.appStoreState ?? 'info'}): ${r.status === 409 ? 'locked by Apple for this version' : 'set'}`);
+    }
+  }
 }
 if (!BUILD_NUMBER) process.exit(0);
 
