@@ -1,0 +1,36 @@
+# Put a TestFlight build in External Beta and send it for Beta App Review (22 Nov 2026).
+# Started by hand (Actions ▸ External Beta ▸ Run workflow, or the dispatches API) with the
+# build number. Uses the App Store Connect API key in this repository's secrets, so it
+# needs no browser sign-in or two-factor code. A Linux runner: about a minute.
+name: External Beta
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: TestFlight build number (e.g. 238)
+        required: true
+      notes:
+        description: What to Test (English)
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  external-beta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Add to External Beta and submit for review
+        env:
+          ASC_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          BUILD_NUMBER: ${{ inputs.build }}
+          NOTES: ${{ inputs.notes }}
+        run: node scripts/ci/asc-external-beta.mjs
