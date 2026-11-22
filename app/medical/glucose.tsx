@@ -6,6 +6,9 @@
  * share ONE history, each labelled with its source. A saved manual reading is
  * interpreted on screen at once (lib/clinical/v1Rules) — and a reading entered
  * late for an earlier time is never described as happening now.
+ *
+ * A caregiver opens it with ?patientId= from All vitals (22 Nov 2026) and sees the
+ * history only: entering a reading for someone is a separate item (docs/SPEC_TODO.md).
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { View, RefreshControl, StyleSheet, Platform, Switch, Linking } from 'react-native'
@@ -17,6 +20,7 @@ import { GlucoseHistoryChart } from '../../components/common'
 import { Notice, type NoticeTone } from '../../components/records/Notice'
 import { DateTimeFields } from '../../components/records/WhenFields'
 import { useAuthStore } from '../../stores/authStore'
+import { useTargetPatient } from '../../hooks/useTargetPatient'
 import { useGlucoseMeter, useResponsive } from '../../hooks'
 import { supabase } from '../../lib/supabase'
 import { processGlucoseReading } from '../../lib/glucose-ingest'
@@ -46,7 +50,8 @@ interface SavedResult { v1: VitalResponse; value: number; historical: boolean }
 
 export default function GlucoseScreen() {
   const { isWide } = useResponsive()
-  const patient = useAuthStore((s) => s.patient)
+  const { patient, viewer } = useTargetPatient()
+  const forCaregiver = viewer === 'caregiver'
   const [readings, setReadings] = useState<GlucoseReading[]>([])
   const [week, setWeek] = useState<{ value_mgdl: number; measured_at: string }[]>([])
   const [loadError, setLoadError] = useState(false)
@@ -86,7 +91,7 @@ export default function GlucoseScreen() {
     setChartKey((k) => k + 1)
   }, [load])
 
-  const meter = useGlucoseMeter({ patient, onReadingGenerated: reload })
+  const meter = useGlucoseMeter({ patient: forCaregiver ? null : patient, onReadingGenerated: reload })
 
   const onRefresh = async () => { setRefreshing(true); await reload(); setRefreshing(false) }
 
@@ -241,18 +246,20 @@ export default function GlucoseScreen() {
     <Screen
       back
       title={t('rec.glucoseTitle')}
-      subtitle={t('rec.rowGlucoseSub')}
+      subtitle={forCaregiver ? undefined : t('rec.rowGlucoseSub')}
       maxWidth={980}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={iOS.label} />}
     >
-      <View style={isWide ? styles.sideBySide : null}>
-        {manualCard}
-        <View style={isWide ? { width: 16 } : { height: 16 }} />
-        {sensorCard}
-      </View>
+      {forCaregiver ? null : (
+        <View style={isWide ? styles.sideBySide : null}>
+          {manualCard}
+          <View style={isWide ? { width: 16 } : { height: 16 }} />
+          {sensorCard}
+        </View>
+      )}
 
       {/* History: chart, the trend line, then every saved reading. */}
-      <View style={{ marginTop: 28 }}>
+      <View style={{ marginTop: forCaregiver ? 0 : 28 }}>
         <SectionLabel>{t('rec.history')}</SectionLabel>
         {patient ? <GlucoseHistoryChart key={chartKey} patientId={patient.id} hours={24} /> : null}
         <AppText variant="callout" color={iOS.secondaryLabel} style={styles.trend}>
@@ -306,7 +313,7 @@ export default function GlucoseScreen() {
       </View>
 
       {/* Home card — optional, never automatic; removing it never erases readings. */}
-      <View style={{ marginTop: 20 }}>
+      {forCaregiver ? null : <View style={{ marginTop: 20 }}>
         <View style={[styles.list, styles.switchRow]}>
           <AppText variant="body" color={iOS.label} style={{ flex: 1 }}>{t('rec.glucoseOnHome')}</AppText>
           <Switch
@@ -320,7 +327,7 @@ export default function GlucoseScreen() {
         </View>
         <AppText variant="subhead" color={iOS.secondaryLabel} style={styles.foot}>{t('rec.glucoseOnHomeNote')}</AppText>
         {homeError ? <Notice tone="warning" body={t('rec.saveFailed')} style={{ marginTop: 8 }} /> : null}
-      </View>
+      </View>}
     </Screen>
   )
 }

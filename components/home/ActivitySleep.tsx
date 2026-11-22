@@ -6,6 +6,9 @@
  * (no "Updated" line on Home: 16 Nov 2026 review).
  * No goal, active minutes or distance yet: her sheet says those need the
  * device data confirmed first. Only reliable readings count, as everywhere.
+ *
+ * The caregiver's dashboard shows the same two with `patientId` (22 Nov 2026):
+ * they open that person's Activity and Sleep screens.
  */
 import React from 'react'
 import { View, Pressable, StyleSheet } from 'react-native'
@@ -37,12 +40,15 @@ export function latestSleep(rows: Row[]): { minutes: number; at: string } | null
   return r ? { minutes: Number(r.sleep_minutes), at: r.timestamp } : null
 }
 
-function Section({ title, label, value, unit, at, empty, href = '/insights' }: {
-  title: string; label: string; value: string | null; unit?: string; at: string | null; empty: string; href?: string
+/** The route, for another person when a caregiver opens it. */
+const to = (pathname: string, patientId?: string) => (patientId ? { pathname, params: { patientId } } : pathname)
+
+function Section({ title, label, value, unit, at, empty, href = '/insights', patientId }: {
+  title: string; label: string; value: string | null; unit?: string; at: string | null; empty: string; href?: string; patientId?: string
 }) {
   return (
     <Card>
-      <Pressable onPress={() => router.push(href as any)} accessibilityRole="button"
+      <Pressable onPress={() => router.push(to(href, patientId) as any)} accessibilityRole="button"
         accessibilityLabel={`${title}. ${value ? `${label}: ${value} ${unit ?? ''}` : empty}`} accessibilityHint={t('ind.viewTrends')}>
         <HomeSectionTitle trailing={<ForwardChevron size={14} color={iOS.tertiaryLabel} />}>{title}</HomeSectionTitle>
         {value ? (
@@ -66,7 +72,7 @@ function Section({ title, label, value, unit, at, empty, href = '/insights' }: {
  * Home's Activity: today's steps against the daily goal, as on her Activity
  * screen (concept video, 15 Nov 2026). Opens Activity, with the goal and trends.
  */
-export function ActivitySection({ rows, goal }: { rows: Row[]; goal?: number | null }) {
+export function ActivitySection({ rows, goal, patientId }: { rows: Row[]; goal?: number | null; patientId?: string }) {
   const s = stepsToday(rows)
   const g = goal ?? STEP_GOAL_DEFAULT
   const steps = s?.value ?? 0
@@ -74,8 +80,8 @@ export function ActivitySection({ rows, goal }: { rows: Row[]; goal?: number | n
   const words = `${steps.toLocaleString('en-US')} ${t('ind.actStepsToday')}. ${t('ind.actDailyGoal', { n: g.toLocaleString('en-US') })}`
   return (
     <Card>
-      <Pressable onPress={() => router.push('/activity' as never)} accessibilityRole="button"
-        accessibilityLabel={`${t('ind.vitalActivity')}. ${words}. ${t('ind.actRingA11y', { pct: p.pct })}`}>
+      <Pressable onPress={() => router.push(to('/activity', patientId) as any)} accessibilityRole="button"
+        accessibilityLabel={`${t('ind.vitalActivity')}. ${words}. ${t(patientId ? 'ind.actRingA11yOther' : 'ind.actRingA11y', { pct: p.pct })}`}>
         <HomeSectionTitle trailing={<ForwardChevron size={14} color={iOS.tertiaryLabel} />}>{t('ind.vitalActivity')}</HomeSectionTitle>
         <View style={styles.activityRow}>
           <ProgressRing share={p.share} label={`${p.pct}%`} size={72} />
@@ -92,12 +98,12 @@ export function ActivitySection({ rows, goal }: { rows: Row[]; goal?: number | n
   )
 }
 
-export function SleepSection({ rows }: { rows: Row[] }) {
+export function SleepSection({ rows, patientId }: { rows: Row[]; patientId?: string }) {
   const s = latestSleep(rows)
   return (
     <Section title={t('ind.vitalSleep')} label={t('ind.sleepRecorded')}
       value={s ? fmtSleep(s.minutes) : null} at={s?.at ?? null}
-      empty={t('ind.sleepNoData')} href="/sleep" />
+      empty={t('ind.sleepNoData')} href="/sleep" patientId={patientId} />
   )
 }
 

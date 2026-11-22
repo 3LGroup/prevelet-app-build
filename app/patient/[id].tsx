@@ -20,6 +20,7 @@ import {
   OverviewCard, VitalsCard, RecordsCard, CheckinsCard, LocationCard, CareTeamPanel,
 } from '../../components/caregiver/PatientDashboardCards'
 import { HomeMedicationCard } from '../../components/meds/HomeMedicationCard'
+import { ActivitySection, SleepSection } from '../../components/home/ActivitySleep'
 import { displayName } from '../../lib/actor'
 import { NicknameEditor } from '../../components/caregiver/NicknameEditor'
 import { ProfileSwitcher } from '../../components/common/ProfileSwitcher'
@@ -116,6 +117,10 @@ export default function PatientDetailScreen() {
   // Open alerts in total — the list below only holds the newest 20.
   const [openAlertCount, setOpenAlertCount] = useState<number | null>(null)
   const [latestReading, setLatestReading] = useState<BraceletReading | null>(null)
+  // Steps and sleep rows for the Activity & Sleep cards (22 Nov 2026).
+  const [actRows, setActRows] = useState<BraceletReading[]>([])
+  // get_caregiver_patient doesn't return the step goal; read it as the Activity screen does.
+  const [stepGoal, setStepGoal] = useState<number | null>(null)
   const [summary, setSummary] = useState<MonitoringSummary | null>(null)
   const [medications, setMedications] = useState<Medication[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
@@ -189,7 +194,7 @@ export default function PatientDetailScreen() {
       // seconds on a phone). Readings are a window, coalesced: the MT4 watch
       // sends each vital in its own sparse packet, so the newest row alone is
       // usually a heartbeat with null HR/SpO2/temp/BP (see lib/vitals).
-      const [{ data: readings }, { data: meds }, { data: taskData }, { data: alertData }, { count: openCount }, { data: sum }] = await Promise.all([
+      const [{ data: readings }, { data: meds }, { data: taskData }, { data: alertData }, { count: openCount }, { data: sum }, { data: act }, { data: goalRow }] = await Promise.all([
         supabase.from('bracelet_readings').select('*').eq('patient_id', id).eq('quality', 'reliable').order('timestamp', { ascending: false }).limit(30),
         supabase.from('medications').select('*').eq('patient_id', id).order('name'),
         supabase.from('tasks').select('*').eq('patient_id', id).order('due_at', { ascending: false }).limit(20),
@@ -197,7 +202,13 @@ export default function PatientDetailScreen() {
         supabase.from('alerts').select('id', { count: 'exact', head: true })
           .eq('patient_id', id).eq('acknowledged', false).neq('state', 'pending'),
         supabase.rpc('get_monitoring_summary', { p_patient_ids: [id] }),
+        supabase.from('bracelet_readings').select('id, timestamp, steps, sleep_minutes, quality').eq('patient_id', id)
+          .eq('quality', 'reliable').or('steps.not.is.null,sleep_minutes.gt.0')
+          .order('timestamp', { ascending: false }).limit(120),
+        supabase.from('patients').select('step_goal').eq('id', id).maybeSingle(),
       ])
+      setActRows((act as BraceletReading[] | null) ?? [])
+      setStepGoal((goalRow as { step_goal?: number | null } | null)?.step_goal ?? null)
       setOpenAlertCount(openCount ?? null)
       setLatestReading(coalesceReadings(readings))
       setSummary(((sum as MonitoringSummary[] | null) ?? [])[0] ?? null)
@@ -378,6 +389,13 @@ export default function PatientDetailScreen() {
         <Columns cols={2} gap={16}>
           <VitalsHistoryChart patientId={id!} hours={24} />
           <GlucoseHistoryChart patientId={id!} hours={24} />
+        </Columns>
+        {/* Activity & Sleep — the person's own screens, read-only for a caregiver
+            (no goal editing, no planner): founder's 15 Nov design, 22 Nov 2026. */}
+        <SectionLabel className="mt-7">{t('cgd.activitySleep')}</SectionLabel>
+        <Columns cols={2} gap={16}>
+          <ActivitySection rows={actRows} goal={stepGoal} patientId={id!} />
+          <SleepSection rows={actRows} patientId={id!} />
         </Columns>
         <View style={{ marginTop: 16, gap: 16 }}>
           {/* Wellbeing trend (post-discharge; self-hides if no entries) */}

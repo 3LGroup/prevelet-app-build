@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { LineChart } from 'react-native-chart-kit'
 import { useLocalSearchParams, Stack } from 'expo-router'
 import { supabase } from '../../lib/supabase'
-import { useAuthStore } from '../../stores/authStore'
+import { useTargetPatient } from '../../hooks/useTargetPatient'
 import { iOS, AppText, Title2, Subhead, Body, Footnote } from '../../components/ui'
 import { CHART_DIRECTION } from '../../lib/direction'
 import { tintAlpha } from '../../constants/design'
@@ -40,7 +40,9 @@ const CONFIG: Record<string, Cfg> = {
 
 export default function VitalDetail() {
   const { type } = useLocalSearchParams<{ type: string }>()
-  const { patient } = useAuthStore()
+  // A caregiver opens it from All vitals with ?patientId= (22 Nov 2026); RLS decides what they read.
+  const { patient, viewer, displayName } = useTargetPatient()
+  const forCaregiver = viewer === 'caregiver'
   const cfg = CONFIG[String(type)] ?? CONFIG.heart_rate
   const [rows, setRows] = useState<any[]>([])
   // The newest reading of any age — the headline when nothing came in today,
@@ -103,7 +105,11 @@ export default function VitalDetail() {
   const label = t(cfg.label)
   const inline = t(cfg.inline)
   const normalText = cfg.normalText.startsWith('patient.') ? t(cfg.normalText) : cfg.normalText
-  const rangeText = isNormal ? t('patient.vitalInRange', { vital: inline }) : t('patient.vitalOutOfRange', { vital: inline })
+  const rangeText = !forCaregiver
+    ? t(isNormal ? 'patient.vitalInRange' : 'patient.vitalOutOfRange', { vital: inline })
+    : displayName
+      ? t(isNormal ? 'patient.vitalInRangeFor' : 'patient.vitalOutOfRangeFor', { vital: inline, name: displayName })
+      : t(isNormal ? 'patient.vitalInRangeOther' : 'patient.vitalOutOfRangeOther', { vital: inline })
   // An older reading is shown for reference only: no verdict on it (File 06 —
   // stale data is never "normal"), and the page says nothing new came in.
   const insight = currentVal == null || !fromToday ? t('patient.vitalNoReadings24h') : rangeText
@@ -173,7 +179,7 @@ export default function VitalDetail() {
             />
           ) : (
             <View style={styles.emptyChart}>
-              <Subhead color={theme.text.primary} center>{t('patient.vitalChartBuilding', { vital: inline })}</Subhead>
+              <Subhead color={theme.text.primary} center>{t(forCaregiver ? 'patient.vitalChartBuildingOther' : 'patient.vitalChartBuilding', { vital: inline })}</Subhead>
               <Subhead color={MUTE} center style={{ marginTop: 6, paddingHorizontal: 32 }}>
                 {t('patient.vitalChartHint')}
               </Subhead>

@@ -126,7 +126,7 @@ export default function AllVitals() {
         {pairs(VITAL_KEYS).map((row) => (
           <View key={row.join('-')} style={styles.row}>
             {row.map((key) => (
-              <VitalTile key={key} vital={key} reading={latest?.[key] ?? null} loaded={latest != null} viewer={viewer} />
+              <VitalTile key={key} vital={key} reading={latest?.[key] ?? null} loaded={latest != null} viewer={viewer} patientId={patient?.id} />
             ))}
             {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
           </View>
@@ -136,12 +136,13 @@ export default function AllVitals() {
   )
 }
 
-function VitalTile({ vital: key, reading, loaded, viewer }: {
-  vital: VitalKey; reading: Reading; loaded: boolean; viewer: string | null | undefined
+function VitalTile({ vital: key, reading, loaded, viewer, patientId }: {
+  vital: VitalKey; reading: Reading; loaded: boolean; viewer: string | null | undefined; patientId?: string
 }) {
   const unit = key === 'activity' ? t('ind.steps') : UNIT[key]
-  // Tapping opens the trend. The detail screens read the signed-in person's own record.
-  const detail = viewer === 'patient' ? (DETAIL[key] ?? '/insights') : undefined
+  // Tapping opens the trend. A caregiver's tap carries ?patientId= so the detail
+  // screen shows this person (22 Nov 2026); Insights is the person's own page only.
+  const detail = viewer === 'patient' ? (DETAIL[key] ?? '/insights') : (DETAIL[key] && patientId ? { pathname: DETAIL[key], params: { patientId } } : undefined)
   return (
     <Glass material="thick" radius={radius.card} border={false} style={styles.card} flat>
       <Pressable

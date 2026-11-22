@@ -105,7 +105,7 @@ export default function ActivityScreen() {
         {/* Today's Activity */}
         <Card>
           <HomeSectionTitle>{t('ind.actToday')}</HomeSectionTitle>
-          <View style={styles.todayRow} accessible accessibilityLabel={`${n(today)} ${t('ind.actStepsToday')}. ${t('ind.actDailyGoal', { n: n(goal) })}. ${t('ind.actRingA11y', { pct: progress.pct })}`}>
+          <View style={styles.todayRow} accessible accessibilityLabel={`${n(today)} ${t('ind.actStepsToday')}. ${t('ind.actDailyGoal', { n: n(goal) })}. ${t(viewer === 'patient' ? 'ind.actRingA11y' : 'ind.actRingA11yOther', { pct: progress.pct })}`}>
             <ProgressRing share={progress.share} label={`${progress.pct}%`} />
             <View style={{ flex: 1, alignItems: 'flex-end' }}>
               <AppText weight="600" style={styles.big}>{n(today)}</AppText>

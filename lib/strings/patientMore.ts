@@ -221,6 +221,12 @@ export const en: Record<string, string> = {
   'patient.vitalInRange': 'Your {vital} is within the normal range.',
   'patient.vitalOutOfRange': 'Your {vital} is outside the usual range. Your care team can see this too.',
   'patient.vitalChartBuilding': 'Your {vital} chart is building.',
+  // A caregiver reading someone's trend (22 Nov 2026; drafts for Dr. Lama).
+  'patient.vitalInRangeFor': "{name}'s {vital} is within the normal range.",
+  'patient.vitalOutOfRangeFor': "{name}'s {vital} is outside the usual range.",
+  'patient.vitalInRangeOther': 'This {vital} reading is within the normal range.',
+  'patient.vitalOutOfRangeOther': 'This {vital} reading is outside the usual range.',
+  'patient.vitalChartBuildingOther': 'The {vital} chart is building.',
   'patient.vitalChartHint': 'Readings arrive while the watch is worn — the first usually appears within an hour.',
   'patient.vitalNormalRange': 'Normal range: {range}',
 
@@ -569,6 +575,11 @@ export const ar: Record<string, string> = {
   'patient.vitalInRange': 'قراءة {vital} لديك ضمن المعدل الطبيعي.',
   'patient.vitalOutOfRange': 'قراءة {vital} لديك خارج المعدل المعتاد. يستطيع فريق الرعاية رؤية ذلك أيضًا.',
   'patient.vitalChartBuilding': 'جارٍ إعداد مخطط {vital}.',
+  'patient.vitalInRangeFor': 'قراءة {vital} لدى {name} ضمن المعدل الطبيعي.',
+  'patient.vitalOutOfRangeFor': 'قراءة {vital} لدى {name} خارج المعدل المعتاد.',
+  'patient.vitalInRangeOther': 'هذه القراءة من {vital} ضمن المعدل الطبيعي.',
+  'patient.vitalOutOfRangeOther': 'هذه القراءة من {vital} خارج المعدل المعتاد.',
+  'patient.vitalChartBuildingOther': 'جارٍ إعداد مخطط {vital}.',
   'patient.vitalChartHint': 'تصل القراءات أثناء ارتداء الساعة. تظهر أول قراءة عادةً خلال ساعة.',
   'patient.vitalNormalRange': 'المعدل الطبيعي: {range}',
 
