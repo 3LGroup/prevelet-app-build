@@ -8,10 +8,13 @@ on:
   workflow_dispatch:
     inputs:
       build:
-        description: TestFlight build number (e.g. 238)
-        required: true
+        description: TestFlight build number (e.g. 238); empty to change only the description
+        required: false
       notes:
         description: What to Test (English)
+        required: false
+      description:
+        description: The beta's English description (optional)
         required: false
 
 permissions:
@@ -33,4 +36,5 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           BUILD_NUMBER: ${{ inputs.build }}
           NOTES: ${{ inputs.notes }}
+          DESCRIPTION: ${{ inputs.description }}
         run: node scripts/ci/asc-external-beta.mjs

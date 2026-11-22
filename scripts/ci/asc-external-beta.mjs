@@ -5,7 +5,8 @@
 // finish processing the build, sets "What to Test", adds the build to the group and
 // submits it. Safe to run twice: each step skips what is already done.
 //
-// Env in: ASC_KEY_P8 (contents of the .p8), ASC_KEY_ID, ASC_ISSUER_ID, BUILD_NUMBER, NOTES
+// Env in: ASC_KEY_P8 (contents of the .p8), ASC_KEY_ID, ASC_ISSUER_ID, BUILD_NUMBER, NOTES,
+// DESCRIPTION (optional: the beta's English description; with no BUILD_NUMBER only that is done)
 
 import { createPrivateKey, sign } from 'node:crypto';
 
@@ -21,7 +22,9 @@ const API = 'https://api.appstoreconnect.apple.com/v1';
 const KEY = createPrivateKey(need('ASC_KEY_P8'));
 const KEY_ID = need('ASC_KEY_ID');
 const ISSUER_ID = need('ASC_ISSUER_ID');
-const BUILD_NUMBER = need('BUILD_NUMBER').trim();
+const BUILD_NUMBER = (process.env.BUILD_NUMBER ?? '').trim();
+const DESCRIPTION = (process.env.DESCRIPTION ?? '').trim();
+if (!BUILD_NUMBER && !DESCRIPTION) throw new Error('Give BUILD_NUMBER, DESCRIPTION or both');
 const NOTES = (process.env.NOTES ?? '').trim();
 
 const b64url = (input) => Buffer.from(input).toString('base64url');
@@ -52,6 +55,27 @@ async function asc(method, path, body, okStatuses = []) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// 0. The beta's description (what testers read on the join page and in TestFlight).
+if (DESCRIPTION) {
+  const { json } = await asc('GET', `/apps/${APP_ID}/betaAppLocalizations`);
+  const en = (json.data ?? []).find((l) => l.attributes.locale?.startsWith('en'));
+  if (en) {
+    await asc('PATCH', `/betaAppLocalizations/${en.id}`, {
+      data: { type: 'betaAppLocalizations', id: en.id, attributes: { description: DESCRIPTION } },
+    });
+  } else {
+    await asc('POST', '/betaAppLocalizations', {
+      data: {
+        type: 'betaAppLocalizations',
+        attributes: { locale: 'en-US', description: DESCRIPTION },
+        relationships: { app: { data: { type: 'apps', id: APP_ID } } },
+      },
+    });
+  }
+  console.log('Description: updated');
+}
+if (!BUILD_NUMBER) process.exit(0);
 
 // 1. The build, once Apple has processed it (up to 30 minutes).
 let build;
