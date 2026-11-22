@@ -202,7 +202,7 @@ export const en: Record<string, string> = {
   // ---- components/ui ----
   'common.hidePassword': 'Hide password',
   'common.showPassword': 'Show password',
-  'common.selectAnOption': 'Select an option',
+  'common.selectAnOption': 'Select an Option',
   'common.selectOption': 'Select Option',
   'common.statusNormal': 'Normal',
   'common.statusElevated': 'Elevated',

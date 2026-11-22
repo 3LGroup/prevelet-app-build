@@ -26,7 +26,7 @@ function fromCopy(lang: Lang): Record<string, string> {
 export const en: Record<string, string> = {
   ...fromCopy('en'),
   'notif.screenTitle': 'Notifications',
-  'notif.empty': 'No notifications yet.',
+  'notif.empty': 'You\'re All Caught Up',
   'notif.emptyHint': 'Reminders and updates will appear here, even when phone notifications are off.',
   'notif.openA11y': 'Open notifications',
   'notif.unreadA11y': 'Notifications, {count} unread',
@@ -38,7 +38,7 @@ export const en: Record<string, string> = {
 export const ar: Record<string, string> = {
   ...fromCopy('ar'),
   'notif.screenTitle': 'الإشعارات',
-  'notif.empty': 'لا توجد إشعارات بعد.',
+  'notif.empty': 'لا توجد إشعارات جديدة',
   'notif.emptyHint': 'ستظهر التذكيرات والتحديثات هنا، حتى عند إيقاف إشعارات الهاتف.',
   'notif.openA11y': 'فتح الإشعارات',
   'notif.unreadA11y': 'الإشعارات، {count} غير مقروءة',

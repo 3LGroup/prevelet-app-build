@@ -143,7 +143,8 @@ export function VitalsPanel({
                   <View style={styles.iconChip}>
                     <Ionicons name={ICON[tile.key]} size={15} color={theme.text.onTint} />
                   </View>
-                  <AppText weight="500" numberOfLines={1} style={styles.tileLabel}>{t(LABEL[tile.key])}</AppText>
+                  {/* Two lines: her labels "Blood Oxygen (SpO₂)" / "Skin Temperature" (15 Nov sheet). */}
+                  <AppText weight="500" numberOfLines={2} style={styles.tileLabel}>{t(LABEL[tile.key])}</AppText>
                   {tile.onPress ? <ForwardChevron size={13} color={iOS.quaternary} /> : null}
                 </View>
                 {tile.value != null ? (

@@ -8,7 +8,7 @@
  */
 export const en: Record<string, string> = {
   'safety.urgentAlert': 'URGENT ALERT',
-  'safety.assistanceRequest': 'Assistance request',
+  'safety.assistanceRequest': 'Caregiver Assistance Request',
   'safety.mayNeedHelp': '{name} may need help.',
   'safety.requestingAssistance': '{name} is requesting your assistance.',
   'safety.possibleFall': 'Possible fall detected.',
@@ -43,7 +43,7 @@ export const en: Record<string, string> = {
 
 export const ar: Record<string, string> = {
   'safety.urgentAlert': 'تنبيه عاجل',
-  'safety.assistanceRequest': 'طلب مساعدة',
+  'safety.assistanceRequest': 'طلب مساعدة من مقدّم الرعاية',
   'safety.mayNeedHelp': 'قد تكون هناك حاجة لمساعدة {name}.',
   'safety.requestingAssistance': 'طلب مساعدة من {name}.',
   'safety.possibleFall': 'تم رصد احتمال سقوط.',

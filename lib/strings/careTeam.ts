@@ -7,7 +7,7 @@ export const en: Record<string, string> = {
   'team.title': 'Caregivers & Sharing',
   'team.empty': 'No caregivers connected yet.',
   'team.emptyHint': 'Create an invitation code and share it with someone you trust.',
-  'team.invite': 'Invite a caregiver',
+  'team.invite': 'Invite a Caregiver',
   'team.inviteAnother': 'Invite another caregiver',
   'team.codeTitle': 'Invitation code',
   'team.codeBody': 'Share this code with your caregiver. It works once and expires {when}.',

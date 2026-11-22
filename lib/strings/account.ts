@@ -22,20 +22,20 @@ export const en: Record<string, string> = {
   'acct.skip': 'Skip',
   'acct.skipForNow': 'Skip for now',
   'acct.continue': 'Continue',
-  'acct.finish': 'Finish',
+  'acct.finish': 'Finish Setup',
   'acct.notNow': 'Not now',
   'acct.optional': 'Optional',
   'acct.notSet': 'Not set',
   'acct.loading': 'Loading…',
-  'acct.tryAgain': 'Try again',
+  'acct.tryAgain': 'Try Again',
   'acct.chooseOne': 'Please choose one.',
   'acct.removeItem': 'Remove {name}',
   'acct.saveFailedTitle': 'Couldn’t save',
   'acct.saveFailedBody': 'We couldn’t save your changes. Please check your connection and try again.',
   'acct.noRecordBody': 'We couldn’t find your health record. Please sign out and sign in again.',
-  'acct.uploadFailed': 'Couldn’t upload your file. Try again.', // (lib)
+  'acct.uploadFailed': 'Upload Failed. Try Again.', // (lib)
   'acct.goBack': 'Go back',
-  'acct.somethingWentWrong': 'Something went wrong',
+  'acct.somethingWentWrong': 'Something Went Wrong',
   'acct.settingUp': 'Setting up your account',
   'acct.pleaseWait': 'This takes a moment.',
   'acct.patientCreateFailed': 'We couldn’t create your health record. Please try again.',
@@ -65,7 +65,7 @@ export const en: Record<string, string> = {
   'acct.cameraDeniedBody': 'To take a photo, allow camera access for Prevelet in Settings. You can also choose a photo from your library.',
   'acct.calledName': 'Called {name}',
   'acct.editPreferredName': 'Edit what we call you',
-  'acct.editProfile': 'Edit profile',
+  'acct.editProfile': 'Edit Profile',
   'acct.groupYou': 'About you',
   'acct.groupConnections': 'Bracelet & people',
   'acct.groupSettings': 'Settings',
@@ -103,11 +103,11 @@ export const en: Record<string, string> = {
   'acct.secAccessibilitySub': 'Text size, contrast, voice and visual alerts',
   'acct.secPrivacy': 'Privacy & Settings',
   'acct.secPrivacySub': 'Data permissions, appearance and account',
-  'acct.secHelp': 'Contact Help',
+  'acct.secHelp': 'Help & Support',
   'acct.secHelpSub': 'Questions, support and feedback',
 
   // ── Personal Information ─────────────────────────────────────────────────
-  'acct.legalName': 'Full name',
+  'acct.legalName': 'Full Name',
   'acct.legalNameHelp': 'As it appears on your ID.',
   'acct.legalNamePlaceholder': 'Your full name',
   'acct.nameRequired': 'Please enter your full name.',
@@ -115,7 +115,7 @@ export const en: Record<string, string> = {
   'acct.whatShouldWeCallYou': 'What should we call you?', // (lib)
   'acct.preferredNameHelp': 'We’ll use this name when we greet you.',
   'acct.preferredNamePlaceholder': 'For example, Sara',
-  'acct.dob': 'Date of birth',
+  'acct.dob': 'Date of Birth',
   'acct.dobRequired': 'Please choose your date of birth.',
   'acct.dobFuture': 'Your date of birth can’t be in the future.',
   'acct.dobInvalid': 'Please check your date of birth.',
@@ -147,7 +147,7 @@ export const en: Record<string, string> = {
   'acct.purpose_conditionDesc': 'Monitoring a condition I’ve been diagnosed with',
   'acct.purpose_prevention': 'Prevention',
   'acct.purpose_preventionDesc': 'Staying aware of my health, without a diagnosis',
-  'acct.healthConditions': 'Health conditions',
+  'acct.healthConditions': 'Health Conditions',
   'acct.noConditions': 'None added',
   'acct.editConditions': 'Edit conditions',
   'acct.conditionsIntro': 'Search or choose from the list. Add anything that isn’t listed under “Other condition”.',
@@ -206,7 +206,7 @@ export const en: Record<string, string> = {
   'acct.activity_active': 'High activity',
   'acct.activity_activeDesc': 'Regular walks or exercise most days.',
   'acct.homeScreen': 'Home screen',
-  'acct.glucoseOnHome': 'Show glucose on Home',
+  'acct.glucoseOnHome': 'Show Glucose on Home',
   'acct.glucoseOnHomeDesc': 'Your latest blood glucose reading appears on Home.',
 
   // ── Healthcare Information ───────────────────────────────────────────────
@@ -235,11 +235,11 @@ export const en: Record<string, string> = {
   'acct.braceletNotConnectedYet': 'Not connected yet',
   'acct.pairedBracelet': 'Paired bracelet',
   'acct.braceletNone': 'None',
-  'acct.lastReading': 'Last reading',
+  'acct.lastReading': 'Latest Reading',
   'acct.noRecentReadings': 'No recent readings available.', // (lib)
   'acct.battery': 'Battery',
   'acct.batteryValue': '{n}%',
-  'acct.batteryLow': 'Bracelet battery is low.', // (lib)
+  'acct.batteryLow': 'Band Battery Low', // (lib)
   'acct.connectBraceletAction': 'Connect bracelet',
   'acct.connectAgain': 'Pair again',
   'acct.forgetBracelet': 'Forget this bracelet',
@@ -249,7 +249,7 @@ export const en: Record<string, string> = {
   'acct.keepBraceletNearby': 'Keep your bracelet nearby.', // (lib)
   'acct.braceletPairingHint': 'Prevelet connects to it over Bluetooth. Make sure it’s charged.',
   'acct.searchingBracelet': 'Searching for your bracelet…', // (lib)
-  'acct.braceletNotFoundTitle': 'We couldn’t find your bracelet.',
+  'acct.braceletNotFoundTitle': 'No Device Found',
   'acct.braceletConnected': 'Bracelet connected.', // (lib)
   'acct.monitoringStarted': 'Your health monitoring has started.', // (lib)
   'acct.collectingFirstReadings': 'We’re collecting your first readings.', // (lib)
@@ -316,7 +316,7 @@ export const en: Record<string, string> = {
   'acct.confirmPassword': 'Confirm new password',
   'acct.passwordFillAll': 'Please fill in both fields.',
   'acct.passwordTooShort': 'Your password needs at least 6 characters.',
-  'acct.passwordMismatch': 'The two passwords don’t match.',
+  'acct.passwordMismatch': 'Passwords Do Not Match',
   'acct.passwordChanged': 'Your password has been changed.',
   'acct.passwordChangeFailed': 'We couldn’t change your password. Please try again.',
 
@@ -381,8 +381,8 @@ export const en: Record<string, string> = {
   'acct.medPendingError': 'Please confirm the medicine you started adding.',
   'acct.medsEmptyError': 'Add at least one medicine, or choose No.',
   'acct.medYourList': 'Your medicines',
-  'acct.medAddTitle': 'Add a medicine',
-  'acct.medName': 'Medicine name',
+  'acct.medAddTitle': 'Add Medication',
+  'acct.medName': 'Medication Name',
   'acct.medNamePlaceholder': 'As written on the package',
   'acct.medNameRequired': 'Please enter the medicine’s name.',
   'acct.medDose': 'Dose',
@@ -404,10 +404,10 @@ export const en: Record<string, string> = {
   'acct.medWhen': 'When',
   'acct.medDuration': 'Duration',
   'acct.medDurationOngoing': 'Ongoing',
-  'acct.medDurationAsNeeded': 'As needed',
+  'acct.medDurationAsNeeded': 'As Needed (PRN)',
   'acct.medEveryDayAt': 'Every day at {times}',
   'acct.medConfirm': 'Confirm',
-  'acct.medAdd': 'Add medication', // (lib)
+  'acct.medAdd': 'Add Medication', // (lib)
   'acct.medAddAnother': 'Add another medicine',
   'acct.mobilityTitle': 'Mobility & activity',
   'acct.mobilitySub': 'Three short questions about your usual day.',
@@ -443,18 +443,18 @@ export const ar: Record<string, string> = {
   'acct.skip': 'تخطي',
   'acct.skipForNow': 'تخطي الآن',
   'acct.continue': 'متابعة',
-  'acct.finish': 'إنهاء',
+  'acct.finish': 'إنهاء الإعداد',
   'acct.notNow': 'ليس الآن',
   'acct.optional': 'اختياري',
   'acct.notSet': 'غير محدد',
   'acct.loading': 'جارٍ التحميل…',
-  'acct.tryAgain': 'حاول مرة أخرى',
+  'acct.tryAgain': 'إعادة المحاولة',
   'acct.chooseOne': 'يُرجى اختيار إجابة.',
   'acct.removeItem': 'إزالة {name}',
   'acct.saveFailedTitle': 'تعذّر الحفظ',
   'acct.saveFailedBody': 'تعذّر حفظ التغييرات. يُرجى التحقق من الاتصال والمحاولة مرة أخرى.',
   'acct.noRecordBody': 'تعذّر العثور على سجلك الصحي. يُرجى تسجيل الخروج ثم تسجيل الدخول مرة أخرى.',
-  'acct.uploadFailed': 'تعذّر رفع الملف. حاول مرة أخرى.',
+  'acct.uploadFailed': 'فشل رفع الملف. حاول مجددًا.',
   'acct.goBack': 'رجوع',
   'acct.somethingWentWrong': 'حدث خطأ ما',
   'acct.settingUp': 'جارٍ إعداد حسابك',
@@ -521,7 +521,7 @@ export const ar: Record<string, string> = {
   'acct.secAccessibilitySub': 'حجم النص والتباين والإرشاد الصوتي والتنبيهات المرئية',
   'acct.secPrivacy': 'الخصوصية والإعدادات',
   'acct.secPrivacySub': 'أذونات البيانات والمظهر والحساب',
-  'acct.secHelp': 'التواصل مع الدعم',
+  'acct.secHelp': 'المساعدة والدعم',
   'acct.secHelpSub': 'الأسئلة والدعم والملاحظات',
 
   // ── Personal Information ─────────────────────────────────────────────────
@@ -655,7 +655,7 @@ export const ar: Record<string, string> = {
   'acct.noRecentReadings': 'لا تتوفر قراءات حديثة.',
   'acct.battery': 'البطارية',
   'acct.batteryValue': '{n}%',
-  'acct.batteryLow': 'بطارية السوار منخفضة.',
+  'acct.batteryLow': 'بطارية السوار منخفضة',
   'acct.connectBraceletAction': 'توصيل السوار',
   'acct.connectAgain': 'إعادة الربط',
   'acct.forgetBracelet': 'إلغاء ربط هذا السوار',
@@ -665,7 +665,7 @@ export const ar: Record<string, string> = {
   'acct.keepBraceletNearby': 'أبقِ السوار بالقرب منك.',
   'acct.braceletPairingHint': 'يتصل بريڤيلت بالسوار عبر البلوتوث. تأكد من أنه مشحون.',
   'acct.searchingBracelet': 'جارٍ البحث عن سوارك…',
-  'acct.braceletNotFoundTitle': 'لم نتمكن من العثور على سوارك.',
+  'acct.braceletNotFoundTitle': 'لم يتم العثور على جهاز',
   'acct.braceletConnected': 'تم توصيل السوار.',
   'acct.monitoringStarted': 'بدأت متابعتك الصحية.',
   'acct.collectingFirstReadings': 'بدأنا نجمع قراءاتك الأولى.',
@@ -746,7 +746,7 @@ export const ar: Record<string, string> = {
 
   // ── Onboarding · role ────────────────────────────────────────────────────
   'acct.welcomeToPrevelet': 'مرحبًا بك في بريڤيلت',
-  'acct.howWillYouUse': 'كيف ترغب في استخدام بريڤيلت؟',
+  'acct.howWillYouUse': 'كيف ستستخدم بريڤيلت؟',
   'acct.roleMonitorMyHealth': 'متابعة صحتي',
   'acct.roleMonitorMyHealthDesc': 'تابع صحتك بنفسك من خلال السوار والأدوية والاطمئنان اليومي.',
   'acct.roleCareForSomeone': 'متابعة صحة شخص آخر',

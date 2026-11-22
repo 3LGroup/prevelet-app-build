@@ -262,7 +262,7 @@ const ar: Dict = {
   // ---- alerts ----
   alerts: 'التنبيهات',
   active: 'نشط',
-  acknowledge: 'تم الاطلاع',
+  acknowledge: 'تأكيد الاستلام',
   clear_all: 'مسح الكل',
   view_patient: 'عرض التفاصيل',
   view_location: 'عرض الموقع',
