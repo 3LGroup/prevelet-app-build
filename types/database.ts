@@ -428,6 +428,9 @@ export interface GlucoseReading {
   source: string | null
   measured_at: string
   created_at: string
+  /** Who entered it, stamped by the database (a caregiver can add one). */
+  actor_id?: string | null
+  actor_name?: string | null
 }
 
 export interface GlucoseSettings {

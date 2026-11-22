@@ -7,8 +7,9 @@
  * interpreted on screen at once (lib/clinical/v1Rules) — and a reading entered
  * late for an earlier time is never described as happening now.
  *
- * A caregiver opens it with ?patientId= from All vitals (22 Nov 2026) and sees the
- * history only: entering a reading for someone is a separate item (docs/SPEC_TODO.md).
+ * A caregiver opens it with ?patientId= from All vitals (22 Nov 2026): the history and
+ * Enter Manually for that person (migration 20261122010000: a manual reading, stamped
+ * with who entered it). The sensor and the Home switch stay the person's own.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { View, RefreshControl, StyleSheet, Platform, Switch, Linking } from 'react-native'
@@ -50,7 +51,9 @@ interface SavedResult { v1: VitalResponse; value: number; historical: boolean }
 
 export default function GlucoseScreen() {
   const { isWide } = useResponsive()
-  const { patient, viewer } = useTargetPatient()
+  const { patient, viewer, displayName } = useTargetPatient()
+  const me = useAuthStore((s) => s.profile?.id)
+  const personName = displayName ?? t('cg.patient')
   const forCaregiver = viewer === 'caregiver'
   const [readings, setReadings] = useState<GlucoseReading[]>([])
   const [week, setWeek] = useState<{ value_mgdl: number; measured_at: string }[]>([])
@@ -187,7 +190,9 @@ export default function GlucoseScreen() {
         <Notice
           tone={TONE[glucoseTone(saved.v1)]}
           title={t('rec.glucoseSavedTitle', { value: Math.round(saved.value) })}
-          body={saved.v1.wearerKey ? t(saved.v1.wearerKey) : t('rec.glucoseSavedBody')}
+          body={forCaregiver
+            ? t(saved.v1.caregiverFyi && !saved.historical ? 'rec.glucoseSavedOtherFyi' : 'rec.glucoseSavedOther', { name: personName })
+            : saved.v1.wearerKey ? t(saved.v1.wearerKey) : t('rec.glucoseSavedBody')}
           style={{ marginTop: 12 }}
         >
           {saved.v1.band === 'glucose_below_54' && !saved.historical ? (
@@ -250,7 +255,7 @@ export default function GlucoseScreen() {
       maxWidth={980}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={iOS.label} />}
     >
-      {forCaregiver ? null : (
+      {forCaregiver ? manualCard : (
         <View style={isWide ? styles.sideBySide : null}>
           {manualCard}
           <View style={isWide ? { width: 16 } : { height: 16 }} />
@@ -259,7 +264,7 @@ export default function GlucoseScreen() {
       )}
 
       {/* History: chart, the trend line, then every saved reading. */}
-      <View style={{ marginTop: forCaregiver ? 0 : 28 }}>
+      <View style={{ marginTop: 28 }}>
         <SectionLabel>{t('rec.history')}</SectionLabel>
         {patient ? <GlucoseHistoryChart key={chartKey} patientId={patient.id} hours={24} /> : null}
         <AppText variant="callout" color={iOS.secondaryLabel} style={styles.trend}>
@@ -280,9 +285,11 @@ export default function GlucoseScreen() {
             const v = Number(r.value_mgdl)
             const low = v < V1_RULES.glucose.low, high = v > V1_RULES.glucose.high
             const ctx = r.context ? (CONTEXT_KEY[r.context] ? t(CONTEXT_KEY[r.context]) : r.context) : null
+            // Someone else entered it (a caregiver, or the person when a caregiver looks).
+            const by = r.actor_name && r.actor_id && r.actor_id !== me ? t('rec.enteredBy', { name: r.actor_name }) : null
             return (
               <View key={r.id} style={[styles.row, i > 0 ? styles.rowSep : null]} accessible
-                accessibilityLabel={[`${Math.round(v)} mg/dL`, low ? t('rec.glucoseTagLow') : high ? t('rec.glucoseTagHigh') : null, ctx, t(src.key), fmtWhen(r.measured_at)].filter(Boolean).join(', ')}>
+                accessibilityLabel={[`${Math.round(v)} mg/dL`, low ? t('rec.glucoseTagLow') : high ? t('rec.glucoseTagHigh') : null, ctx, t(src.key), by, fmtWhen(r.measured_at)].filter(Boolean).join(', ')}>
                 <View style={styles.valueCol}>
                   <AppText variant="title3" color={iOS.label} style={{ fontVariant: ['tabular-nums'] }}>{Math.round(v)}</AppText>
                   <AppText variant="caption1" color={iOS.secondaryLabel}>mg/dL</AppText>
@@ -293,7 +300,7 @@ export default function GlucoseScreen() {
                   <View style={styles.metaRow}>
                     <Ionicons name={src.icon} size={14} color={iOS.secondaryLabel} />
                     <View style={{ width: 4 }} />
-                    <AppText variant="subhead" color={iOS.secondaryLabel}>{[t(src.key), ctx].filter(Boolean).join(' · ')}</AppText>
+                    <AppText variant="subhead" color={iOS.secondaryLabel}>{[t(src.key), ctx, by].filter(Boolean).join(' · ')}</AppText>
                   </View>
                 </View>
                 {low || high ? (
