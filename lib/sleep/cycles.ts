@@ -82,3 +82,33 @@ export function averageSleep(nights: { value: number }[]): number | null {
   const rec = nights.filter((n) => n.value > 0)
   return rec.length ? Math.round(rec.reduce((a, n) => a + n.value, 0) / rec.length) : null
 }
+
+/** "22:30" → { h: 22, m: 30 }; anything else → null. */
+export function parseHHMM(v: string | null | undefined): { h: number; m: number } | null {
+  const x = /^(\d{1,2}):(\d{2})$/.exec(v ?? '')
+  if (!x) return null
+  const h = Number(x[1]), m = Number(x[2])
+  return h < 24 && m < 60 ? { h, m } : null
+}
+export const toHHMM = (h: number, m: number) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+
+/** Minutes in bed from bedtime to wake-up time, across midnight (22:30 → 06:30 = 480). */
+export function timeInBed(bed: { h: number; m: number }, wake: { h: number; m: number }): number {
+  const b = bed.h * 60 + bed.m
+  const w = wake.h * 60 + wake.m
+  return ((w - b) % 1440 + 1440) % 1440
+}
+
+/**
+ * Sleep Trends "Month" (founder's 15 Nov video): the last four weeks, each the
+ * average of its nights with a recording (0 when none), oldest first.
+ */
+export function sleepWeekBars(rows: SleepRow[], now: Date, dayKey: (d: Date) => string): { start: Date; value: number }[] {
+  const nights = nightlySleep(rows, now, 28, dayKey)
+  const out: { start: Date; value: number }[] = []
+  for (let w = 0; w < 4; w++) {
+    const part = nights.slice(w * 7, w * 7 + 7)
+    out.push({ start: part[0].start, value: averageSleep(part) ?? 0 })
+  }
+  return out
+}

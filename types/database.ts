@@ -126,6 +126,9 @@ export interface Patient {
   hidden_vitals?: string[]
   /** Home's lower sections in the person's order (lib/homeSections.ts); null = default. */
   home_sections?: string[] | null
+  /** Sleep Planner, 'HH:MM' (patients.sleep_bedtime / sleep_wake_time). */
+  sleep_bedtime?: string | null
+  sleep_wake_time?: string | null
   // V1 safety (migration 20261019000000)
   /** File 05 §3: fall detection is opt-in. Off → a sensor fall raises nothing. */
   fall_detection_enabled?: boolean

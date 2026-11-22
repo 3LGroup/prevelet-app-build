@@ -228,7 +228,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
     // role's screens are its group PLUS these — and the other role is sent home.
     const seg = (segments as string[])[0]
     const inPatientGroup = seg === '(patient)'
-      || ['insights', 'care', 'medications', 'tasks', 'medical', 'reminder', 'checkins', 'account', 'vitals', 'activity', 'sleep'].includes(seg)
+      || ['insights', 'care', 'medications', 'tasks', 'medical', 'reminder', 'checkins', 'account', 'vitals', 'activity', 'sleep', 'sleep-planner'].includes(seg)
     const inCaregiverGroup = seg === '(caregiver)' || ['patient', 'clinical', 'thresholds'].includes(seg)
     // Records, Check-ins and All vitals are shared: a caregiver opens them from a patient's
     // dashboard with ?patientId=… to help (File 02 §5 / §11, useTargetPatient).
