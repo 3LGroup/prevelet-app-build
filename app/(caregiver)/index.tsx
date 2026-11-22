@@ -1,15 +1,13 @@
-import { V1_SCOPE } from '../../lib/v1Scope'
 import { isUrgentCategory } from '../../lib/alert-delivery'
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { View, FlatList, RefreshControl, Pressable, Platform } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { Screen, Card, CardContent, Button, SectionLabel, AppText, Footnote, SecondaryText, iOS, Columns } from '../../components/ui'
+import { Screen, Card, CardContent, Button, SectionLabel, AppText, SecondaryText, iOS, Columns } from '../../components/ui'
 import { PatientCard, AddPatientDialog, AlertPopup } from '../../components/caregiver'
 import { ProfileSwitchButton } from '../../components/common/ProfileSwitcher'
 import { router, useFocusEffect } from 'expo-router'
 import { takePendingPerson } from '../../lib/my-health'
 import { homeGreeting } from '../../lib/home/greeting'
-import { PopulationHealthCard } from '../../components/caregiver/PopulationHealthCard'
 import { NetworkStatus } from '../../components/common'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { useAuthStore } from '../../stores/authStore'
@@ -20,7 +18,7 @@ import { coalesceReadings } from '../../lib/vitals'
 import { displayName } from '../../lib/actor'
 import { theme } from '../../lib/theme'
 import type { PatientWithLatestReading, Alert, Profile, MonitoringTier } from '../../types/database'
-import { t, fmtDate } from '../../lib/i18n'
+import { t } from '../../lib/i18n'
 import { PreveletWordmark } from '../../components/brand/PreveletMark'
 
 // Type for the RPC get_caregiver_patients response
@@ -337,19 +335,6 @@ export default function CaregiverDashboard() {
     setRefreshing(false)
   }
 
-  // Count patients by monitoring tier
-  const tier3Count = patients.filter((p) => (p.monitoring_tier || 1) === 3).length
-  const tier2Count = patients.filter((p) => (p.monitoring_tier || 1) === 2).length
-  const totalAlerts = patients.reduce((sum, p) => sum + (p.unacknowledged_alerts_count || 0), 0)
-
-  // Patients who need attention right now (open alerts or elevated monitoring tier).
-  // `patients` is already sorted tier-first / alerts-first (see fetchPatients above),
-  // so filtering preserves that priority order for the callout below.
-  const attentionPatients = useMemo(
-    () => patients.filter((p) => (V1_SCOPE.riskScoring && (p.monitoring_tier || 1) >= 2) || (p.unacknowledged_alerts_count || 0) > 0),
-    [patients]
-  )
-
   const renderPatient = useCallback(
     ({ item }: { item: PatientWithLatestReading }) => (
       <View style={isWide ? { flex: 1, maxWidth: '50%', paddingEnd: 8, paddingStart: 8, marginBottom: 16 } : undefined} className={isWide ? undefined : 'mb-2.5'}>
@@ -366,42 +351,15 @@ export default function CaregiverDashboard() {
       {/* Offline / sync status */}
       <NetworkStatus />
 
-      {/* Needs attention — surfaced above the population summary so an open alert or
-          elevated monitoring tier is never buried below a stats block. */}
-      {attentionPatients.length > 0 && (
-        <View className="mt-4">
-          <View className="mb-3 flex-row items-center justify-between">
-            <SectionLabel className="mb-0 mt-0">{t('cg.needsAttention')}</SectionLabel>
-            <AppText variant="footnote" weight="600" color={theme.status.redText}>
-              {attentionPatients.length === 1 ? t('cg.patientCountOne') : t('cg.patientCountOther', { count: attentionPatients.length })}
-            </AppText>
-          </View>
-          <Columns cols={2} gap={16}>
-            {attentionPatients.slice(0, 4).map((p) => (
-              <PatientCard key={p.id} patient={p} />
-            ))}
-          </Columns>
-          {attentionPatients.length > 3 && (
-            <Footnote color={iOS.secondaryLabel} style={{ marginBottom: 4 }}>
-              {t('cg.moreBelow', { count: attentionPatients.length - 3 })}
-            </Footnote>
-          )}
-        </View>
-      )}
-
-      {/* Population Health analytics (single clean stats card) */}
-      {patients.length > 0 && (
-        <View className={attentionPatients.length > 0 ? 'mt-7' : 'mt-1'}>
-          <PopulationHealthCard patients={patients} />
-        </View>
-      )}
-
-      <View className="mt-7 mb-3 flex-row items-center justify-between">
+      {/* No Needs attention section and no Population Health card (caregiver notes,
+          22 Nov 2026): open alerts reach caregivers in the Notifications tab and the
+          urgent pop-up (UrgentAlertHost). */}
+      <View className="mt-4 mb-3 flex-row items-center justify-between">
         <SectionLabel className="mb-0 mt-0">{t('cg.patients')}</SectionLabel>
         <SecondaryText>{t('cg.totalCount', { count: patients.length })}</SecondaryText>
       </View>
     </>
-  ), [patients.length, attentionPatients])
+  ), [patients.length])
 
   const ListEmptyComponent = useCallback(() => {
     if (loading) {
@@ -448,10 +406,10 @@ export default function CaregiverDashboard() {
 
   return (
     <Screen
-      eyebrow={fmtDate(new Date(), { weekday: 'long', month: 'long', day: 'numeric' })}
+      // Only "Hello, {name}." under the logo and Switch: no date, no sub-line
+      // (caregiver notes, 22 Nov 2026).
       title={greeting}
       greeting
-      subtitle={t('cg.howEveryone')}
       scroll={false}
       headerLeft={HOME_LOGO}
       headerRight={switchButton}

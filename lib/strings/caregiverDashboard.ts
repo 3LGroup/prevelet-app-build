@@ -8,8 +8,8 @@ export const en: Record<string, string> = {
   'cgd.tabNotifications': 'Notifications',
   'cgd.filterEveryone': 'Everyone',
   'cgd.filterA11y': 'Show {name}',
-  'cgd.segUpdates': 'Updates',
-  'cgd.segAlertsCount': 'Alerts ({count})',
+  'cgd.segUpdates': 'Regular',
+  'cgd.segAlertsCount': 'Attention ({count})',
 
   // ---- Patient dashboard ----
   'cgd.clinicalTitle': 'Clinical detail',
@@ -72,8 +72,8 @@ export const ar: Record<string, string> = {
   'cgd.tabNotifications': 'الإشعارات',
   'cgd.filterEveryone': 'الجميع',
   'cgd.filterA11y': 'عرض {name}',
-  'cgd.segUpdates': 'التحديثات',
-  'cgd.segAlertsCount': 'التنبيهات ({count})',
+  'cgd.segUpdates': 'عادية',
+  'cgd.segAlertsCount': 'تستدعي الانتباه ({count})',
 
   // ---- Patient dashboard ----
   'cgd.clinicalTitle': 'التفاصيل السريرية',

@@ -87,7 +87,7 @@ function useProfileSwitch(current: ActiveProfile) {
 }
 
 export function ProfileSwitcher({ current, onPeopleChanged }: { current: ActiveProfile; onPeopleChanged?: () => void }) {
-  const { hasOwnRecord, people, failed, load, openMyHealth, openEveryone, openPerson } = useProfileSwitch(current)
+  const { people, failed, load, openMyHealth, openEveryone, openPerson } = useProfileSwitch(current)
   const [connecting, setConnecting] = useState(false)
 
   return (
@@ -95,13 +95,11 @@ export function ProfileSwitcher({ current, onPeopleChanged }: { current: ActiveP
       <AppText variant="subhead" weight="600" accessibilityRole="header" color={theme.text.secondaryStrong} style={styles.title}>{t('sw.circle')}</AppText>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} keyboardShouldPersistTaps="handled">
         <Member label={t('cgd.filterEveryone')} a11y={t('sw.caregiving')} icon="people" active={current.kind === 'caregiving'} onPress={openEveryone} />
-        <Member
-          label={t('acct.myHealthHeader')}
-          a11y={hasOwnRecord ? undefined : t('acct.startMyHealth')}
-          icon="heart"
-          active={current.kind === 'me'}
-          onPress={openMyHealth}
-        />
+        {/* My Health is no circle of its own (caregiver notes, 22 Nov 2026): it shows only
+            while it is the profile on screen, and is reached from the Switch list. */}
+        {current.kind === 'me' ? (
+          <Member label={t('acct.myHealthHeader')} icon="heart" active onPress={openMyHealth} />
+        ) : null}
         {people.map((p) => {
           const name = p.name || t('cgc.unknown')
           return (
