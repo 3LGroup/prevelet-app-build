@@ -59,9 +59,11 @@ export interface MedicationDetailSheetProps {
   onClose: () => void
   /** After a successful save / stop / entered-in-error. */
   onChanged: (message: string) => void
+  /** Read only: a caregiver who isn't the Care Admin (File 02). */
+  readOnly?: boolean
 }
 
-export function MedicationDetailSheet({ med, onClose, onChanged }: MedicationDetailSheetProps) {
+export function MedicationDetailSheet({ med, onClose, onChanged, readOnly = false }: MedicationDetailSheetProps) {
   const [draft, setDraft] = useState<MedicationDraft | null>(null)
   const [editing, setEditing] = useState(false)
   const [changes, setChanges] = useState<MedicationChange[]>([])
@@ -149,7 +151,7 @@ export function MedicationDetailSheet({ med, onClose, onChanged }: MedicationDet
                 <Body weight="600">{med.status === 'stopped' ? t('med.statusStopped') : t('med.statusCompleted')}</Body>
                 {med.stop_reason ? <Body color={iOS.secondaryLabel}>{stopReasonLabel(med.stop_reason, medFmt)}</Body> : null}
               </View>
-            ) : (
+            ) : readOnly ? null : (
               <Button variant="gray" icon="pencil" onPress={() => { setDraft(draftFrom(med)); setEditing(true) }} className="mt-4 self-start">
                 {t('med.edit')}
               </Button>
@@ -172,7 +174,7 @@ export function MedicationDetailSheet({ med, onClose, onChanged }: MedicationDet
           <DoseHistoryList entries={doseHistory(changes)} />
         </View>
 
-        {!isPast && !editing ? (
+        {!isPast && !editing && !readOnly ? (
           <View style={[styles.section, { gap: 8 }]}>
             <Button variant="gray" onPress={() => { setError(''); setStopOpen(true) }} fullWidth>{t('med.stopMedication')}</Button>
             <Button variant="plain" onPress={() => { setError(''); setMistakeOpen(true) }} fullWidth>{t('med.enteredByMistake')}</Button>

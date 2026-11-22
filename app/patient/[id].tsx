@@ -10,6 +10,7 @@ import {
   SectionLabel,
   iOS,
   Body,
+  Footnote,
   ListSection,
   Row,
   Columns,
@@ -21,6 +22,7 @@ import {
 } from '../../components/caregiver/PatientDashboardCards'
 import { HomeMedicationCard } from '../../components/meds/HomeMedicationCard'
 import { ActivitySection, SleepSection } from '../../components/home/ActivitySleep'
+import { useCanEditCare } from '../../hooks/useCanEditCare'
 import { displayName } from '../../lib/actor'
 import { NicknameEditor } from '../../components/caregiver/NicknameEditor'
 import { ProfileSwitcher } from '../../components/common/ProfileSwitcher'
@@ -121,6 +123,8 @@ export default function PatientDetailScreen() {
   const [actRows, setActRows] = useState<BraceletReading[]>([])
   // get_caregiver_patient doesn't return the step goal; read it as the Activity screen does.
   const [stepGoal, setStepGoal] = useState<number | null>(null)
+  // Adding / changing medicines and tasks: the Care Admin only (File 02, 22 Nov 2026).
+  const canEdit = useCanEditCare(id, 'caregiver') === true
   const [summary, setSummary] = useState<MonitoringSummary | null>(null)
   const [medications, setMedications] = useState<Medication[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
@@ -421,8 +425,10 @@ export default function PatientDetailScreen() {
           onChanged={fetchPatientData}
           onManage={() => setManageMeds(true)}
           onAdd={() => setManageMeds(true)}
+          canEdit={canEdit}
         />
-        <Pressable
+        {canEdit ? null : <Footnote color={iOS.secondaryLabel} style={{ marginTop: 8 }}>{t('cgd.adminOnlyEdits')}</Footnote>}
+        {canEdit ? <Pressable
           onPress={() => setManageMeds((v) => !v)}
           accessibilityRole="button"
           accessibilityState={{ expanded: manageMeds }}
@@ -430,14 +436,14 @@ export default function PatientDetailScreen() {
         >
           <Body weight="600" color={iOS.link} style={{ flex: 1 }}>{t('cgd.manageMedications')}</Body>
           <Ionicons name={manageMeds ? 'chevron-up' : 'chevron-down'} size={16} color={iOS.link} />
-        </Pressable>
-        {manageMeds ? (
+        </Pressable> : null}
+        {manageMeds && canEdit ? (
           <MedicationManager patientId={id!} medications={medications} onUpdate={fetchPatientData} />
         ) : null}
 
         {/* Tasks & Reminders */}
         <SectionLabel className="mt-7">{t('cgd.tasks')}</SectionLabel>
-        <TaskManager patientId={id!} tasks={tasks} onUpdate={fetchPatientData} />
+        <TaskManager patientId={id!} tasks={tasks} onUpdate={fetchPatientData} canEdit={canEdit} />
 
         <View style={{ marginTop: 28 }}>
           <Columns cols={2} gap={16}>

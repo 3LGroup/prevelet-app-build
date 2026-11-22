@@ -18,6 +18,7 @@ import {
   useMedicationData, useNow, useToast,
 } from '../components/meds'
 import { useAuthStore } from '../stores/authStore'
+import { useCanEditCare } from '../hooks/useCanEditCare'
 import { useActiveRole } from '../lib/role'
 import { supabase } from '../lib/supabase'
 import { displayName } from '../lib/actor'
@@ -33,6 +34,8 @@ export default function MedicationsScreen() {
   const viewer: 'patient' | 'caregiver' = activeRoleNow === 'caregiver' ? 'caregiver' : 'patient'
   const patientId = (viewer === 'caregiver' ? params.patientId : patient?.id) ?? null
   const data = useMedicationData(patientId)
+  // Adding, changing and stopping: the person, or their Care Admin (File 02, 22 Nov 2026).
+  const canEdit = useCanEditCare(patientId, viewer) === true
   const now = useNow()
   const toast = useToast()
   const [adding, setAdding] = useState(params.add === '1')
@@ -54,7 +57,7 @@ export default function MedicationsScreen() {
   // Temporary courses past their end date are completed (lazily, once).
   const completedOnce = useRef(false)
   useEffect(() => {
-    if (data.loading || completedOnce.current || !data.meds.length) return
+    if (data.loading || completedOnce.current || !data.meds.length || !canEdit) return
     completedOnce.current = true
     completeExpiredCourses(data.meds).then((changed) => { if (changed) data.refresh() })
   }, [data.loading, data.meds, data])
@@ -68,8 +71,8 @@ export default function MedicationsScreen() {
 
   const openAdd = useCallback(() => setAdding(true), [])
   const headerRight = useMemo(
-    () => <BarButton symbol="plus" fallbackIcon="add" onPress={openAdd} accessibilityLabel={t('med.addMedication')} />,
-    [openAdd],
+    () => (canEdit ? <BarButton symbol="plus" fallbackIcon="add" onPress={openAdd} accessibilityLabel={t('med.addMedication')} /> : undefined),
+    [openAdd, canEdit],
   )
 
   /** After any course change: reload, recompute warnings, confirm. */
@@ -98,14 +101,15 @@ export default function MedicationsScreen() {
     >
       <View style={{ gap: 12 }}>
         {V1_SCOPE.medicationInteractions ? <MedicationWarnings warnings={data.warnings} meds={data.meds} onChange={data.setWarnings} /> : null}
-        <RamadanModeCard
+        {viewer === 'caregiver' && !canEdit ? <Footnote color={iOS.secondaryLabel}>{t('cgd.adminOnlyEdits')}</Footnote> : null}
+        {canEdit ? <RamadanModeCard
           patientId={patientId}
           meds={data.meds}
           viewer={viewer}
           patientName={patientName}
           force={__DEV__ && previewRamadan}
           onApplied={afterChange}
-        />
+        /> : null}
         {toast.node}
       </View>
 
@@ -118,6 +122,7 @@ export default function MedicationsScreen() {
         showManage={false}
         showKnowledge={false}
         onAdd={openAdd}
+        canEdit={canEdit}
       />
 
       <CourseSection title={t('med.currentMeds')} meds={current} now={now} onPress={setDetail} />
@@ -126,7 +131,7 @@ export default function MedicationsScreen() {
       {!data.loading && data.meds.length > 0 && !current.length ? (
         <Card style={{ marginTop: 24 }}>
           <Body>{t('med.noCurrent')}</Body>
-          <Button onPress={openAdd} className="mt-3 self-start">{t('med.addMedication')}</Button>
+          {canEdit ? <Button onPress={openAdd} className="mt-3 self-start">{t('med.addMedication')}</Button> : null}
         </Card>
       ) : null}
 
@@ -138,7 +143,7 @@ export default function MedicationsScreen() {
       ) : null}
 
       <AddMedicationSheet
-        open={adding}
+        open={adding && canEdit}
         patientId={patientId}
         onClose={() => setAdding(false)}
         onSaved={async () => {
@@ -150,6 +155,7 @@ export default function MedicationsScreen() {
       />
       <MedicationDetailSheet
         med={detail}
+        readOnly={!canEdit}
         onClose={() => setDetail(null)}
         onChanged={(message) => { setDetail(null); afterChange(message) }}
       />

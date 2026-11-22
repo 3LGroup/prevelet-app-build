@@ -67,6 +67,8 @@ export interface HomeMedicationCardProps {
   /** Override where "Manage" / "Add medication" go (default /medications, /medications?add=1). */
   onManage?: () => void
   onAdd?: () => void
+  /** May add medicines here (false for a caregiver who isn't the Care Admin). Default true. */
+  canEdit?: boolean
   /**
    * Individual Home (founder's handoff, 15 Nov 2026): an 18 pt section heading
    * that opens and closes the card. It opens by itself while a dose is pending;
@@ -84,7 +86,7 @@ type Action =
 const ENCOURAGED_KEY = (patientId: string) => `prevelet.med.encouraged.${patientId}`
 
 export function HomeMedicationCard({
-  patientId, patientPreferredName, viewer, onChanged, onData, showManage = true, showKnowledge = true, data: external, onManage, onAdd,
+  patientId, patientPreferredName, viewer, onChanged, onData, showManage = true, showKnowledge = true, data: external, onManage, onAdd, canEdit = true,
   collapsible = false,
 }: HomeMedicationCardProps) {
   const router = useRouter()
@@ -264,7 +266,7 @@ export function HomeMedicationCard({
         <View style={styles.empty}>
           <Ionicons name="medical-outline" size={28} color={iOS.tertiaryLabel} />
           <Body style={{ marginTop: 8, textAlign: 'center' }}>{t('med.empty')}</Body>
-          <Button onPress={add} className="mt-4">{t('med.addMedication')}</Button>
+          {canEdit ? <Button onPress={add} className="mt-4">{t('med.addMedication')}</Button> : null}
         </View>
       </Card>
     )

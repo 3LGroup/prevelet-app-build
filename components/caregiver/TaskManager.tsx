@@ -15,6 +15,8 @@ interface TaskManagerProps {
   patientId: string
   tasks: Task[]
   onUpdate: () => void
+  /** Add and delete: the Care Admin only (File 02). Everyone linked marks tasks done. */
+  canEdit?: boolean
 }
 
 /** Display labels for stored task types / statuses (the stored values never change). */
@@ -86,7 +88,7 @@ const initialFormData: TaskFormData = {
   due_at: '',
 }
 
-export function TaskManager({ patientId, tasks, onUpdate }: TaskManagerProps) {
+export function TaskManager({ patientId, tasks, onUpdate, canEdit = true }: TaskManagerProps) {
   const [showAddDialog, setShowAddDialog] = useState(false)
   const [formData, setFormData] = useState<TaskFormData>(initialFormData)
   const [loading, setLoading] = useState(false)
@@ -235,10 +237,12 @@ export function TaskManager({ patientId, tasks, onUpdate }: TaskManagerProps) {
                 accessibilityRole="button" accessibilityLabel={tr('cgc.markCompleteA11y', { task: task.description ?? '' })}>
               <Ionicons name="checkmark" size={19} color={theme.text.onTint} />
             </Pressable>
-            <Pressable onPress={() => handleDelete(task)} style={styles.deleteBtn}
-                accessibilityRole="button" accessibilityLabel={tr('cgc.deleteTaskA11y', { task: task.description ?? '' })}>
-              <Ionicons name="trash-outline" size={19} color={iOS.red} />
-            </Pressable>
+            {canEdit ? (
+              <Pressable onPress={() => handleDelete(task)} style={styles.deleteBtn}
+                  accessibilityRole="button" accessibilityLabel={tr('cgc.deleteTaskA11y', { task: task.description ?? '' })}>
+                <Ionicons name="trash-outline" size={19} color={iOS.red} />
+              </Pressable>
+            ) : null}
           </View>
         )}
 
@@ -256,7 +260,7 @@ export function TaskManager({ patientId, tasks, onUpdate }: TaskManagerProps) {
       {/* Header */}
       <View style={styles.listHeader}>
         <Headline color={iOS.label}>{tr('cgc.tasks')}</Headline>
-        <Button size="sm" icon="plus" onPress={openAddDialog}>{tr('cgc.add')}</Button>
+        {canEdit ? <Button size="sm" icon="plus" onPress={openAddDialog}>{tr('cgc.add')}</Button> : null}
       </View>
 
       {/* Task List */}
