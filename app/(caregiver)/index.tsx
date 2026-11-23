@@ -1,10 +1,10 @@
 import { isUrgentCategory } from '../../lib/alert-delivery'
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
-import { View, FlatList, RefreshControl, Pressable, Platform } from 'react-native'
+import { View, FlatList, RefreshControl, Pressable, Platform, StyleSheet } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { Screen, Card, CardContent, Button, SectionLabel, AppText, SecondaryText, iOS, Columns } from '../../components/ui'
 import { PatientCard, AddPatientDialog, AlertPopup } from '../../components/caregiver'
-import { ProfileSwitchButton } from '../../components/common/ProfileSwitcher'
+import { RoleSwitchButton } from '../../components/common/RoleSwitchButton'
 import { router, useFocusEffect } from 'expo-router'
 import { takePendingPerson } from '../../lib/my-health'
 import { homeGreeting } from '../../lib/home/greeting'
@@ -20,6 +20,7 @@ import { theme } from '../../lib/theme'
 import type { PatientWithLatestReading, Alert, Profile, MonitoringTier } from '../../types/database'
 import { t } from '../../lib/i18n'
 import { PreveletWordmark } from '../../components/brand/PreveletMark'
+import { stepsToday } from '../../components/home/ActivitySleep'
 
 // Type for the RPC get_caregiver_patients response
 interface CaregiverPatientRPCResult {
@@ -48,7 +49,6 @@ interface CaregiverPatientRPCResult {
 // patient Home. A constant, so the header isn't rebuilt on every render.
 // Her Home header: logo symbol 40 x 40, wordmark 20 pt (15 Nov 2026 handoff).
 const HOME_LOGO = <PreveletWordmark height={40} wordSize={20} />
-const CAREGIVING = { kind: 'caregiving' } as const
 
 export default function CaregiverDashboard() {
   const { profile, user } = useAuthStore()
@@ -142,6 +142,10 @@ export default function CaregiverDashboard() {
       const { data: summaryRows } = await supabase
         .rpc('get_monitoring_summary', { p_patient_ids: patientData.map((p) => p.id) })
       const summary = new Map(((summaryRows as any[] | null) ?? []).map((s) => [s.patient_id, s]))
+      // The person's own Home choices and step goal, for the card's vitals row and Activity ring.
+      const { data: choiceRows } = await supabase.from('patients')
+        .select('id, step_goal, hidden_vitals, glucose_on_home').in('id', patientData.map((p) => p.id))
+      const choices = new Map(((choiceRows as any[] | null) ?? []).map((c) => [c.id, c]))
 
       // Fetch additional data for each patient with error handling per patient
       const patientResults = await Promise.allSettled(
@@ -165,7 +169,8 @@ export default function CaregiverDashboard() {
             // The five lookups are independent — run them together.
             const today = new Date()
             today.setHours(0, 0, 0, 0)
-            const [{ data: readingRows }, { data: glucose }, { count: tasksCount }, { data: medications }, { count: takenCount }] = await Promise.all([
+            const tomorrow = new Date(today.getTime() + 864e5)
+            const [{ data: readingRows }, { data: glucose }, { count: tasksCount }, { data: medications }, { count: takenCount }, { data: todayTasks }, { data: help }] = await Promise.all([
               supabase.from('bracelet_readings').select('*').eq('patient_id', rpcPatient.id).eq('quality', 'reliable')
                 .order('timestamp', { ascending: false }).limit(30),
               supabase.from('glucose_readings').select('*').eq('patient_id', rpcPatient.id)
@@ -175,7 +180,15 @@ export default function CaregiverDashboard() {
               supabase.from('medications').select('id, times').eq('patient_id', rpcPatient.id).eq('status', 'active'),
               supabase.from('medication_logs').select('*', { count: 'exact', head: true })
                 .eq('patient_id', rpcPatient.id).eq('status', 'taken').gte('created_at', today.toISOString()),
+              supabase.from('tasks').select('status').eq('patient_id', rpcPatient.id)
+                .gte('due_at', today.toISOString()).lt('due_at', tomorrow.toISOString()),
+              // An open help request nobody has answered: the red dot on the card's avatar.
+              supabase.from('alerts').select('id').eq('patient_id', rpcPatient.id)
+                .in('category', ['assistance', 'critical']).in('state', ['open', 'escalated'])
+                .is('responder_id', null).order('created_at', { ascending: false }).limit(1),
             ])
+            const choice = choices.get(rpcPatient.id)
+            const taskList = (todayTasks as { status: string }[] | null) ?? []
             const reading = coalesceReadings(readingRows as any)
 
             // Total scheduled doses today (a medication can have several times;
@@ -230,6 +243,12 @@ export default function CaregiverDashboard() {
                 total: totalScheduledDoses,
                 percentage: Math.round(((takenCount || 0) / totalScheduledDoses) * 100),
               } : null,
+              tasks_today: { done: taskList.filter((x) => x.status === 'completed').length, total: taskList.length },
+              steps_today: stepsToday((readingRows as any[]) ?? [])?.value ?? null,
+              step_goal: choice?.step_goal ?? null,
+              hidden_vitals: choice?.hidden_vitals ?? [],
+              glucose_on_home: choice?.glucose_on_home ?? null,
+              active_help_id: ((help as { id: string }[] | null) ?? [])[0]?.id ?? null,
             }
 
             return patient
@@ -354,12 +373,21 @@ export default function CaregiverDashboard() {
       {/* No Needs attention section and no Population Health card (caregiver notes,
           22 Nov 2026): open alerts reach caregivers in the Notifications tab and the
           urgent pop-up (UrgentAlertHost). */}
-      <View className="mt-4 mb-3 flex-row items-center justify-between">
-        <SectionLabel className="mb-0 mt-0">{t('cg.patients')}</SectionLabel>
-        <SecondaryText>{t('cg.totalCount', { count: patients.length })}</SecondaryText>
+      {/* "People you care for" with + to add another person (founder's handoff, 23 Nov 2026). */}
+      <View style={{ marginTop: 16, marginBottom: 12, flexDirection: 'row', alignItems: 'center' }}>
+        <AppText variant="title3" weight="600" accessibilityRole="header" style={{ flex: 1 }}>{t('cg.patients')}</AppText>
+        <Pressable
+          onPress={() => setShowAddPatient(true)}
+          accessibilityRole="button"
+          accessibilityLabel={t('cg.addPerson')}
+          hitSlop={6}
+          style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: iOS.card, borderWidth: StyleSheet.hairlineWidth, borderColor: iOS.separator }}
+        >
+          <Ionicons name="add" size={24} color={theme.brand.tintText} />
+        </Pressable>
       </View>
     </>
-  ), [patients.length])
+  ), [])
 
   const ListEmptyComponent = useCallback(() => {
     if (loading) {
@@ -397,12 +425,9 @@ export default function CaregiverDashboard() {
   }, [loading])
 
   const greeting = homeGreeting(displayName(profile))
-  // Upper right: the person switcher, where an individual's Home has Help
-  // (founder's handoff, 15 Nov 2026). It replaces the My Care Circle row here.
-  const switchButton = useMemo(
-    () => <ProfileSwitchButton current={CAREGIVING} onPeopleChanged={fetchPatients} />,
-    [fetchPatients],
-  )
+  // Upper right: the Switch button alone (founder's caregiver handoff, 23 Nov
+  // 2026): one tap to My Health, or its onboarding the first time.
+  const switchButton = useMemo(() => <RoleSwitchButton side="caregiver" />, [])
 
   return (
     <Screen

@@ -18,7 +18,7 @@ import {
 import { useResponsive } from '../../hooks'
 import { AdmissionToggle, VitalsHistoryChart, MedicationManager, TaskManager, WellbeingTrend } from '../../components/caregiver'
 import {
-  OverviewCard, VitalsCard, RecordsCard, CheckinsCard, LocationCard, CareTeamPanel,
+  OverviewCard, VitalsCard, RecordsCard, RemindersCard, CheckinsCard, LocationCard, CareTeamPanel,
 } from '../../components/caregiver/PatientDashboardCards'
 import { HomeMedicationCard } from '../../components/meds/HomeMedicationCard'
 import { ActivitySection, SleepSection } from '../../components/home/ActivitySleep'
@@ -448,6 +448,7 @@ export default function PatientDetailScreen() {
         <View style={{ marginTop: 28 }}>
           <Columns cols={2} gap={16}>
             <RecordsCard patientId={patient.id} refreshKey={refreshKey} />
+            <RemindersCard patientId={patient.id} refreshKey={refreshKey} />
             <CheckinsCard
               patientId={patient.id}
               lastCheckIn={patient.last_check_in}

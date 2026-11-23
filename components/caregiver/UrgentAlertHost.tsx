@@ -23,11 +23,12 @@ import { t, fmtTime } from '../../lib/i18n'
  * it reaches the caregiver on every screen — not only on the Home tab.
  *
  * Intentionally minimal: person, issue, location (with its age) and the actions.
- *   Critical (fall)     → "I'm responding" · "Call 997" · "Unable to respond"
- *   Assistance (SOS)    → "I'm responding" · "Unable to respond"
+ *   Critical (fall)     → "I'm responding" · "Call 997" · Close
+ *   Assistance (SOS)    → "I'm responding" · Close
  * The first "I'm responding" handles it for every caregiver (respond_to_alert
- * is atomic); others see who responded. "Unable to respond" closes it for this
- * caregiver only. A critical alert nobody has claimed by 2:00 shows the
+ * is atomic); others see who responded. There is no "Unable to respond"
+ * (founder's caregiver handoff, 23 Nov 2026): Close only hides the pop-up on
+ * this phone and records nothing, so the request keeps going to the others. A critical alert nobody has claimed by 2:00 shows the
  * no-response state with 997 guidance. No vitals; never dispatches anyone.
  *
  * Alerts are found by polling as well as realtime: a fall escalated by the
@@ -76,6 +77,16 @@ async function loadOpenUrgent(selfId: string): Promise<UrgentAlert[]> {
     .filter((a) => a.patient?.profile_id !== selfId && showUrgentPopup(a, askedIds, now))
 }
 
+/**
+ * Open the pop-up for one request (a person's card with the red help dot,
+ * founder's handoff, 23 Nov 2026). It shows even if this caregiver's turn in
+ * the one-at-a-time order hasn't come yet, or they had dismissed it.
+ */
+const openListeners = new Set<(id: string) => void>()
+export function openUrgentAlert(alertId: string): void {
+  openListeners.forEach((fn) => fn(alertId))
+}
+
 export function UrgentAlertHost() {
   const user = useAuthStore((s) => s.user)
   const role = useAuthStore((s) => s.profile?.role)
@@ -90,17 +101,41 @@ export function UrgentAlertHost() {
   const announced = useRef(new Set<string>())
   const visualAlerts = useSettingsStore((s) => s.visualAlerts)
 
-  const active = pinned ?? queue.find((a) => !dismissed.current.has(a.id)) ?? null
+  // Requests opened from a person's card: shown first, whatever the one-at-a-time turn.
+  const forced = useRef(new Set<string>())
+  const active = pinned
+    ?? queue.find((a) => forced.current.has(a.id) && !dismissed.current.has(a.id))
+    ?? queue.find((a) => !dismissed.current.has(a.id)) ?? null
   const enabled = !!user && role === 'caregiver'
 
   const refresh = useCallback(async () => {
     if (!enabled || !user) return
     try {
-      setQueue(await loadOpenUrgent(user.id))
+      const list = await loadOpenUrgent(user.id)
+      const extra = [...forced.current].filter((id) => !list.some((a) => a.id === id))
+      if (extra.length) {
+        const { data } = await supabase.from('alerts').select(SELECT).in('id', extra)
+          .in('state', ['escalated', 'open']).is('responder_id', null)
+        const open = (data ?? []) as unknown as UrgentAlert[]
+        for (const id of extra) if (!open.some((a) => a.id === id)) forced.current.delete(id)
+        list.unshift(...open)
+      }
+      setQueue(list)
     } catch (e) {
       console.warn('[UrgentAlertHost] load failed:', e)
     }
   }, [enabled, user])
+
+  // A card asked for one request: put it first and show it now.
+  useEffect(() => {
+    const open = (id: string) => {
+      dismissed.current.delete(id)
+      forced.current.add(id)
+      void refresh()
+    }
+    openListeners.add(open)
+    return () => { openListeners.delete(open) }
+  }, [refresh])
 
   // Poll + realtime + coming back to the foreground.
   useEffect(() => {
@@ -252,8 +287,8 @@ export function UrgentAlertHost() {
                   {t('safety.call997')}
                 </Button>
               ) : null}
-              <Button variant="plain" onPress={() => respond('unable')} loading={busy === 'unable'} disabled={!!busy} fullWidth>
-                {t('safety.unableToRespond')}
+              <Button variant="plain" onPress={closeHandled} disabled={!!busy} fullWidth>
+                {t('safety.close')}
               </Button>
             </View>
           )}

@@ -155,6 +155,21 @@ export const en: Record<string, string> = {
 
   // ---- PatientCard ----
   'cgc.inHospital': 'In hospital',
+  'cgc.connected': 'Connected',
+  'cgc.lastReadingAgo': 'Last reading {time}',
+  'cgc.helpRequested': 'Asked for help',
+  'cgc.helpRequestedA11y': 'Asked for help. Tap to respond.',
+  'cgc.noValue': 'no recent value',
+  'cgc.vShortHr': 'HR',
+  'cgc.vShortBp': 'BP',
+  'cgc.vShortSpo2': 'SpO₂',
+  'cgc.vShortTemp': 'Temp',
+  'cgc.vShortSleep': 'Sleep',
+  'cgc.vShortSteps': 'Steps',
+  'cgc.vShortGlucose': 'Glucose',
+  'cgc.ringMeds': 'Medications',
+  'cgc.ringTasks': 'Tasks',
+  'cgc.ringActivity': 'Activity',
   'cgc.noRecentData': 'No recent data',
   'cgc.medsProgress': 'Meds {taken}/{total}',
 
@@ -407,6 +422,21 @@ export const ar: Record<string, string> = {
 
   // ---- PatientCard ----
   'cgc.inHospital': 'في المستشفى',
+  'cgc.connected': 'متصل',
+  'cgc.lastReadingAgo': 'آخر قراءة {time}',
+  'cgc.helpRequested': 'طلب المساعدة',
+  'cgc.helpRequestedA11y': 'طلب المساعدة. اضغط للاستجابة.',
+  'cgc.noValue': 'لا توجد قيمة حديثة',
+  'cgc.vShortHr': 'النبض',
+  'cgc.vShortBp': 'الضغط',
+  'cgc.vShortSpo2': 'الأكسجين',
+  'cgc.vShortTemp': 'الحرارة',
+  'cgc.vShortSleep': 'النوم',
+  'cgc.vShortSteps': 'الخطوات',
+  'cgc.vShortGlucose': 'السكر',
+  'cgc.ringMeds': 'الأدوية',
+  'cgc.ringTasks': 'المهام',
+  'cgc.ringActivity': 'النشاط',
   'cgc.noRecentData': 'لا توجد بيانات حديثة',
   'cgc.medsProgress': 'الأدوية {taken}/{total}',
 

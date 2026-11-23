@@ -69,14 +69,15 @@ export const SOFT_SHADOW = cardShadow
  * radius. No gradient face: v2 keeps the loop gradient for gauges and
  * progress, so a card is a material with a soft tinted lift under it.
  */
-export function HealthCard({ children, className, style, onPress }: { children: React.ReactNode; className?: string; style?: ViewStyle; onPress?: () => void }) {
+export function HealthCard({ children, className, style, onPress, accessibilityLabel }: { children: React.ReactNode; className?: string; style?: ViewStyle; onPress?: () => void; accessibilityLabel?: string }) {
   // Use a STATIC style array (never a function): NativeWind drops a function
   // `style` when it's combined with `className`, which silently removes the
   // card background/shadow. Works for both View and Pressable.
   const Comp: any = onPress ? Pressable : View
   return (
     <Glass material="thick" radius={radius.card} border={false} style={[styles.card, style]}>
-      <Comp onPress={onPress} style={{ flex: 1 }} className={cn('p-4', className)}>
+      <Comp onPress={onPress} style={{ flex: 1 }} className={cn('p-4', className)}
+        accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={accessibilityLabel}>
         {children}
       </Comp>
     </Glass>

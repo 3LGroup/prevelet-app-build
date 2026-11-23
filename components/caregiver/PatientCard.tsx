@@ -1,20 +1,33 @@
-import { V1_SCOPE } from '../../lib/v1Scope'
+/**
+ * A person on caregiver Home (founder's caregiver handoff, 23 Nov 2026):
+ * avatar, name and connection status; the person's own 4 Home vitals in one
+ * row, value over a short label; and three rings: Medications, Tasks, Activity.
+ * Compact even when only one person is connected.
+ *
+ * The red dot on the avatar appears ONLY while that person has an open help
+ * request nobody has answered; tapping the card then opens the existing
+ * assistance pop-up (UrgentAlertHost) instead of the dashboard.
+ *
+ * Values are shown only from a fresh reliable reading: never an old reading
+ * as if it were current (File 03a).
+ */
 import React from 'react'
 import { View, StyleSheet } from 'react-native'
 import { router } from 'expo-router'
-import { Ionicons } from '@expo/vector-icons'
-import { formatRelativeTime } from '../../lib/utils'
-import { glucoseStatus, STATUS_HEX, TREND_ARROW } from '../../lib/glucose'
 import { iOS } from '../ui/ios'
 import { Headline, Footnote, AppText } from '../ui/Text'
 import { GradientFill } from '../ui/GradientFill'
-import { HealthCard, VitalChip, TierPill, CARE_TIER } from './health-ui'
-import type { PatientWithLatestReading, MonitoringTier } from '../../types/database'
-import { ForwardChevron } from '../../components/ui'
+import { Ring } from '../ui/Gauge'
+import { HealthCard } from './health-ui'
+import { openUrgentAlert } from './UrgentAlertHost'
+import type { PatientWithLatestReading } from '../../types/database'
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
-import { monitoringStatus, STATUS_ICON, type MonitoringStatus } from '../../lib/monitoring-status'
-import { statusLabel, lastUpdatedText } from '../../lib/monitoring-labels'
+import { formatRelativeTime } from '../../lib/utils'
+import { monitoringStatus, type MonitoringStatus } from '../../lib/monitoring-status'
+import { statusLabel } from '../../lib/monitoring-labels'
+import { homeVitals, type HomeVitalKey } from '../../lib/homeVitals'
+import { STEP_GOAL_DEFAULT } from '../../lib/activity'
 
 /** Statuses backed by a recent reliable reading — the only ones that show values. */
 const FRESH: ReadonlySet<MonitoringStatus> = new Set(['stable', 'learning', 'review'])
@@ -29,124 +42,120 @@ export function cardStatus(patient: PatientWithLatestReading): MonitoringStatus 
   })
 }
 
+const SHORT: Record<HomeVitalKey, string> = {
+  hr: 'cgc.vShortHr', bp: 'cgc.vShortBp', spo2: 'cgc.vShortSpo2', temp: 'cgc.vShortTemp',
+  sleep: 'cgc.vShortSleep', activity: 'cgc.vShortSteps', glucose: 'cgc.vShortGlucose',
+}
+
+/** "3.1k" for the steps ring; Western digits in both languages. */
+function compact(n: number): string {
+  return n >= 1000 ? `${(Math.round(n / 100) / 10).toString()}k` : String(n)
+}
+
+function vitalValue(key: HomeVitalKey, p: PatientWithLatestReading, fresh: boolean): string {
+  const r = fresh ? p.latest_reading : null
+  switch (key) {
+    case 'hr': return r?.heart_rate != null ? String(r.heart_rate) : '—'
+    case 'bp': return r?.systolic != null && r?.diastolic != null ? `${r.systolic}/${r.diastolic}` : '—'
+    case 'spo2': return r?.spo2 != null ? `${r.spo2}%` : '—'
+    case 'temp': return r?.body_temperature != null ? `${Number(r.body_temperature).toFixed(1)}°` : '—'
+    case 'sleep': {
+      const m = r?.sleep_minutes
+      return m != null && m > 0 ? `${Math.floor(m / 60)}h ${m % 60}m` : '—'
+    }
+    case 'activity': return p.steps_today != null ? compact(p.steps_today) : '—'
+    case 'glucose': return p.latest_glucose ? String(Math.round(Number(p.latest_glucose.value_mgdl))) : '—'
+  }
+}
+
+function CardRing({ value, text, label }: { value: number; text: string; label: string }) {
+  return (
+    <View style={styles.ringCell} accessible accessibilityLabel={`${label}: ${text}`}>
+      <Ring value={value} size={52} thickness={5}>
+        <AppText style={styles.ringText} weight="600" numberOfLines={1}>{text}</AppText>
+      </Ring>
+      <Footnote color={iOS.secondaryLabel} style={styles.ringLabel} numberOfLines={1}>{label}</Footnote>
+    </View>
+  )
+}
+
 interface PatientCardProps {
   patient: PatientWithLatestReading
   onPress?: () => void
 }
 
 export function PatientCard({ patient, onPress }: PatientCardProps) {
+  const helpId = patient.active_help_id ?? null
   const handlePress = () => {
+    if (helpId) { openUrgentAlert(helpId); return }
     if (onPress) onPress()
     else router.push(`/patient/${patient.id}`)
   }
 
-  const tier: MonitoringTier = patient.monitoring_tier ||
-    (patient.risk_tier === 'high' ? 3 : patient.risk_tier === 'medium' ? 2 : 1)
-  const tierColor = CARE_TIER[tier].color
-  const hasAlerts = (patient.unacknowledged_alerts_count || 0) > 0
-  const g = patient.latest_glucose
-  const adherence = patient.medication_adherence
+  const name = patient.nickname || patient.profiles?.name || t('cgc.unknown')
   const admitted = patient.state === 'admitted'
-  // File 03a: never "Stable" on stale or missing data, and an old reading is
-  // never shown as if it were current.
   const status = cardStatus(patient)
   const fresh = FRESH.has(status)
-  const r = fresh ? patient.latest_reading : null
-  // The tier pill says "Stable" for tier 1 — only when the data says so too.
-  const showTier = !admitted && (tier > 1 ? fresh : status === 'stable')
-  const updated = lastUpdatedText(patient.monitoring?.lastReliableAt ?? patient.latest_reading?.timestamp)
+  const lastAt = patient.monitoring?.lastReliableAt ?? patient.latest_reading?.timestamp ?? null
+  const connection = admitted ? t('cgc.inHospital')
+    : fresh ? t('cgc.connected')
+    : status === 'no_device' ? statusLabel(status)
+    : lastAt ? t('cgc.lastReadingAgo', { time: formatRelativeTime(lastAt) })
+    : statusLabel(status)
+
+  const vitals = homeVitals(patient.hidden_vitals ?? [], patient.glucose_on_home === true)
+  const meds = patient.medication_adherence
+  const tasks = patient.tasks_today
+  const goal = patient.step_goal && patient.step_goal > 0 ? patient.step_goal : STEP_GOAL_DEFAULT
+  const steps = patient.steps_today ?? 0
 
   return (
-    <HealthCard onPress={handlePress} className="p-3.5">
-      {/* Header row */}
+    <HealthCard
+      onPress={handlePress}
+      className="p-3.5"
+      accessibilityLabel={helpId ? `${name}. ${t('cgc.helpRequestedA11y')}` : name}
+    >
       <View style={styles.headerRow}>
-        {/* Indigo-gradient avatar — urgency is communicated by the tier pill +
-            alert badge, not a screaming red circle (calm surfaces, coloured data). */}
-        <View style={[styles.avatar, { backgroundColor: iOS.navy, overflow: 'hidden' }]}>
-          <GradientFill kind="identity" radius={999} />
-          <AppText variant="headline" color={theme.text.onTint}>
-            {(patient.nickname || patient.profiles?.name)?.[0]?.toUpperCase() || '?'}
-          </AppText>
+        <View>
+          <View style={[styles.avatar, { backgroundColor: iOS.navy, overflow: 'hidden' }]}>
+            <GradientFill kind="identity" radius={999} />
+            <AppText variant="headline" color={theme.text.onTint}>{name[0]?.toUpperCase() || '?'}</AppText>
+          </View>
+          {helpId ? <View style={styles.helpDot} accessibilityElementsHidden importantForAccessibility="no" /> : null}
         </View>
         <View style={styles.headerText}>
-          <Headline color={iOS.label} numberOfLines={1}>
-            {patient.nickname || patient.profiles?.name || t('cgc.unknown')}
-          </Headline>
-          <View style={styles.statusRow}>
-            {admitted ? (
-              <Ionicons name="bed-outline" size={14} color={iOS.secondaryLabel} style={{ marginEnd: 6 }} />
-            ) : (
-              <Ionicons name={STATUS_ICON[status] as any} size={14} color={iOS.secondaryLabel} style={{ marginEnd: 6 }} />
-            )}
-            <Footnote color={iOS.secondaryLabel} numberOfLines={1} style={{ flexShrink: 1 }}>
-              {admitted
-                ? t('cgc.inHospital')
-                : status === 'no_device' ? statusLabel(status)
-                : fresh ? `${statusLabel(status)} · ${formatRelativeTime(patient.monitoring?.lastReliableAt ?? patient.latest_reading!.timestamp)}`
-                : `${statusLabel(status)}${updated ? ` · ${updated}` : ''}`}
-            </Footnote>
-          </View>
-        </View>
-        <View style={styles.trailing}>
-          {hasAlerts && (
-            <View style={styles.alertBadge}>
-              <AppText variant="caption1" weight="700" color={theme.text.onTint}>{patient.unacknowledged_alerts_count}</AppText>
-            </View>
-          )}
-          {showTier && V1_SCOPE.riskScoring ? <TierPill tier={tier} /> : null}
-          <ForwardChevron size={18} color={iOS.quaternary} style={{ marginStart: 4 }} />
+          <Headline color={iOS.label} numberOfLines={1}>{name}</Headline>
+          <Footnote color={iOS.secondaryLabel} numberOfLines={1}>{helpId ? t('cgc.helpRequested') : connection}</Footnote>
         </View>
       </View>
 
-      {/* Inline vitals */}
-      {(r || g) && (
+      {vitals.length > 0 ? (
         <View style={styles.vitalsRow}>
-          {r?.heart_rate != null && (
-            <VitalChip icon={<Ionicons name="heart" size={14} color={iOS.metric.heart} />} value={`${r.heart_rate}`} />
-          )}
-          {r?.systolic != null && r?.diastolic != null && (
-            <VitalChip icon={<Ionicons name="pulse" size={14} color={iOS.metric.bp} />} value={`${r.systolic}/${r.diastolic}`} />
-          )}
-          {r?.spo2 != null && (
-            <VitalChip icon={<Ionicons name="water-outline" size={14} color={iOS.metric.spo2} />} value={`${r.spo2}%`} />
-          )}
-          {g && (
-            <VitalChip
-              icon={<Ionicons name="water" size={14} color={STATUS_HEX[glucoseStatus(g.value_mgdl)]} />}
-              value={`${Math.round(g.value_mgdl)}${g.trend ? ' ' + TREND_ARROW[g.trend] : ''}`}
-              color={STATUS_HEX[glucoseStatus(g.value_mgdl)]}
-            />
-          )}
-          {r?.battery_pct != null && (
-            <VitalChip
-              icon={<Ionicons name={r.battery_pct <= 20 ? 'battery-dead' : 'battery-half'} size={14} color={r.battery_pct <= 20 ? iOS.amber : iOS.secondaryLabel} />}
-              value={`${r.battery_pct}%`}
-              color={r.battery_pct <= 20 ? iOS.amber : iOS.secondaryLabel}
-            />
-          )}
+          {vitals.map((k) => {
+            const v = vitalValue(k, patient, fresh)
+            return (
+              <View key={k} style={styles.vitalCell} accessible accessibilityLabel={`${t(SHORT[k])}: ${v === '—' ? t('cgc.noValue') : v}`}>
+                <AppText variant="headline" weight="600" color={iOS.label} numberOfLines={1} style={styles.vitalValue}>{v}</AppText>
+                <Footnote color={iOS.secondaryLabel} numberOfLines={1}>{t(SHORT[k])}</Footnote>
+              </View>
+            )
+          })}
         </View>
-      )}
+      ) : null}
 
-      {/* Medication adherence */}
-      {adherence && (
-        <View style={styles.adherenceRow}>
-          <Ionicons name="medical-outline" size={14} color={iOS.secondaryLabel} />
-          <Footnote color={iOS.secondaryLabel} style={{ marginStart: 6, marginEnd: 8 }}>
-            {t('cgc.medsProgress', { taken: adherence.taken, total: adherence.total })}
-          </Footnote>
-          <View style={styles.track}>
-            <View
-              style={[
-                styles.trackFill,
-                {
-                  width: `${Math.min(adherence.percentage, 100)}%`,
-                  backgroundColor: adherence.percentage >= 100 ? iOS.green : adherence.percentage >= 50 ? iOS.amber : iOS.red,
-                },
-              ]}
-            />
-          </View>
-        </View>
-      )}
+      <View style={styles.ringsRow}>
+        <CardRing
+          value={meds && meds.total > 0 ? meds.taken / meds.total : 0}
+          text={meds ? `${meds.taken}/${meds.total}` : '—'}
+          label={t('cgc.ringMeds')}
+        />
+        <CardRing
+          value={tasks && tasks.total > 0 ? tasks.done / tasks.total : 0}
+          text={tasks && tasks.total > 0 ? `${tasks.done}/${tasks.total}` : '—'}
+          label={t('cgc.ringTasks')}
+        />
+        <CardRing value={steps / goal} text={patient.steps_today != null ? compact(steps) : '—'} label={t('cgc.ringActivity')} />
+      </View>
     </HealthCard>
   )
 }
@@ -154,14 +163,18 @@ export function PatientCard({ patient, onPress }: PatientCardProps) {
 const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center' },
   avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  helpDot: {
+    position: 'absolute', top: 0, end: 0, width: 12, height: 12, borderRadius: 6,
+    backgroundColor: theme.status.redText, borderWidth: 2, borderColor: iOS.card,
+  },
   headerText: { marginStart: 12, flex: 1 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
-  trailing: { flexDirection: 'row', alignItems: 'center' },
-  alertBadge: { backgroundColor: theme.status.redText, borderRadius: 11, minWidth: 22, height: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, marginEnd: 8 },
-  vitalsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: iOS.separator },
-  adherenceRow: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },
-  track: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: iOS.fill },
-  trackFill: { height: '100%', borderRadius: 3 },
+  vitalsRow: { flexDirection: 'row', marginTop: 14, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: iOS.separator },
+  vitalCell: { flex: 1, alignItems: 'center', paddingHorizontal: 2 },
+  vitalValue: { fontVariant: ['tabular-nums'] },
+  ringsRow: { flexDirection: 'row', justifyContent: 'space-around', marginTop: 14 },
+  ringCell: { alignItems: 'center', minWidth: 72 },
+  ringText: { fontSize: 13 },
+  ringLabel: { marginTop: 4 },
 })
 
 export default PatientCard

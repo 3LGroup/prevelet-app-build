@@ -549,6 +549,16 @@ export interface PatientWithLatestReading extends Patient {
     total: number
     percentage: number
   } | null
+  /** Today's tasks for the caregiver card's Tasks ring. */
+  tasks_today?: { done: number; total: number } | null
+  /** Today's steps and the daily goal, for the Activity ring. */
+  steps_today?: number | null
+  step_goal?: number | null
+  /** The person's own Home choice (patients.hidden_vitals / glucose_on_home). */
+  hidden_vitals?: string[]
+  glucose_on_home?: boolean | null
+  /** An open help request nobody has answered yet: the red dot on the avatar. */
+  active_help_id?: string | null
 }
 
 export interface AlertWithPatient extends Alert {

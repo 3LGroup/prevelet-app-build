@@ -34,6 +34,8 @@ import { tintAlpha } from '../../constants/design'
 import { t as tr } from '../../lib/i18n'
 import { PreveletWordmark } from '../../components/brand/PreveletMark'
 import { ProfileSwitcher } from '../../components/common/ProfileSwitcher'
+import { RoleSwitchButton } from '../../components/common/RoleSwitchButton'
+import { FIXED_SIDES } from '../../lib/direction'
 
 /**
  * Home — the primary daily dashboard (File 01 §03, File 04 §02/§04).
@@ -247,10 +249,12 @@ export default function PatientDashboard() {
     await fetchPatient()
   }
 
-  // The bell (notification history) beside the red SOS.
+  // The bell (notification history), then Switch and HELP in that order from
+  // left to right (founder's caregiver handoff, 23 Nov 2026), in both languages.
   const sosButton = useMemo(() => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 6 }, FIXED_SIDES]}>
       <NotificationBell />
+      <RoleSwitchButton side="individual" />
       <SOSButton onPress={() => setSosOpen(true)} />
     </View>
   ), [])

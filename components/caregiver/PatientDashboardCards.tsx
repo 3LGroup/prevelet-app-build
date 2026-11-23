@@ -30,7 +30,8 @@ import { monthlyStatus } from '../../lib/checkin/schedule'
 import { removeCaregiver, setCaregiverRole } from '../../lib/care-team'
 import { STATUS_ICON, STATUS_TONE, type MonitoringStatus } from '../../lib/monitoring-status'
 import { statusLabel, lastUpdatedText, locationLabel } from '../../lib/monitoring-labels'
-import type { Alert, BraceletReading, CareTeamMember } from '../../types/database'
+import type { Alert, BraceletReading, CareTeamMember, Reminder } from '../../types/database'
+import { displayTitle, kindLabel } from '../../lib/reminders/format'
 import { checkInLine } from '../../lib/checkin/daily'
 
 /** Statuses backed by a recent reliable reading — the only ones that show values. */
@@ -244,6 +245,54 @@ interface RecordsSummary {
   labs: number; lastLab: string | null
   visits: number; lastVisit: string | null
   glucose: { value_mgdl: number; measured_at: string } | null
+}
+
+/**
+ * The person's reminders on their caregiver dashboard (founder's caregiver
+ * handoff, 23 Nov 2026, full dashboard: Reminders). The next few active ones,
+ * named as on the person's own Reminders tab; caregivers read them here.
+ */
+export function RemindersCard({ patientId, refreshKey }: { patientId: string; refreshKey: number }) {
+  const [rows, setRows] = useState<Reminder[] | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    ;(async () => {
+      const { data, error } = await supabase.from('reminders').select('*').eq('patient_id', patientId)
+        .eq('status', 'active').eq('enabled', true).limit(50)
+      if (!live) return
+      if (error) { setFailed(true); setRows([]); return }
+      setFailed(false)
+      const when = (r: Reminder) => r.appointment_at ?? r.due_at ?? '9999'
+      setRows(((data as Reminder[]) ?? []).sort((a, b) => (when(a) < when(b) ? -1 : 1)).slice(0, 3))
+    })()
+    return () => { live = false }
+  }, [patientId, refreshKey])
+
+  return (
+    <DashCard icon="alarm-outline" title={t('cgd.reminders')}>
+      {rows == null ? (
+        <SecondaryText>{t('cg.loading')}</SecondaryText>
+      ) : failed ? (
+        <SecondaryText>{t('cgd.remindersUnavailable')}</SecondaryText>
+      ) : rows.length === 0 ? (
+        <Body>{t('cgd.remindersNone')}</Body>
+      ) : (
+        rows.map((r, i) => {
+          const at = r.appointment_at ?? r.due_at
+          return (
+            <View key={r.id} style={[styles.reminderRow, i < rows.length - 1 ? styles.sep : null]}>
+              <Body weight="600" numberOfLines={1}>{displayTitle(r)}</Body>
+              <Footnote color={iOS.secondaryLabel} numberOfLines={1}>
+                {[kindLabel(r.kind), at ? fmtDate(at, { weekday: 'short', day: 'numeric', month: 'short' }) : null].filter(Boolean).join(' · ')}
+              </Footnote>
+            </View>
+          )
+        })
+      )}
+    </DashCard>
+  )
 }
 
 export function RecordsCard({ patientId, refreshKey }: { patientId: string; refreshKey: number }) {
@@ -534,6 +583,7 @@ export function CareTeamPanel({ patientId, patientName, refreshKey }: {
 }
 
 const styles = StyleSheet.create({
+  reminderRow: { paddingVertical: 8 },
   cardHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 12, minHeight: TOUCH.min },
   cardIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: tintAlpha(0.12), marginEnd: 10 },
   headAction: { minHeight: TOUCH.min, justifyContent: 'center', paddingStart: 12 },
