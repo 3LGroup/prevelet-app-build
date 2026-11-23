@@ -246,8 +246,8 @@ export const SPECIALTY_NAME: Record<string, Record<Lang, string>> = {
 export const FSI = '\u2068'
 export const PDI = '\u2069'
 
-const RTL_LETTER = /[֐-ࣿיִ-﷿ﹰ-﻿]/
-const LTR_LETTER = /[A-Za-zÀ-ɏͰ-ϿЀ-ӿ]/
+const RTL_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/
+const LTR_LETTER = /[A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF]/
 
 /** The value, isolated when it holds letters of the script opposite to the reader's. */
 export function isolateFor(value: string, rtlReader: boolean): string {

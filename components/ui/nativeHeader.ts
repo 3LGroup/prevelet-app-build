@@ -2,6 +2,7 @@ import React from 'react'
 import { Platform, Pressable } from 'react-native'
 import { router } from 'expo-router'
 import { BackChevron } from './DirectionalIcon'
+import { BarButton } from './BarButton'
 import type { NativeStackNavigationOptions } from '@react-navigation/native-stack'
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
@@ -42,6 +43,19 @@ export function nativeHeader(opts: { largeTitle?: boolean } = {}): NativeStackNa
     headerTitleStyle: { color: theme.text.primary },
     headerLargeTitleStyle: { color: theme.text.primary },
     contentStyle: { backgroundColor: theme.surface.ground[0] },
+    // Arabic on iPhone: UIKit puts the back button on the right but keeps its
+    // chevron pointing left (it takes the arrow from the phone's language, not
+    // the app's), which read as "forward" (founder, 23 Nov 2026). Our own bar
+    // button there instead, its chevron pointing right, at the right.
+    ...(ios && IS_RTL ? {
+      headerBackVisible: false,
+      headerLeft: ({ canGoBack }: { canGoBack?: boolean }) => canGoBack
+        ? React.createElement(BarButton, {
+            symbol: 'chevron.right', fallbackIcon: 'chevron-forward', onPress: () => router.back(),
+            accessibilityLabel: t('back'),
+          })
+        : null,
+    } : {}),
     // Web: the stack's own back button is a 30px target. A 44px one instead
     // (iOS and Android keep their native buttons).
     ...(Platform.OS === 'web' ? {
