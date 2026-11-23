@@ -17,6 +17,7 @@ import {
   type Period, type ReportSource, type BraceletRow, type LabReportRow,
 } from './physicianReport'
 import { resultDay } from './labTemplate'
+import { buildGlucoseHtml, type GlucoseRow, type GlucoseSource } from './glucoseReport'
 import { localDateKey } from '../dates'
 import { isImage, storedImageDataUri, RecordsError } from './files'
 
@@ -152,9 +153,44 @@ export async function loadReportSource(patient: Patient, period: Period, include
 /** Build, print and share. Resolves when the share sheet (or print dialog) closes. */
 export async function exportPhysicianReport(patient: Patient, period: Period, includeAttachments: boolean): Promise<void> {
   const src = await loadReportSource(patient, period, includeAttachments)
-  const html = buildReportHtml(src, computeReport(src))
+  await printAndShare(buildReportHtml(src, computeReport(src)), 'Prevelet physician export')
+}
+
+/**
+ * The blood glucose export: only glucose_readings in the period, plus the name,
+ * age and sex for the header. Works for the person and for a linked caregiver
+ * (RLS decides what each can read).
+ */
+export async function loadGlucoseSource(patient: Patient, period: Period): Promise<GlucoseSource> {
+  const [profile, readings] = await Promise.all([
+    supabase.from('profiles').select('name').eq('id', patient.profile_id).maybeSingle(),
+    all<GlucoseRow>((a, b) => supabase.from('glucose_readings')
+      .select('value_mgdl, measured_at, context, reading_type, actor_name')
+      .eq('patient_id', patient.id)
+      .gte('measured_at', period.from.toISOString()).lt('measured_at', period.to.toISOString())
+      .order('measured_at', { ascending: false }).range(a, b)),
+  ])
+  const who = profile.data as { name?: string | null } | null
+  return {
+    patientName: (who?.name ?? '').trim(),
+    dateOfBirth: patient.date_of_birth,
+    gender: patient.gender,
+    period,
+    generatedAt: new Date(),
+    readings,
+    logoDataUri: await logoDataUri(),
+  }
+}
+
+export async function exportGlucoseReport(patient: Patient, period: Period): Promise<void> {
+  const src = await loadGlucoseSource(patient, period)
+  await printAndShare(buildGlucoseHtml(src), 'Prevelet blood glucose export')
+}
+
+/** Print HTML to an A4 PDF and hand it to the share sheet (the print dialog on the web). */
+async function printAndShare(html: string, title: string): Promise<void> {
   if (Platform.OS === 'web') {
-    await printOnWeb(html)
+    await printOnWeb(html, title)
     return
   }
   const Print = require('expo-print') as typeof import('expo-print')
@@ -163,7 +199,7 @@ export async function exportPhysicianReport(patient: Patient, period: Period, in
   const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842 })
   const Sharing = require('expo-sharing') as typeof import('expo-sharing')
   if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: 'Prevelet physician export' })
+    await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: title })
   } else {
     await Print.printAsync({ uri })
   }
@@ -174,11 +210,11 @@ export async function exportPhysicianReport(patient: Patient, period: Period, in
  * on the web the report is printed from an off-screen frame laid out at A4
  * width (794 CSS px) — the browser's dialog then offers "Save as PDF".
  */
-function printOnWeb(html: string): Promise<void> {
+function printOnWeb(html: string, title: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const frame = document.createElement('iframe')
     frame.setAttribute('aria-hidden', 'true')
-    frame.setAttribute('title', 'Prevelet physician export')
+    frame.setAttribute('title', title)
     Object.assign(frame.style, { position: 'fixed', left: '-10000px', top: '0', width: '794px', height: '1123px', border: '0' })
     frame.onload = () => {
       const w = frame.contentWindow

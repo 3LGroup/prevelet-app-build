@@ -22,11 +22,11 @@ export const en: Record<string, string> = {
   // ---- monitoring overview ----
   'ind.overviewTitle': 'Your health overview',
   // Weekly Progress ring (founder's language handoff, 15 Nov 2026).
-  'ind.weeklyTitle': 'Weekly Progress',
+  'ind.weeklyTitle': 'Weekly Summary',
   'ind.weeklyInProgress': 'Your Week Is In Progress',
   'ind.weeklyUnlock': "Complete 7/7 to View This Week's Summary",
   'ind.weeklyReady': 'Your Weekly Summary Is Ready',
-  'ind.weeklyA11y': 'Weekly Progress, {n} of 7 days with band readings this week',
+  'ind.weeklyA11y': 'Weekly Summary, {n} of 7 days with band readings this week',
   // Weekly Insights summary (founder's language handoff, 15 Nov 2026).
   'ind.wiTitle': 'Weekly Insights',
   'ind.wiCurrentWeek': 'Current Week',
@@ -71,7 +71,7 @@ export const en: Record<string, string> = {
   // Arrange Home (founder's voice note, 17 Nov 2026): DRAFT wording.
   'ind.arrangeButton': 'Arrange Home',
   'ind.arrangeTitle': 'Arrange Home',
-  'ind.arrangeHint': 'Your greeting, Help button, Weekly Progress and vitals stay at the top. Choose the order of the sections below them.',
+  'ind.arrangeHint': 'Your greeting, Help button, Weekly Summary and vitals stay at the top. Choose the order of the sections below them.',
   'ind.arrangeSave': 'Save Order',
   'ind.arrangeReset': 'Default Order',
   'ind.arrangePosition': '{name}, {n} of {total}',

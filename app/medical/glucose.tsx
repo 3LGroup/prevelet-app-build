@@ -30,6 +30,8 @@ import {
   MEAL_CONTEXTS, GLUCOSE_MIN, GLUCOSE_MAX, glucoseSourceKind, glucoseTrend, isFutureTime, type GlucoseSourceKind,
 } from '../../lib/records/summaries'
 import type { GlucoseContext, GlucoseReading } from '../../types/database'
+import { glucosePeriod, type GlucosePeriodChoice } from '../../lib/records/glucoseReport'
+import { exportGlucoseReport } from '../../lib/records/reportData'
 import { t, fmtWhen } from '../../lib/i18n'
 import { TOUCH } from '../../constants/design'
 import { theme } from '../../lib/theme'
@@ -68,6 +70,24 @@ export default function GlucoseScreen() {
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [saved, setSaved] = useState<SavedResult | null>(null)
+
+  // Glucose-only export (founder, 23 Nov 2026): summary, trend and readings, not the full report.
+  const [exportIdx, setExportIdx] = useState(0)
+  const [exporting, setExporting] = useState(false)
+  const [exportMsg, setExportMsg] = useState<'ready' | 'failed' | null>(null)
+  const runExport = async () => {
+    if (!patient) return
+    setExportMsg(null); setExporting(true)
+    try {
+      await exportGlucoseReport(patient, glucosePeriod(EXPORT_PERIODS[exportIdx].id))
+      setExportMsg('ready')
+    } catch (e) {
+      console.warn('[glucose] export failed:', e)
+      setExportMsg('failed')
+    } finally {
+      setExporting(false)
+    }
+  }
 
   const [homeBusy, setHomeBusy] = useState(false)
   const [homeError, setHomeError] = useState(false)
@@ -274,6 +294,27 @@ export default function GlucoseScreen() {
         </AppText>
       </View>
 
+      {/* Export the glucose summary and trend on their own. */}
+      <View style={{ marginTop: 20 }}>
+        <SectionLabel>{t('rec.glucoseExportTitle')}</SectionLabel>
+        <Card>
+          <AppText variant="body" color={iOS.label}>{forCaregiver ? t('rec.glucoseExportBodyOther') : t('rec.glucoseExportBody')}</AppText>
+          <View style={{ height: 12 }} />
+          <Segmented
+            options={EXPORT_PERIODS.map((p) => t(p.key))}
+            selectedIndex={exportIdx}
+            onChange={(i) => { setExportIdx(i); setExportMsg(null) }}
+          />
+          <AppText variant="subhead" color={iOS.secondaryLabel} style={{ marginTop: 10 }}>{t('rec.exportEnglishNote')}</AppText>
+          {exportMsg === 'failed' ? <Notice tone="warning" body={t('rec.exportFailed')} style={{ marginTop: 12 }} /> : null}
+          {exportMsg === 'ready' ? <Notice tone="success" body={t('rec.glucoseExportReady')} style={{ marginTop: 12 }} /> : null}
+          <View style={{ height: 16 }} />
+          <Button variant="filled" icon="square.and.arrow.down" fullWidth loading={exporting} disabled={!patient} onPress={runExport}>
+            {t('rec.exportPdf')}
+          </Button>
+        </Card>
+      </View>
+
       <View style={{ marginTop: 20 }}>
         <SectionLabel>{t('rec.savedReadings')}</SectionLabel>
         {loadError ? <Notice tone="warning" body={t('rec.loadFailed')} style={{ marginBottom: 12 }} /> : null}
@@ -338,6 +379,12 @@ export default function GlucoseScreen() {
     </Screen>
   )
 }
+
+const EXPORT_PERIODS: { id: GlucosePeriodChoice; key: string }[] = [
+  { id: '14d', key: 'rec.period14d' },
+  { id: '30d', key: 'rec.period30d' },
+  { id: '90d', key: 'rec.period3m' },
+]
 
 const styles = StyleSheet.create({
   sideBySide: { flexDirection: 'row', alignItems: 'flex-start' },

@@ -207,6 +207,11 @@ export function Button({
     const titleColor = glassTint && s !== 'tinted' ? B.filled.title
       : s === 'glass' ? B.glass.title : s === 'gray' ? B.gray.title : B.tinted.title
     const h = HEIGHT[size]
+    // Layout classes (margins, flex-grow, self-start) belong on the capsule's
+    // OUTSIDE. On the Pressable inside the fixed-height glass they pushed the
+    // label down and clipped it (founder, 23 Nov 2026: "Continue" sat on the
+    // button's bottom edge). A button told to grow fills its share of the row.
+    const grows = !!className && /(^|\s)(flex-1|flex-grow|grow)(\s|$)/.test(className)
     const title = loading ? (
       <ActivityIndicator color={titleColor} size="small" />
     ) : typeof children === 'string' ? (
@@ -221,7 +226,7 @@ export function Button({
         isInteractive={!isDisabled}
         style={[
           { height: h, borderRadius: h / 2, overflow: 'hidden', opacity: isDisabled ? 0.45 : 1 },
-          fullWidth ? styles.full : { alignSelf: 'center' },
+          fullWidth || grows ? styles.full : { alignSelf: 'center' },
         ]}
       >
         <Pressable
@@ -232,7 +237,6 @@ export function Button({
           accessibilityHint={accessibilityHint}
           accessibilityState={{ disabled: isDisabled, busy: loading }}
           hitSlop={size === 'sm' ? HIT_PAD : undefined}
-          className={className}
           style={[styles.base, { height: h, paddingHorizontal: size === 'sm' ? CONTROL.button.smallPaddingX : 24 }]}
         >
           {icon && !loading ? (
@@ -243,19 +247,17 @@ export function Button({
         </Pressable>
       </GlassView>
     )
-    if (prominent && !isDisabled) {
-      return (
-        <View style={[{ borderRadius: radius.pill, padding: 5, backgroundColor: CTA_RING }, SHADOW.cta, fullWidth ? styles.full : null]}>
-          {glassBody}
-        </View>
-      )
-    }
-    return glassBody
+    const capsule = prominent && !isDisabled ? (
+      <View style={[{ borderRadius: radius.pill, padding: 5, backgroundColor: CTA_RING }, SHADOW.cta, fullWidth || grows ? styles.full : null]}>
+        {glassBody}
+      </View>
+    ) : glassBody
+    return className ? <View className={className} style={fullWidth ? styles.full : null}>{capsule}</View> : capsule
   }
 
   // Glass is a material, not a colour, so it needs the real component.
   if (s === 'glass') {
-    return (
+    const glass = (
       <Glass
         material="card"
         radius={radius.pill}
@@ -270,13 +272,13 @@ export function Button({
           accessibilityHint={accessibilityHint}
           accessibilityState={{ disabled: isDisabled, busy: loading }}
           hitSlop={size === 'sm' ? HIT_PAD : undefined}
-          className={className}
           style={frame}
         >
           {content}
         </Pressable>
       </Glass>
     )
+    return className ? <View className={className} style={fullWidth ? styles.full : null}>{glass}</View> : glass
   }
 
   const pressable = (
@@ -288,7 +290,7 @@ export function Button({
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       hitSlop={size === 'sm' ? HIT_PAD : undefined}
-      className={className}
+      className={prominent && !isDisabled ? undefined : className}
       style={[...frame, { backgroundColor: fill }]}
     >
       {content}
@@ -300,6 +302,7 @@ export function Button({
   if (prominent && !isDisabled) {
     return (
       <View
+        className={className}
         style={[
           { borderRadius: radius.pill, padding: 5, backgroundColor: CTA_RING },
           SHADOW.cta,

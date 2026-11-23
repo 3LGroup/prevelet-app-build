@@ -509,8 +509,65 @@ const PAGINATE = `(function(){
   document.documentElement.className += ' paged';
 })();`
 
-export function buildReportHtml(src: ReportSource, computed: ComputedReport = computeReport(src)): string {
+/** The page header every Prevelet document carries: the mark, then the document name, period and date. */
+export function documentHead(logo: string, docName: string, period: string, generated: string): string {
+  return `<header id="flow-head" class="page-head">
+      <div class="brand">${logo}</div>
+      <div class="head-r"><div>${esc(docName)}</div><div>Reporting period: ${esc(period)}</div><div>Generated: ${esc(generated)}</div></div>
+    </header>`
+}
+
+/**
+ * The A4 document shell shared by the physician export and the blood glucose
+ * export: the approved palette and type, the in-document paginator, page header
+ * on every page, page numbers and the footer.
+ */
+export function documentHtml(title: string, head: string, blocks: string[], extraCss = ''): string {
   const C = REPORT_COLORS
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: ${C.paper}; }
+  body { color: ${C.ink}; font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 10.5pt; line-height: 1.3; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #src { padding: 36pt 40pt; }
+  .page { position: relative; height: var(--page-h, 776pt); padding: 30pt 40pt 0; display: flex; flex-direction: column; overflow: hidden; page-break-after: always; break-after: page; }
+  .page:last-child { page-break-after: auto; break-after: auto; }
+  .page-head { flex: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; padding-bottom: 8pt; margin-bottom: 8pt; border-bottom: 1pt solid ${C.accent}; }
+  .brand { display: flex; align-items: center; }
+  .logo { height: 18pt; width: auto; display: block; margin-right: 5pt; }
+  .wordmark { font-size: 14pt; font-weight: 600; }
+  .head-r { text-align: right; font-size: 8.5pt; line-height: 1.3; color: ${C.muted}; }
+  .page-body { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  .page-foot { flex: 0 0 auto; height: 30pt; display: flex; justify-content: space-between; align-items: center; border-top: 0.75pt solid ${C.rule}; font-size: 8pt; color: ${C.muted}; letter-spacing: 0.3pt; }
+  h2 { font-size: 12pt; font-weight: 600; color: ${C.ink}; margin: 14pt 0 6pt; }
+  .page-body > h2:first-child { margin-top: 2pt; }
+  h3 { font-size: 10.5pt; font-weight: 600; margin: 8pt 0 4pt; }
+  table { width: 100%; border-collapse: collapse; margin: 2pt 0 4pt; font-size: 10pt; }
+  th { text-align: left; font-weight: 600; font-size: 9pt; color: ${C.muted}; background: ${C.wash}; border-bottom: 0.75pt solid ${C.rule}; padding: 4pt 6pt; }
+  td { border-bottom: 0.5pt solid ${C.rule}; padding: 5pt 6pt; vertical-align: top; }
+  tr { page-break-inside: avoid; break-inside: avoid; }
+  .identity td { font-weight: 600; }
+  .numbers td:first-child, .meds td:first-child { font-weight: 600; }
+  .events td:first-child { white-space: nowrap; }
+  .line { font-size: 9.5pt; margin: 3pt 0; white-space: pre-wrap; }
+  .snapshot, .plain { margin: 0 0 4pt; line-height: 1.4; }
+  .empty { margin: 0 0 4pt; color: ${C.muted}; }
+  .note { font-size: 8.5pt; color: ${C.muted}; margin: 3pt 0 6pt; line-height: 1.35; }
+  .attach img { max-width: 100%; max-height: 620pt; display: block; margin: 0 auto; }${extraCss}
+</style></head><body>
+<div id="src">
+${head}
+${blocks.join('\n')}
+</div>
+<div id="pages"></div>
+<script>var FOOT = ${JSON.stringify(esc(FOOTER_TEXT))};${PAGINATE}</script>
+</body></html>`
+}
+
+export function buildReportHtml(src: ReportSource, computed: ComputedReport = computeReport(src)): string {
   const generated = fmtShortDate(src.generatedAt)
   const period = fmtPeriod(src.period.start, src.period.end)
   const age = ageFrom(src.dateOfBirth, src.generatedAt)
@@ -520,10 +577,7 @@ export function buildReportHtml(src: ReportSource, computed: ComputedReport = co
 
   // Until the founder's approved logo file arrives: the app's mark and the name.
   const logo = `${src.logoDataUri ? `<img class="logo" src="${src.logoDataUri}" alt="">` : ''}<span class="wordmark">Prevelet</span>`
-  const head = `<header id="flow-head" class="page-head">
-      <div class="brand">${logo}</div>
-      <div class="head-r"><div>PHYSICIAN EXPORT V1.0</div><div>Reporting period: ${esc(period)}</div><div>Generated: ${esc(generated)}</div></div>
-    </header>`
+  const head = documentHead(logo, 'PHYSICIAN EXPORT V1.0', period, generated)
 
   // Patient information
   blocks.push(h2('Patient information'))
@@ -598,45 +652,5 @@ export function buildReportHtml(src: ReportSource, computed: ComputedReport = co
   blocks.push(h2('Information and limitations'))
   blocks.push(`<p class="plain">${esc(DISCLAIMER)}</p>`)
 
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prevelet physician export</title>
-<style>
-  @page { size: A4; margin: 0; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: ${C.paper}; }
-  body { color: ${C.ink}; font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 10.5pt; line-height: 1.3; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  #src { padding: 36pt 40pt; }
-  .page { position: relative; height: var(--page-h, 776pt); padding: 30pt 40pt 0; display: flex; flex-direction: column; overflow: hidden; page-break-after: always; break-after: page; }
-  .page:last-child { page-break-after: auto; break-after: auto; }
-  .page-head { flex: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; padding-bottom: 8pt; margin-bottom: 8pt; border-bottom: 1pt solid ${C.accent}; }
-  .brand { display: flex; align-items: center; }
-  .logo { height: 18pt; width: auto; display: block; margin-right: 5pt; }
-  .wordmark { font-size: 14pt; font-weight: 600; }
-  .head-r { text-align: right; font-size: 8.5pt; line-height: 1.3; color: ${C.muted}; }
-  .page-body { flex: 1 1 auto; min-height: 0; overflow: hidden; }
-  .page-foot { flex: 0 0 auto; height: 30pt; display: flex; justify-content: space-between; align-items: center; border-top: 0.75pt solid ${C.rule}; font-size: 8pt; color: ${C.muted}; letter-spacing: 0.3pt; }
-  h2 { font-size: 12pt; font-weight: 600; color: ${C.ink}; margin: 14pt 0 6pt; }
-  .page-body > h2:first-child { margin-top: 2pt; }
-  h3 { font-size: 10.5pt; font-weight: 600; margin: 8pt 0 4pt; }
-  table { width: 100%; border-collapse: collapse; margin: 2pt 0 4pt; font-size: 10pt; }
-  th { text-align: left; font-weight: 600; font-size: 9pt; color: ${C.muted}; background: ${C.wash}; border-bottom: 0.75pt solid ${C.rule}; padding: 4pt 6pt; }
-  td { border-bottom: 0.5pt solid ${C.rule}; padding: 5pt 6pt; vertical-align: top; }
-  tr { page-break-inside: avoid; break-inside: avoid; }
-  .identity td { font-weight: 600; }
-  .numbers td:first-child, .meds td:first-child { font-weight: 600; }
-  .events td:first-child { white-space: nowrap; }
-  .line { font-size: 9.5pt; margin: 3pt 0; white-space: pre-wrap; }
-  .snapshot, .plain { margin: 0 0 4pt; line-height: 1.4; }
-  .empty { margin: 0 0 4pt; color: ${C.muted}; }
-  .note { font-size: 8.5pt; color: ${C.muted}; margin: 3pt 0 6pt; line-height: 1.35; }
-  .attach img { max-width: 100%; max-height: 620pt; display: block; margin: 0 auto; }
-</style></head><body>
-<div id="src">
-${head}
-${blocks.join('\n')}
-</div>
-<div id="pages"></div>
-<script>var FOOT = ${JSON.stringify(esc(FOOTER_TEXT))};${PAGINATE}</script>
-</body></html>`
+  return documentHtml('Prevelet physician export', head, blocks)
 }
