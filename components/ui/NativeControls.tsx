@@ -25,7 +25,7 @@ import { BRAND, PLAIN, SYSTEM } from '../../constants/design'
 import { theme } from '../../lib/theme'
 import { t as tr, fmtDate, fmtTime } from '../../lib/i18n'
 import { IS_RTL } from '../../lib/locale'
-import { CHART_DIRECTION } from '../../lib/direction'
+import { CHART_DIRECTION, FIXED_SIDES } from '../../lib/direction'
 
 const IOS = Platform.OS === 'ios'
 
@@ -308,6 +308,16 @@ export function MenuPicker({
 
 // ── DateWheel ───────────────────────────────────────────────────────────────
 
+/**
+ * The date and time wheels keep the English column order in Arabic (founder,
+ * 23 Nov 2026: "the numbers keep them the same, they don't have to change
+ * positions"). SwiftUI's wheel follows the app's right-to-left direction and has
+ * no way to opt out (like Swift Charts), so in Arabic the JS wheels draw it,
+ * held left-to-right with FIXED_SIDES.
+ */
+const NATIVE_WHEEL = !!SwiftUI && !IS_RTL
+const pad2 = (n: number) => String(n).padStart(2, '0')
+
 export function DateWheel({
   value, onChange, mode = 'date', style,
 }: {
@@ -316,7 +326,7 @@ export function DateWheel({
   mode?: 'date' | 'hourAndMinute'
   style?: StyleProp<ViewStyle>
 }) {
-  if (SwiftUI) {
+  if (NATIVE_WHEEL && SwiftUI) {
     const { Host, DateTimePicker } = SwiftUI
     return (
       <Host style={[{ height: 200, alignSelf: 'stretch' }, style]}>
@@ -330,7 +340,25 @@ export function DateWheel({
       </Host>
     )
   }
-  // web / Android: three wheels, day · month · year
+  if (mode === 'hourAndMinute') {
+    // hour · minute
+    const t0 = value ?? new Date(2000, 0, 1, 8, 0)
+    const setHM = (h: number, m: number) => { const n = new Date(t0); n.setHours(h, m, 0, 0); onChange(n) }
+    const hours = Array.from({ length: 24 }, (_, h) => fmtTime(new Date(2000, 0, 1, h, 0), { hour: 'numeric' }))
+    return (
+      <View style={[{ flexDirection: 'row', gap: 6 }, FIXED_SIDES, style]}>
+        <View style={{ flex: 1.2 }}>
+          <JsWheel labels={hours} index={t0.getHours()}
+            onIndex={(h) => setHM(h, t0.getMinutes())} accessibilityLabel={tr('common.hour')} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <JsWheel labels={Array.from({ length: 60 }, (_, m) => pad2(m))} index={t0.getMinutes()}
+            onIndex={(m) => setHM(t0.getHours(), m)} accessibilityLabel={tr('common.minute')} />
+        </View>
+      </View>
+    )
+  }
+  // web / Android / Arabic: three wheels, day · month · year
   const d = value ?? new Date(1950, 0, 1)
   const years = Array.from({ length: 111 }, (_, i) => new Date().getFullYear() - 110 + i)
   const months = Array.from({ length: 12 }, (_, i) => fmtDate(new Date(2000, i, 1), { month: 'short' }))
@@ -339,7 +367,7 @@ export function DateWheel({
     onChange(new Date(y, m, Math.min(day, last)))
   }
   return (
-    <View style={[{ flexDirection: 'row', gap: 6 }, style]}>
+    <View style={[{ flexDirection: 'row', gap: 6 }, FIXED_SIDES, style]}>
       <View style={{ flex: 1 }}>
         <JsWheel labels={Array.from({ length: 31 }, (_, i) => String(i + 1))} index={d.getDate() - 1}
           onIndex={(i) => set(d.getFullYear(), d.getMonth(), i + 1)} accessibilityLabel={tr('common.day')} />
@@ -370,7 +398,7 @@ export function DateTimeWheel({
   onChange: (d: Date) => void
   style?: StyleProp<ViewStyle>
 }) {
-  if (SwiftUI) {
+  if (NATIVE_WHEEL && SwiftUI) {
     const { Host, DateTimePicker } = SwiftUI
     return (
       <Host style={[{ height: 200, alignSelf: 'stretch' }, style]}>
@@ -395,7 +423,7 @@ export function DateTimeWheel({
   }
   const mi = Math.max(0, mins.indexOf(Math.floor(value.getMinutes() / 15) * 15))
   return (
-    <View style={[{ flexDirection: 'row', gap: 6 }, style]}>
+    <View style={[{ flexDirection: 'row', gap: 6 }, FIXED_SIDES, style]}>
       <View style={{ flex: 1.6 }}>
         <JsWheel labels={dayLabels} index={dayIndex}
           onIndex={(i) => set(i, value.getHours(), mins[mi])} accessibilityLabel={tr('common.day')} />

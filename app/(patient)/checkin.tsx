@@ -12,13 +12,14 @@ import { RefreshControl, StyleSheet, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { router, type Href } from 'expo-router'
 import { Body, Button, Card, Screen, iOS } from '../../components/ui'
-import { DailyCard, InsightCard, MonthlyCard, ReminderToggle } from '../../components/checkin/LandingCards'
+import { DailyCard, InsightCard, MonthlyCard, ReminderToggle, SummaryCard } from '../../components/checkin/LandingCards'
 import { StatusView } from '../../components/checkin/StatusView'
 import { useCheckinOverview } from '../../lib/checkin/useCheckinOverview'
 import { t } from '../../lib/i18n'
 
 const DAILY = '/checkins/daily' as Href
 const MONTHLY = '/checkins/monthly' as Href
+const SUMMARY = '/checkins/summary' as Href
 
 export default function CheckinScreen() {
   const s = useCheckinOverview()
@@ -55,6 +56,7 @@ export default function CheckinScreen() {
 
         <DailyCard done={s.dailyDone} loading={s.loading} onStart={() => router.push(DAILY)} />
         <MonthlyCard monthly={s.monthly} loading={s.loading} onStart={() => router.push(MONTHLY)} />
+        <SummaryCard onOpen={() => router.push(SUMMARY)} />
         {s.lowPattern ? <InsightCard /> : null}
         <ReminderToggle />
       </View>

@@ -7,6 +7,7 @@ import React from 'react'
 import { ScrollView } from 'react-native'
 import { Button, Input, Select, Subhead, DateTimeWheel, iOS } from '../ui'
 import { t } from '../../lib/i18n'
+import { SPACE } from '../../constants/design'
 import type { TaskType } from '../../types/database'
 
 // 'personal' is what a task in the person's own words becomes, so it isn't a suggestion.
@@ -37,7 +38,9 @@ export function TaskFormFields({
   onSave: () => void
 }) {
   return (
-    <ScrollView className="p-4" keyboardShouldPersistTaps="handled">
+    // Padding goes on the content, not the scroll view: in Arabic, iOS shifted a
+    // padded scroll view's content to the right edge (founder, 23 Nov 2026).
+    <ScrollView contentContainerStyle={{ padding: SPACE[4] }} keyboardShouldPersistTaps="handled">
       <Input
         label={label ?? t('ind.taskNameLabel')}
         placeholder={t('ind.taskNamePlaceholder')}

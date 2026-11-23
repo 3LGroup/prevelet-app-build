@@ -8,7 +8,7 @@
  * Pure logic lives in daily.ts, monthlyBank.ts, scoring.ts and schedule.ts
  * (unit-tested under node); every provisional number is in config.ts.
  */
-export { isDailyCheckinDone, getCheckinStatus, loadCheckinOverview, saveDailyCheckin, saveMonthlyReview, fetchLastReview } from './data'
+export { isDailyCheckinDone, getCheckinStatus, loadCheckinOverview, saveDailyCheckin, saveMonthlyReview, fetchLastReview, loadMonthlySummary } from './data'
 export type { CheckinOverview, SaveResult } from './data'
 export { monthlyStatus, monthlyDueKey, planCheckinReminders, CHECKIN_PREFIX } from './schedule'
 export type { MonthlyStatus } from './schedule'

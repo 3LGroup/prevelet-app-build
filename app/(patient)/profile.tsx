@@ -163,12 +163,13 @@ export default function ProfileScreen() {
         </Pressable>
       </View>
 
-      <ListSection>
-        <Row label={t('acct.editProfile')} icon="create-outline" onPress={() => router.push('/account/personal' as Href)} />
-        {PHONE_VERIFY_ENABLED && !user?.phoneConfirmed ? (
+      {/* No "Edit profile" row: it opened the same screen as Personal information
+          under You (founder, 23 Nov 2026: "we need to only keep one"). */}
+      {PHONE_VERIFY_ENABLED && !user?.phoneConfirmed ? (
+        <ListSection>
           <Row label={t('auth.verifyPhoneRow')} icon="call-outline" onPress={() => router.push('/onboarding/phone?from=profile' as Href)} />
-        ) : null}
-      </ListSection>
+        </ListSection>
+      ) : null}
 
       <ListSection header={t('acct.groupYou')} style={styles.gap}>{rows('you')}</ListSection>
       <ListSection header={t('acct.groupConnections')} style={styles.gap}>{rows('connections')}</ListSection>

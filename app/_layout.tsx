@@ -201,6 +201,7 @@ function RootLayoutNav() {
             <Stack.Screen name="reminder/[id]" options={nativeHeader()} />
             <Stack.Screen name="checkins/daily" options={nativeHeader()} />
             <Stack.Screen name="checkins/monthly" options={nativeHeader()} />
+            <Stack.Screen name="checkins/summary" options={nativeHeader()} />
             <Stack.Screen name="account/[section]" options={nativeHeader()} />
             <Stack.Screen name="notifications" options={nativeHeader()} />
             <Stack.Screen name="bracelet" options={{ headerShown: false, gestureEnabled: false }} />

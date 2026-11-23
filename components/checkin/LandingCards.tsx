@@ -2,7 +2,7 @@
  * The Check-in landing's cards: Daily Check-in, Monthly Health Review, the
  * calm low-wellbeing insight and the daily-reminder toggle. Skipping has no
  * penalty and no guilt copy; a done or locked card is calm, never a nag. No
- * archive of past answers is shown anywhere.
+ * list of past answers is shown; the Monthly Check-in Summary shows counts only.
  */
 import React from 'react'
 import { StyleSheet, Switch, View } from 'react-native'
@@ -93,6 +93,19 @@ export function MonthlyCard({ monthly, loading, onStart }: { monthly: MonthlySta
           </View>
         </View>
       )}
+    </Card>
+  )
+}
+
+/** Her bilingual sheet: the Monthly Check-in Summary, counts of this month's daily answers. */
+export function SummaryCard({ onOpen }: { onOpen: () => void }) {
+  return (
+    <Card>
+      <CardHead icon="stats-chart-outline" title={t('ci.summaryTitle')} />
+      <Body color={iOS.label}>{t('ci.summaryCardBody')}</Body>
+      <View style={styles.cta}>
+        <Button variant="gray" onPress={onOpen} fullWidth>{t('ci.summaryView')}</Button>
+      </View>
     </Card>
   )
 }

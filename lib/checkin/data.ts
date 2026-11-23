@@ -19,6 +19,7 @@ import { cleanNote, compatResponses, nextCheckInAt, nextStreak, patternWindowSta
 import { addMonthsKey, monthlyStatus, type MonthlyStatus } from './schedule'
 import { MONTHLY_BANK_VERSION } from './monthlyBank'
 import type { MonthlyOutcome, ScoredAnswer } from './scoring'
+import { summarizeMonths, summaryWindowStart, type MonthlySummary, type SummaryRow } from './monthlySummary'
 
 /** Postgres unique_violation — "already saved for this day / cycle". */
 const UNIQUE_VIOLATION = '23505'
@@ -48,6 +49,22 @@ export async function loadCheckinOverview(patientId: string, now: Date = new Dat
   if (daily.error) throw daily.error
   const recent = (daily.data ?? []) as RecentDaily[]
   return { todayDone: recent.some((r) => r.local_date === today), recent, lastReview: monthly }
+}
+
+/**
+ * The Monthly Check-in Summary: this month's and last month's daily answers,
+ * counted (lib/checkin/monthlySummary.ts). Notes are not read. Throws on a read error.
+ */
+export async function loadMonthlySummary(patientId: string, now: Date = new Date()): Promise<MonthlySummary> {
+  const today = localDateKey(now)
+  const { data, error } = await supabase
+    .from('daily_checkins')
+    .select('local_date, feeling, energy, unusual')
+    .eq('patient_id', patientId)
+    .gte('local_date', summaryWindowStart(today))
+    .lte('local_date', today)
+  if (error) throw error
+  return summarizeMonths((data ?? []) as SummaryRow[], today)
 }
 
 /** The latest monthly review, or null. Throws on a read error. */
