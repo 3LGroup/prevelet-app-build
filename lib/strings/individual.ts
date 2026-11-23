@@ -261,11 +261,11 @@ export const ar: Record<string, string> = {
   // ---- monitoring overview ----
   'ind.overviewTitle': 'نظرة عامة على صحتك',
   // Weekly Progress ring (founder's language handoff, 15 Nov 2026).
-  'ind.weeklyTitle': 'التقدم الأسبوعي',
+  'ind.weeklyTitle': 'ملخصك الأسبوعي',
   'ind.weeklyInProgress': 'أسبوعك لم يكتمل بعد',
   'ind.weeklyUnlock': 'أكمل 7/7 لعرض ملخص هذا الأسبوع',
   'ind.weeklyReady': 'ملخصك الأسبوعي جاهز',
-  'ind.weeklyA11y': 'التقدم الأسبوعي، {n} من 7 أيام فيها قراءات من السوار هذا الأسبوع',
+  'ind.weeklyA11y': 'ملخصك الأسبوعي، {n} من 7 أيام فيها قراءات من السوار هذا الأسبوع',
   // Weekly Insights summary (founder's language handoff, 15 Nov 2026).
   'ind.wiTitle': 'الملخص الأسبوعي',
   'ind.wiCurrentWeek': 'الأسبوع الحالي',
@@ -309,7 +309,7 @@ export const ar: Record<string, string> = {
   'ind.saveSelection': 'حفظ الاختيار',
   'ind.arrangeButton': 'ترتيب الصفحة الرئيسية',
   'ind.arrangeTitle': 'ترتيب الصفحة الرئيسية',
-  'ind.arrangeHint': 'تبقى التحية وزر المساعدة والتقدم الأسبوعي والمؤشرات الحيوية في الأعلى. اختر ترتيب الأقسام التي تليها.',
+  'ind.arrangeHint': 'تبقى التحية وزر المساعدة وملخصك الأسبوعي والمؤشرات الحيوية في الأعلى. اختر ترتيب الأقسام التي تليها.',
   'ind.arrangeSave': 'حفظ الترتيب',
   'ind.arrangeReset': 'الترتيب الافتراضي',
   'ind.arrangePosition': '{name}، {n} من {total}',
