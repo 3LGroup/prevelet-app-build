@@ -5,6 +5,7 @@ import { BackChevron } from './DirectionalIcon'
 import type { NativeStackNavigationOptions } from '@react-navigation/native-stack'
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
+import { IS_RTL } from '../../lib/locale'
 
 /**
  * A pushed detail screen with the real iOS navigation bar: a large title that
@@ -21,7 +22,11 @@ export function nativeHeader(opts: { largeTitle?: boolean } = {}): NativeStackNa
   const ios = Platform.OS === 'ios'
   return {
     headerShown: true,
-    headerLargeTitle: ios && (opts.largeTitle ?? true),
+    // Arabic keeps the small title in the bar. UIKit drew the large Arabic title
+    // mirrored, letter by letter, under the app's forced right-to-left direction,
+    // even in Apple's own font (founder, 23 Nov 2026: "Idk why this keeps
+    // happening", build 241, Sleep Planner and My Tasks).
+    headerLargeTitle: ios && !IS_RTL && (opts.largeTitle ?? true),
     headerTransparent: ios,
     headerStyle: ios ? undefined : { backgroundColor: theme.surface.ground[0] },
     headerShadowVisible: false,
