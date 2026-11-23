@@ -39,6 +39,7 @@ import { IS_RTL } from '../../lib/locale'
 import { theme } from '../../lib/theme'
 import { TOUCH, tintAlpha } from '../../constants/design'
 import type { Alert, CareActivity } from '../../types/database'
+import { isolateFor } from '../../supabase/functions/_shared/notificationCopy'
 
 const LAVENDER = tintAlpha(0.1, theme.brand.tint)
 const DAYS = 30
@@ -100,12 +101,18 @@ function SwipeRow({ children, onDelete }: { children: React.ReactNode; onDelete:
   // Swipe toward the reading start: left in English, right in Arabic.
   const sign = IS_RTL ? 1 : -1
   const open = useRef(false)
+  // The red Delete strip exists only while a row is being swiped or is open,
+  // so it never shows through a resting card's rounded corners.
+  const [reveal, setReveal] = useState(false)
   const settle = (to: number) => {
     open.current = to !== 0
-    Animated.timing(x, { toValue: to, duration: 180, useNativeDriver: Platform.OS !== 'web' }).start()
+    Animated.timing(x, { toValue: to, duration: 180, useNativeDriver: Platform.OS !== 'web' }).start(() => {
+      if (to === 0) setReveal(false)
+    })
   }
   const pan = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+    onPanResponderGrant: () => setReveal(true),
     onPanResponderMove: (_e, g) => {
       const base = open.current ? sign * REVEAL : 0
       const v = base + g.dx
@@ -119,15 +126,17 @@ function SwipeRow({ children, onDelete }: { children: React.ReactNode; onDelete:
   }), [x, sign])
   return (
     <View style={styles.swipeWrap}>
-      <Pressable
-        onPress={onDelete}
-        accessibilityRole="button"
-        accessibilityLabel={t('cgd.delete')}
-        style={styles.deleteBtn}
-      >
-        <Ionicons name="trash-outline" size={20} color={theme.text.onTint} />
-        <Footnote color={theme.text.onTint} weight="600">{t('cgd.delete')}</Footnote>
-      </Pressable>
+      {reveal ? (
+        <Pressable
+          onPress={onDelete}
+          accessibilityRole="button"
+          accessibilityLabel={t('cgd.delete')}
+          style={styles.deleteBtn}
+        >
+          <Ionicons name="trash-outline" size={20} color={theme.text.onTint} />
+          <Footnote color={theme.text.onTint} weight="600">{t('cgd.delete')}</Footnote>
+        </Pressable>
+      ) : null}
       <Animated.View
         {...pan.panHandlers}
         style={[styles.swipeFace, { transform: [{ translateX: x }] }]}
@@ -221,6 +230,8 @@ export default function NotificationsScreen() {
   )
 
   const personName = person ? names[person]?.name ?? t('cgc.patientFallback') : ''
+  // Joined to other words by hand, so isolated like t() does (founder, 23 Nov 2026).
+  const personInText = isolateFor(personName, IS_RTL)
   const resolverName = (a: Alert) => {
     const id = resolverId(a)
     return id ? team[id] ?? (id === user?.id ? t('cgd.youShort') : null) : null
@@ -271,7 +282,7 @@ export default function NotificationsScreen() {
       >
         <View style={styles.rowTop}>
           <View style={[styles.marker, { backgroundColor: resolved ? iOS.quaternary : tone === 'red' ? theme.status.redText : iOS.amber }]} />
-          <Body weight={unread ? '600' : '500'} color={iOS.label} style={styles.flex} numberOfLines={2}>{personName} · {title}</Body>
+          <Body weight={unread ? '600' : '500'} color={iOS.label} style={styles.flex} numberOfLines={2}>{personInText} · {title}</Body>
           <Footnote color={iOS.secondaryLabel} style={styles.time}>{fmtTime(a.created_at)}</Footnote>
         </View>
         <Footnote color={iOS.secondaryLabel} style={styles.sub}>
@@ -376,7 +387,7 @@ export default function NotificationsScreen() {
             const by = resolverName(detail)
             return (
               <View style={styles.sheet}>
-                <Footnote color={iOS.secondaryLabel} weight="600">{personName} · {fmtDateTime(detail.created_at)}</Footnote>
+                <Footnote color={iOS.secondaryLabel} weight="600">{personInText} · {fmtDateTime(detail.created_at)}</Footnote>
                 <AppText variant="title3" weight="600" style={{ marginTop: 6 }}>
                   {detail.category === 'assistance' ? t('cgd.assistanceNeeded') : alertText(detail.reason)}
                 </AppText>
@@ -439,8 +450,11 @@ const styles = StyleSheet.create({
   detail: { marginTop: 6 },
   marker: { width: 10, height: 10, borderRadius: 5, marginEnd: 8 },
   swipeFace: { backgroundColor: theme.surface.solid, borderRadius: 14 },
-  swipeWrap: { borderRadius: 14, overflow: 'hidden', backgroundColor: theme.status.redText },
-  deleteBtn: { position: 'absolute', top: 0, bottom: 0, end: 0, width: REVEAL, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  swipeWrap: { borderRadius: 14, overflow: 'hidden' },
+  deleteBtn: {
+    position: 'absolute', top: 0, bottom: 0, end: 0, width: REVEAL + 14, paddingStart: 14,
+    alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: theme.status.redText,
+  },
   empty: { paddingVertical: 48, paddingHorizontal: 24 },
   scrim: { flex: 1, backgroundColor: theme.surface.scrim, alignItems: 'flex-end', paddingTop: 96, paddingHorizontal: 16 },
   menu: { minWidth: 220, maxWidth: 320, borderRadius: 14, backgroundColor: iOS.sheet, paddingVertical: 6 },

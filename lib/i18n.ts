@@ -6,6 +6,7 @@
  * New strings are added to both dictionaries and accessed via t('key').
  */
 import { LANG, IS_RTL, DATE_LOCALE, applyLanguage, type Language } from './locale'
+import { anchorDirection, isolateFor } from '../supabase/functions/_shared/notificationCopy'
 import * as S_auth from './strings/auth'
 import * as S_patientHome from './strings/patientHome'
 import * as S_patientMore from './strings/patientMore'
@@ -322,8 +323,19 @@ export const I18N_COVERAGE = { keys: Object.keys(en).length }
  */
 export function t(key: string, params?: Record<string, string | number>): string {
   let s = DICT[key] ?? en[key] ?? key
-  if (params) for (const k in params) s = s.split(`{${k}}`).join(String(params[k]))
-  return s
+  // A filled-in name in the other script is isolated, so the sentence keeps
+  // the app language's direction (founder, 23 Nov 2026; isolateFor in supabase/functions/_shared/notificationCopy.ts).
+  if (!params) return s
+  let isolated = false
+  for (const k in params) {
+    const v = String(params[k])
+    const w = isolateFor(v, IS_RTL)
+    if (w !== v) isolated = true
+    s = s.split(`{${k}}`).join(w)
+  }
+  // ...and the sentence starts with the language's direction mark, so it holds
+  // on every platform (the web's dir="auto" looks past isolates).
+  return isolated ? anchorDirection(s, IS_RTL) : s
 }
 
 /**

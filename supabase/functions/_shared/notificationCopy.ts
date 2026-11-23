@@ -227,11 +227,68 @@ export const SPECIALTY_NAME: Record<string, Record<Lang, string>> = {
   dentistry: { en: 'Dentistry', ar: 'طب الأسنان' },
 }
 
+/**
+ * A name inside a sentence must not turn the sentence around (founder, 23 Nov
+ * 2026: "It should remain this way, even if the name is changed to Arabic or
+ * English. English is read from left to right; if the whole language is Arabic,
+ * we read from right to left").
+ *
+ * A phone takes a line's direction from its first strong letter, so "ام سلطان
+ * is requesting your assistance." was laid out right-to-left, with the name
+ * thrown to the right and the full stop on the wrong side. Wrapping a value in
+ * the other script in Unicode isolate marks (FSI … PDI) keeps it whole and
+ * leaves the sentence in the reader's language direction. The marks are
+ * invisible and screen readers skip them.
+ *
+ * Shared: the app's t() (lib/i18n.ts) imports it from here, and fill() below
+ * uses it for push text.
+ */
+export const FSI = '\u2068'
+export const PDI = '\u2069'
+
+const RTL_LETTER = /[֐-ࣿיִ-﷿ﹰ-﻿]/
+const LTR_LETTER = /[A-Za-zÀ-ɏͰ-ϿЀ-ӿ]/
+
+/** The value, isolated when it holds letters of the script opposite to the reader's. */
+export function isolateFor(value: string, rtlReader: boolean): string {
+  if (!value || value.startsWith(FSI)) return value
+  const foreign = rtlReader ? LTR_LETTER.test(value) : RTL_LETTER.test(value)
+  return foreign ? `${FSI}${value}${PDI}` : value
+}
+
+/** Left-to-right and right-to-left marks: invisible, strong, and first. */
+export const LRM = '\u200E'
+export const RLM = '\u200F'
+
+/**
+ * Start the sentence with the reader's direction mark. Some layouts (the web's
+ * dir="auto", older Android) look past isolates at the first letter, so the
+ * mark is what holds the line in the language's direction everywhere.
+ */
+export const anchorDirection = (s: string, rtlReader: boolean) =>
+  s.startsWith(LRM) || s.startsWith(RLM) ? s : (rtlReader ? RLM : LRM) + s
+
+/** Remove the marks again (for comparisons, keys and logs). */
+export const stripIsolates = (s: string) => s.replace(/[\u2066-\u2069\u200E\u200F]/g, '')
+
 /** The words a push may carry; anything else in params is ignored. */
 export type NotificationVars = Partial<Record<'patient' | 'caregiver' | 'appointment' | 'task' | 'date' | 'time' | 'count', string>>
 
-export function fill(s: string, vars: NotificationVars): string {
-  return s.replace(/\{(\w+)\}/g, (m, k) => (vars as Record<string, string | undefined>)[k] ?? m)
+/**
+ * Fill the words in. With the reader's language, a name in the other script is
+ * isolated so the sentence keeps that language's direction (isolateFor, above).
+ */
+export function fill(s: string, vars: NotificationVars, lang?: Lang): string {
+  let isolated = false
+  const out = s.replace(/\{(\w+)\}/g, (m, k) => {
+    const v = (vars as Record<string, string | undefined>)[k]
+    if (v == null) return m
+    if (!lang) return v
+    const w = isolateFor(v, lang === 'ar')
+    if (w !== v) isolated = true
+    return w
+  })
+  return isolated && lang ? anchorDirection(out, lang === 'ar') : out
 }
 
 /** Title and body for one reader, or null when the kind has no copy for that audience. */
@@ -239,7 +296,7 @@ export function renderNotification(kind: string, audience: Audience, lang: Lang,
   const pair = NOTIFICATION_COPY[kind as NotificationKind]?.[audience]
   if (!pair) return null
   const t = pair[lang] ?? pair.en
-  return { title: fill(t.title, vars), body: fill(t.body, vars) }
+  return { title: fill(t.title, vars, lang), body: fill(t.body, vars, lang) }
 }
 
 const westernDigits = (s: string) => s
