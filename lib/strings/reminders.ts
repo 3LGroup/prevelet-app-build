@@ -94,7 +94,7 @@ export const en: Record<string, string> = {
   'rem.changeTypeA11y': 'Change the reminder type',
 
   // ---- Add: appointment ----
-  'rem.appt.modeBooked': 'I have a date',
+  'rem.appt.modeBooked': 'Booked',
   'rem.appt.modeNotBooked': 'Not booked yet',
   'rem.appt.titleLabel': 'Appointment',
   'rem.appt.titlePlaceholder': 'Title or specialty, e.g. Cardiology',
@@ -326,7 +326,7 @@ export const ar: Record<string, string> = {
   'rem.changeTypeA11y': 'تغيير نوع التذكير',
 
   // ---- Add: appointment ----
-  'rem.appt.modeBooked': 'لديّ موعد محدد',
+  'rem.appt.modeBooked': 'تم الحجز',
   'rem.appt.modeNotBooked': 'لم أحجز بعد',
   'rem.appt.titleLabel': 'الموعد',
   'rem.appt.titlePlaceholder': 'العنوان أو التخصص، مثل: أمراض القلب',

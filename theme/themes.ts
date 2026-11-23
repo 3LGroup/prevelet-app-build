@@ -165,6 +165,18 @@ export interface Theme {
     alertAmber: string
   }
 
+  /**
+   * The three kinds of caregiver notice (founder, 23 Nov 2026): Regular updates,
+   * Assistance Needed (the person pressed Help) and Please Check In (a change in
+   * vitals, or a day with no answer on medicines and tasks). Icon tiles and
+   * accent bars only: amber is not a text colour (2.1:1 on white).
+   */
+  notice: {
+    regular: string
+    assistance: string
+    checkIn: string
+  }
+
   /** Blood-sugar ranges. */
   glucose: {
     urgentLow: string
@@ -363,6 +375,7 @@ const prevelet: Theme = {
     alertAmber: 'rgba(217,142,43,0.1)',
   },
 
+  notice: { regular: '#5A61AC', assistance: '#F59E0B', checkIn: '#FF3B30' },
   glucose: {
     urgentLow: '#D70015',
     low: '#C93400',
@@ -526,6 +539,7 @@ const classic: Theme = {
     alertAmber: 'rgba(217,142,43,0.1)',
   },
 
+  notice: { regular: '#5A61AC', assistance: '#F59E0B', checkIn: '#FF3B30' },
   glucose: {
     urgentLow: '#D70015',
     low: '#C93400',

@@ -33,15 +33,25 @@ import { useRealtimeAlerts } from '../../hooks'
 import { supabase } from '../../lib/supabase'
 import { alertText } from '../../lib/clinical-display'
 import { mapsLink } from '../../services/location'
-import { groupByDay, isMeaningful, isUnread, isResolved, resolverId, attentionTone, type DayBucket } from '../../lib/caregiverInbox'
+import { groupByDay, isMeaningful, isUnread, isResolved, resolverId, type DayBucket } from '../../lib/caregiverInbox'
 import { fmtDate, fmtTime, fmtDateTime, t } from '../../lib/i18n'
 import { IS_RTL } from '../../lib/locale'
 import { theme } from '../../lib/theme'
 import { TOUCH, tintAlpha } from '../../constants/design'
 import type { Alert, CareActivity } from '../../types/database'
-import { isolateFor } from '../../supabase/functions/_shared/notificationCopy'
+import { anchorDirection, isolateFor } from '../../supabase/functions/_shared/notificationCopy'
 
 const LAVENDER = tintAlpha(0.1, theme.brand.tint)
+
+/** The notice kind as her designs show it (23 Nov 2026): Regular periwinkle,
+ *  Assistance Needed amber, Please Check In red. Decorative: the words say it. */
+function KindTile({ color, icon }: { color: string; icon: 'notifications' | 'hand-left' | 'warning' }) {
+  return (
+    <View style={[styles.tile, { backgroundColor: color }]} accessibilityElementsHidden importantForAccessibility="no">
+      <Ionicons name={icon} size={16} color={theme.text.onTint} />
+    </View>
+  )
+}
 const DAYS = 30
 
 const actKey = (id: string) => `act:${id}`
@@ -253,6 +263,7 @@ export default function NotificationsScreen() {
           style={[styles.row, { backgroundColor: isMeaningful(a.kind) ? LAVENDER : iOS.card }]}
         >
           <View style={styles.rowTop}>
+            <KindTile color={theme.notice.regular} icon="notifications" />
             {unread ? <View style={styles.dot} /> : null}
             <Body weight={unread ? '600' : '400'} color={iOS.label} style={styles.flex} numberOfLines={open ? undefined : 2}>{text}</Body>
             <Footnote color={iOS.secondaryLabel} style={styles.time}>{fmtTime(a.created_at)}</Footnote>
@@ -268,7 +279,6 @@ export default function NotificationsScreen() {
     const key = alertKey(a.id)
     const unread = isUnread(key, a.created_at, read, readSince)
     const resolved = isResolved(a)
-    const tone = attentionTone(a)
     const help = a.category === 'assistance'
     const title = help ? t('cgd.assistanceNeeded') : alertText(a.reason)
     const by = resolverName(a)
@@ -281,8 +291,11 @@ export default function NotificationsScreen() {
         style={[styles.row, { backgroundColor: iOS.card }]}
       >
         <View style={styles.rowTop}>
-          <View style={[styles.marker, { backgroundColor: resolved ? iOS.quaternary : tone === 'red' ? theme.status.redText : iOS.amber }]} />
-          <Body weight={unread ? '600' : '500'} color={iOS.label} style={styles.flex} numberOfLines={2}>{personInText} · {title}</Body>
+          <KindTile
+            color={resolved ? iOS.quaternary : help ? theme.notice.assistance : theme.notice.checkIn}
+            icon={help ? 'hand-left' : 'warning'}
+          />
+          <Body weight={unread ? '600' : '500'} color={iOS.label} style={styles.flex} numberOfLines={2}>{anchorDirection(`${personInText} · ${title}`, IS_RTL)}</Body>
           <Footnote color={iOS.secondaryLabel} style={styles.time}>{fmtTime(a.created_at)}</Footnote>
         </View>
         <Footnote color={iOS.secondaryLabel} style={styles.sub}>
@@ -387,7 +400,7 @@ export default function NotificationsScreen() {
             const by = resolverName(detail)
             return (
               <View style={styles.sheet}>
-                <Footnote color={iOS.secondaryLabel} weight="600">{personInText} · {fmtDateTime(detail.created_at)}</Footnote>
+                <Footnote color={iOS.secondaryLabel} weight="600">{anchorDirection(`${personInText} · ${fmtDateTime(detail.created_at)}`, IS_RTL)}</Footnote>
                 <AppText variant="title3" weight="600" style={{ marginTop: 6 }}>
                   {detail.category === 'assistance' ? t('cgd.assistanceNeeded') : alertText(detail.reason)}
                 </AppText>
@@ -446,9 +459,9 @@ const styles = StyleSheet.create({
   rowTop: { flexDirection: 'row', alignItems: 'center' },
   time: { marginStart: 10 },
   hint: { marginTop: 2 },
-  sub: { marginTop: 4, marginStart: 18 },
+  sub: { marginTop: 4, marginStart: 36 },
   detail: { marginTop: 6 },
-  marker: { width: 10, height: 10, borderRadius: 5, marginEnd: 8 },
+  tile: { width: 28, height: 28, borderRadius: 7, alignItems: 'center', justifyContent: 'center', marginEnd: 8 },
   swipeFace: { backgroundColor: theme.surface.solid, borderRadius: 14 },
   swipeWrap: { borderRadius: 14, overflow: 'hidden' },
   deleteBtn: {

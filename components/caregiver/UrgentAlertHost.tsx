@@ -12,7 +12,7 @@ import { logAudit } from '../../lib/audit'
 import { useAuthStore } from '../../stores/authStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { FlashingOverlay } from '../common/FlashingOverlay'
-import { Button, iOS, Title2, Subhead, Footnote, Caption, Body } from '../ui'
+import { Button, iOS, Title2, Subhead, Footnote, Body } from '../ui'
 import { SYSTEM, TOUCH } from '../../constants/design'
 import { SAFETY } from '../../constants/safety'
 import { theme } from '../../lib/theme'
@@ -219,7 +219,10 @@ export function UrgentAlertHost() {
   const noResponse = critical && !handled && (!!active.no_ack_at || elapsed >= SAFETY.CRITICAL_NO_ACK_SEC * 1000)
   // The location was captured when the alert was raised.
   const loc = locationLabel(active.latitude, active.longitude, active.created_at, now)
-  const accent = critical ? SYSTEM.red : iOS.tint
+  // Founder's designs (23 Nov 2026): Please Check In is red, Assistance Needed amber.
+  // Amber is an icon tile and the top bar only, never text or a button fill.
+  const accent = critical ? theme.notice.checkIn : theme.notice.assistance
+  const buttonTint = critical ? SYSTEM.red : iOS.tint
 
   const openMap = () => {
     if (active.latitude == null || active.longitude == null) return
@@ -233,12 +236,17 @@ export function UrgentAlertHost() {
       <FlashingOverlay active={critical && visualAlerts && !handled} color={SYSTEM.red} />
       <View style={[styles.scrim, { backgroundColor: theme.surface.scrim }]}>
         <View style={[styles.card, { backgroundColor: iOS.sheet, borderTopColor: accent }]} accessibilityViewIsModal accessibilityLiveRegion="assertive">
-          <Caption weight="700" color={critical ? theme.status.redText : theme.brand.tintText} style={{ letterSpacing: 1 }}>
-            {critical ? t('safety.urgentAlert') : t('safety.assistanceRequest')}
-          </Caption>
-          <Title2 style={{ marginTop: 6 }}>
-            {critical ? t('safety.mayNeedHelp', { name }) : t('safety.requestingAssistance', { name })}
-          </Title2>
+          <View style={styles.kindRow}>
+            <View style={[styles.kindTile, { backgroundColor: accent }]} accessibilityElementsHidden importantForAccessibility="no">
+              <Ionicons name={critical ? 'warning' : 'hand-left'} size={20} color={theme.text.onTint} />
+            </View>
+            <Title2 style={{ flex: 1 }}>
+              {critical ? t('safety.pleaseCheckIn') : t('safety.assistanceNeeded')}
+            </Title2>
+          </View>
+          <Body style={{ marginTop: 12 }}>
+            {critical ? t('safety.checkInBody', { name }) : t('safety.requestingAssistance', { name })}
+          </Body>
           {critical ? (
             <Subhead color={iOS.secondaryLabel} style={{ marginTop: 4 }}>
               {active.wearer_response === 'need_help' ? t('safety.helpRequested') : t('safety.possibleFall')}
@@ -279,7 +287,7 @@ export function UrgentAlertHost() {
             </>
           ) : (
             <View style={{ marginTop: 16, gap: 8 }}>
-              <Button variant="filled" tint={accent} onPress={() => respond('responding')} loading={busy === 'responding'} disabled={!!busy} fullWidth size="critical">
+              <Button variant="filled" tint={buttonTint} onPress={() => respond('responding')} loading={busy === 'responding'} disabled={!!busy} fullWidth size="critical">
                 {t('safety.imResponding')}
               </Button>
               {critical && V1_SCOPE.emergency997 ? (
@@ -301,6 +309,8 @@ export function UrgentAlertHost() {
 const styles = StyleSheet.create({
   scrim: { flex: 1, justifyContent: 'center', paddingHorizontal: 16 },
   card: { width: '100%', maxWidth: 440, alignSelf: 'center', borderRadius: 16, padding: 20, borderTopWidth: 4 },
+  kindRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  kindTile: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   locRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, minHeight: TOUCH.min },
   notice: { marginTop: 12, paddingStart: 12, borderStartWidth: 3 },
 })

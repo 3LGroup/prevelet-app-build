@@ -19,7 +19,6 @@ import { Headline, Footnote, AppText } from '../ui/Text'
 import { GradientFill } from '../ui/GradientFill'
 import { Ring } from '../ui/Gauge'
 import { HealthCard } from './health-ui'
-import { openUrgentAlert } from './UrgentAlertHost'
 import type { PatientWithLatestReading } from '../../types/database'
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
@@ -86,8 +85,10 @@ interface PatientCardProps {
 
 export function PatientCard({ patient, onPress }: PatientCardProps) {
   const helpId = patient.active_help_id ?? null
+  // The card always opens the person (founder, 23 Nov 2026: "when I press on Sara
+  // it doesn't open"). An open help request reaches the caregiver through the
+  // pop-up and the Notifications tab; the red dot only shows it is there.
   const handlePress = () => {
-    if (helpId) { openUrgentAlert(helpId); return }
     if (onPress) onPress()
     else router.push(`/patient/${patient.id}`)
   }

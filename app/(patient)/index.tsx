@@ -33,7 +33,6 @@ import type { BraceletReading, Task } from '../../types/database'
 import { tintAlpha } from '../../constants/design'
 import { t as tr } from '../../lib/i18n'
 import { PreveletWordmark } from '../../components/brand/PreveletMark'
-import { ProfileSwitcher } from '../../components/common/ProfileSwitcher'
 import { RoleSwitchButton } from '../../components/common/RoleSwitchButton'
 import { FIXED_SIDES } from '../../lib/direction'
 
@@ -51,12 +50,10 @@ const WATCH_ACCESS = ['aimura_watch', 'kt17_watch', 'vitala_device', 'apple_watc
 // so the header isn't rebuilt on every render.
 // Her Home header: logo symbol 40 x 40, wordmark 20 pt (15 Nov 2026 handoff).
 const HOME_LOGO = <PreveletWordmark height={40} wordSize={20} />
-const MY_HEALTH = { kind: 'me' } as const
 
 export default function PatientDashboard() {
   const { profile, patient, fetchPatient } = useAuthStore()
   // Only an account with a caregiver side has anywhere to switch to.
-  const canSwitch = profile?.role === 'caregiver'
   // Recent band rows (newest first, any quality) — each vital's freshness and
   // the monitoring overview read from these.
   const [rows, setRows] = useState<BraceletReading[]>([])
@@ -270,11 +267,8 @@ export default function PatientDashboard() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={iOS.label} />}
         maxWidth={760}
       >
-        {canSwitch ? (
-          <View style={{ marginBottom: 12 }}>
-            <ProfileSwitcher current={MY_HEALTH} />
-          </View>
-        ) : null}
+        {/* No "My Care Circle" row on My Health (founder, 23 Nov 2026: "when I switch to
+            individual screen we don't need this anymore"); the Switch button does it. */}
         {patient ? (
           <View style={{ gap: 24 }}>
             {/* 2 · Weekly Progress ring, in the overview's place (15 Nov 2026). Tapping it

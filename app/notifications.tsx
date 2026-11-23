@@ -5,7 +5,6 @@ import { Screen, AppText, SecondaryText, iOS, ListSection } from '../components/
 import { useAuthStore } from '../stores/authStore'
 import { useNotificationHistory, notificationText } from '../lib/notifications/history'
 import { loadPeopleNames, type PeopleNames } from '../components/caregiver/ActivityFeed'
-import { tintAlpha } from '../constants/design'
 import { theme } from '../lib/theme'
 import { t, fmtWhen } from '../lib/i18n'
 
@@ -52,8 +51,9 @@ export default function NotificationsScreen() {
             const help = n.category === 'assistance'
             return (
               <View key={n.id} style={styles.row} accessible accessibilityLabel={`${title}. ${body}. ${fmtWhen(n.created_at)}`}>
-                <View style={[styles.icon, { backgroundColor: tintAlpha(0.12, help ? theme.status.redText : undefined) }]}>
-                  <Ionicons name={ICON[n.kind] ?? 'notifications-outline'} size={18} color={help ? theme.status.redText : theme.brand.tintText} />
+                {/* Her notice colours (23 Nov 2026): help is Assistance Needed amber, the rest Regular periwinkle. */}
+                <View style={[styles.icon, { backgroundColor: help ? theme.notice.assistance : theme.notice.regular }]}>
+                  <Ionicons name={ICON[n.kind] ?? 'notifications-outline'} size={18} color={theme.text.onTint} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <AppText variant="body" weight="600">{title}</AppText>

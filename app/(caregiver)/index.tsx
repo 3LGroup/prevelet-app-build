@@ -183,9 +183,12 @@ export default function CaregiverDashboard() {
               supabase.from('tasks').select('status').eq('patient_id', rpcPatient.id)
                 .gte('due_at', today.toISOString()).lt('due_at', tomorrow.toISOString()),
               // An open help request nobody has answered: the red dot on the card's avatar.
+              // Only the last hour, like the pop-up (HELP_REPEAT_FOR_MS): a months-old
+              // test alert left open must not keep the dot on (founder, 23 Nov 2026).
               supabase.from('alerts').select('id').eq('patient_id', rpcPatient.id)
                 .in('category', ['assistance', 'critical']).in('state', ['open', 'escalated'])
-                .is('responder_id', null).order('created_at', { ascending: false }).limit(1),
+                .is('responder_id', null).gte('created_at', new Date(Date.now() - 60 * 60_000).toISOString())
+                .order('created_at', { ascending: false }).limit(1),
             ])
             const choice = choices.get(rpcPatient.id)
             const taskList = (todayTasks as { status: string }[] | null) ?? []
