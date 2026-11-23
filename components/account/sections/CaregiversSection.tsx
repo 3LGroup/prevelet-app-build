@@ -13,7 +13,10 @@ import { ChoiceList } from '../ChoiceList'
 import { useAuthStore } from '../../../stores/authStore'
 import { savePatient } from '../../../lib/account/save'
 import { sharingChoices, type SharingIntent } from '../../../lib/account/options'
-import { t } from '../../../lib/i18n'
+import { t, tCount } from '../../../lib/i18n'
+
+const HELP_WAITS = ['3', '5', '10', '15'] as const
+type HelpWait = typeof HELP_WAITS[number]
 
 export function CaregiversSection() {
   const { profile, patient } = useAuthStore()
@@ -21,6 +24,17 @@ export function CaregiversSection() {
   return (
     <View>
       <CareTeamCard />
+
+      {/* Help requests go to one caregiver at a time; the person chooses the wait
+          (founder's caregiver handoff, 23 Nov 2026: 5 minutes by default). */}
+      <ChoiceList<HelpWait>
+        header={t('acct.helpWait')}
+        footer={t('acct.helpWaitFooter')}
+        options={HELP_WAITS.map((m) => ({ value: m, label: tCount('acct.helpWaitMin', Number(m)) }))}
+        value={String(patient?.help_step_minutes ?? 5) as HelpWait}
+        onChange={(v) => { if (Number(v) !== patient?.help_step_minutes) savePatient({ help_step_minutes: Number(v) }) }}
+        style={styles.gap}
+      />
 
       <ChoiceList<SharingIntent>
         header={t('acct.sharing')}

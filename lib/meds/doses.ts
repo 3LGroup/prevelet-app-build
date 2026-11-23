@@ -18,6 +18,7 @@
  */
 import type { Medication, MedicationChange, MedicationLog, ScheduleChange } from '../../types/database'
 import { addDaysIn, dayKeyIn, partsIn, startOfDayIn, wallToDate } from './zone'
+import { isDoseDay } from '../../supabase/functions/_shared/doseRules'
 
 /** A dose appears on Home this long before it is due. */
 export const SHOW_BEFORE_MIN = 30
@@ -120,6 +121,8 @@ export function dosesForDay(meds: Medication[], logs: MedicationLog[], day: Date
   const out: ScheduledDose[] = []
   for (const med of meds) {
     if (isPrn(med) || !isActiveOn(med, day, tz)) continue
+    // Every N days / weeks / months: no dose on the days between (founder, 23 Nov 2026).
+    if (!isDoseDay(dayKeyIn(day, tz), med.start_date ?? null, med.repeat_every, med.repeat_unit)) continue
     const seen = new Set<string>()
     for (const seg of scheduleSegments(med)) {
       for (const hhmm of seg.times) {

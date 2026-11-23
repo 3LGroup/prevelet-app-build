@@ -142,6 +142,8 @@ export interface Patient {
   step_goal?: number | null
   monthly_review_due_on?: string | null
   ramadan_mode?: RamadanModeState | null
+  /** A help request waits this long for one caregiver before the next is asked (5 by default, 20261123010000). */
+  help_step_minutes?: number | null
 }
 
 export interface RamadanModeState {
@@ -341,6 +343,9 @@ export interface Medication {
   duration_type?: MedicationDurationType
   start_date?: string | null
   end_date?: string | null
+  /** Every N days / weeks / months from start_date (20261123020000); 1 day = daily. */
+  repeat_every?: number | null
+  repeat_unit?: 'day' | 'week' | 'month' | null
   status?: MedicationCourseStatus
   stop_reason?: string | null
   stopped_at?: string | null
@@ -461,6 +466,8 @@ export interface CareTeamMember {
   /** File 02: a Care Admin manages the care team; added by 20261019000100. */
   role?: 'care_admin' | 'caregiver' | null
   relationship?: string | null
+  /** The Care Admin let this caregiver edit medicines and tasks (20261123000000). */
+  can_edit_care?: boolean
 }
 
 // ============================================

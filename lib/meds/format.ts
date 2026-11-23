@@ -8,7 +8,7 @@
 import type { Medication, MedicationInstructions, MedicationLog } from '../../types/database'
 import type { AdherenceSummary, DoseState, HistoryState, ScheduledDose } from './doses'
 import { isPrn } from './doses'
-import { decodeStopReason } from './courses'
+import { decodeStopReason, repeatChoiceOf } from './courses'
 
 export interface MedFmt {
   t: (key: string, params?: Record<string, string | number>) => string
@@ -77,11 +77,13 @@ export function actorLine(log: Pick<MedicationLog, 'actor_role' | 'actor_id' | '
   return log.actor_name ? f.t('med.byName', { name: log.actor_name }) : f.t('med.byCaregiver')
 }
 
-/** "6:00 AM, 6:00 PM" or "As needed". */
-export function scheduleLabel(med: Pick<Medication, 'times' | 'duration_type' | 'frequency'>, f: MedFmt): string {
+/** "6:00 AM, 6:00 PM", "8:00 AM · Every 2 weeks" or "As needed". */
+export function scheduleLabel(med: Pick<Medication, 'times' | 'duration_type' | 'frequency' | 'repeat_every' | 'repeat_unit'>, f: MedFmt): string {
   if (isPrn(med)) return f.t('med.asNeeded')
   const times = [...(med.times ?? [])].sort()
-  return times.length ? times.map(f.clock).join(', ') : f.t('med.noTimes')
+  const at = times.length ? times.map(f.clock).join(', ') : f.t('med.noTimes')
+  const every = repeatChoiceOf(med.repeat_every, med.repeat_unit)
+  return every === 'daily' ? at : `${at} · ${f.t(`med.repeat_${every}`)}`
 }
 
 const parseDay = (s: string) => { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1) }

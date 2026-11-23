@@ -1,8 +1,9 @@
 /**
  * The fields of a medication course, shared by Add and Edit: strength/dose,
  * duration (Ongoing / Temporary with a course length / As needed), the
- * times of day, the start date, food instructions and the "critical" flag.
- * As needed has no times and no reminders.
+ * times of day, how often (every day / week / 2 weeks / month, counted from
+ * the start date; founder, 23 Nov 2026), the start date, food instructions and
+ * the "critical" flag. As needed has no times and no reminders.
  */
 import React, { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
@@ -11,7 +12,7 @@ import { AppText, Body, Button, DateWheel, Footnote, Input, NumberWheel, iOS } f
 import { TOUCH } from '../../constants/design'
 import { t, fmtClock, fmtDate } from '../../lib/i18n'
 import { localDateKey, parseDateKey } from '../../lib/dates'
-import { courseLengthDays, endDateFor, normaliseTimes, type MedicationDraft } from '../../lib/meds/courses'
+import { REPEAT_CHOICES, courseLengthDays, endDateFor, normaliseTimes, repeatChoiceOf, type MedicationDraft, type RepeatChoiceId } from '../../lib/meds/courses'
 import type { MedicationDurationType, MedicationInstructions } from '../../types/database'
 import { CheckRow, ChoiceChips, TimeOfDayPicker } from './ui'
 
@@ -24,6 +25,8 @@ export const emptyDraft = (): MedicationDraft => ({
   end_date: null,
   instructions: 'none',
   is_critical: false,
+  repeat_every: 1,
+  repeat_unit: 'day',
 })
 
 const PRESETS = ['08:00', '12:00', '18:00', '22:00']
@@ -125,6 +128,26 @@ export function MedicationForm({ draft, onChange, showName, errors = {} }: {
 
       {draft.duration_type !== 'as_needed' ? (
         <TimesEditor value={draft.times} onChange={(times) => set({ times })} error={errors.times} />
+      ) : null}
+
+      {draft.duration_type !== 'as_needed' ? (
+        <View>
+          <AppText variant="subhead" weight="500" color={iOS.secondaryLabel} style={{ marginBottom: 6 }}>{t('med.repeatLabel')}</AppText>
+          <ChoiceChips<RepeatChoiceId>
+            accessibilityLabel={t('med.repeatLabel')}
+            value={repeatChoiceOf(draft.repeat_every, draft.repeat_unit)}
+            onChange={(id) => {
+              const c = REPEAT_CHOICES.find((x) => x.id === id)!
+              set({ repeat_every: c.every, repeat_unit: c.unit })
+            }}
+            options={REPEAT_CHOICES.map((c) => ({ value: c.id, label: t(`med.repeat_${c.id}`) }))}
+          />
+          {repeatChoiceOf(draft.repeat_every, draft.repeat_unit) !== 'daily' ? (
+            <Footnote color={iOS.secondaryLabel} style={{ marginTop: 8 }}>
+              {t('med.repeatFrom', { date: fmtDate(parseDateKey(draft.start_date), { day: 'numeric', month: 'long' }) })}
+            </Footnote>
+          ) : null}
+        </View>
       ) : null}
 
       <View>

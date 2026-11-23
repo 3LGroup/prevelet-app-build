@@ -253,8 +253,8 @@ export const ar: Record<string, string> = {
   'ind.tabReminders': 'التذكيرات',
 
   // ---- greeting ----
-  'ind.greeting': 'حيّاك الله يا {name}',
-  'ind.greetingNoName': 'حيّاك الله',
+  'ind.greeting': 'مرحبا، {name}.',
+  'ind.greetingNoName': 'مرحبا.',
   'ind.greetMorning': 'صبحك الله بالخير، {name}',
   'ind.greetEvening': 'مسّاك الله بالخير، {name}',
 

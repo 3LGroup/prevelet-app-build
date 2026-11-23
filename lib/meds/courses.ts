@@ -80,6 +80,23 @@ export interface MedicationDraft {
   end_date: string | null
   instructions: MedicationInstructions
   is_critical: boolean
+  /** How often the times apply: every N days / weeks / months from start_date. */
+  repeat_every: number
+  repeat_unit: 'day' | 'week' | 'month'
+}
+
+/** The "How often" choices offered in the form (founder, 23 Nov 2026). */
+export const REPEAT_CHOICES = [
+  { id: 'daily', every: 1, unit: 'day' },
+  { id: 'weekly', every: 1, unit: 'week' },
+  { id: 'biweekly', every: 2, unit: 'week' },
+  { id: 'monthly', every: 1, unit: 'month' },
+] as const
+export type RepeatChoiceId = typeof REPEAT_CHOICES[number]['id']
+
+/** The choice a saved interval matches ('daily' for anything unknown). */
+export function repeatChoiceOf(every: number | null | undefined, unit: string | null | undefined): RepeatChoiceId {
+  return REPEAT_CHOICES.find((c) => c.every === (every ?? 1) && c.unit === (unit ?? 'day'))?.id ?? 'daily'
 }
 
 export function draftFrom(med: Medication): MedicationDraft {
@@ -93,6 +110,8 @@ export function draftFrom(med: Medication): MedicationDraft {
     end_date: med.end_date ? med.end_date.slice(0, 10) : null,
     instructions: (med.instructions ?? 'none') as MedicationInstructions,
     is_critical: !!med.is_critical,
+    repeat_every: med.repeat_every ?? 1,
+    repeat_unit: med.repeat_unit ?? 'day',
   }
 }
 
@@ -110,6 +129,8 @@ export function rowFromDraft(d: MedicationDraft) {
     end_date: d.duration_type === 'temporary' ? d.end_date : null,
     instructions: d.instructions,
     is_critical: d.is_critical,
+    repeat_every: asNeeded ? 1 : d.repeat_every ?? 1,
+    repeat_unit: asNeeded ? 'day' : d.repeat_unit ?? 'day',
   }
 }
 
@@ -131,11 +152,12 @@ export function medicationDiff(prev: MedicationDraft, next: MedicationDraft): Ch
   if ((a.dosage ?? '') !== (b.dosage ?? '')) {
     rows.push({ change_type: 'dose_changed', previous: { dosage: a.dosage }, current: { dosage: b.dosage } })
   }
-  if (a.times.join(',') !== b.times.join(',') || a.duration_type !== b.duration_type) {
+  if (a.times.join(',') !== b.times.join(',') || a.duration_type !== b.duration_type
+    || a.repeat_every !== b.repeat_every || a.repeat_unit !== b.repeat_unit) {
     rows.push({
       change_type: 'schedule_changed',
-      previous: { times: a.times, frequency: a.frequency, duration_type: a.duration_type },
-      current: { times: b.times, frequency: b.frequency, duration_type: b.duration_type },
+      previous: { times: a.times, frequency: a.frequency, duration_type: a.duration_type, repeat_every: a.repeat_every, repeat_unit: a.repeat_unit },
+      current: { times: b.times, frequency: b.frequency, duration_type: b.duration_type, repeat_every: b.repeat_every, repeat_unit: b.repeat_unit },
     })
   }
   const other: (keyof typeof a)[] = ['name', 'start_date', 'end_date', 'instructions', 'is_critical']

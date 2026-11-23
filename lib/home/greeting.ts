@@ -1,17 +1,13 @@
 /**
- * The Home greeting (Nov 2026 item 8).
- *
- * English stays "Hello, {preferredName}." at every hour. Arabic greets by time of
- * day: morning until noon, evening after that, in the founder's wording. Shown
- * in-app only, never as a standalone daily push. The preferred name is used, not
- * the legal name.
+ * The Home greeting, the same at every hour on both Homes: "Hello, {name}." /
+ * "مرحبا، {name}." (founder, 23 Nov 2026: "Hello Alex to keep it easier and
+ * simpler, and even in Arabic only مرحبا. It would be better than the changing
+ * sentence in the morning and the night"). Shown in-app only, never as a push.
+ * The preferred name is used, not the legal name.
  */
-import { t, LANG } from '../i18n'
-import { arabicGreetingKey } from '../arabicType'
+import { t } from '../i18n'
 
-export function homeGreeting(preferredName: string | null | undefined, now: Date = new Date()): string {
+export function homeGreeting(preferredName: string | null | undefined): string {
   const name = preferredName?.trim()
-  if (!name) return t('ind.greetingNoName')
-  if (LANG !== 'ar') return t('ind.greeting', { name })
-  return t(arabicGreetingKey(now.getHours()), { name })
+  return name ? t('ind.greeting', { name }) : t('ind.greetingNoName')
 }
