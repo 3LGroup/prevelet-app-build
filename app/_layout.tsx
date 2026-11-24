@@ -183,6 +183,7 @@ function RootLayoutNav() {
                 hidden tabs, and iOS's native tab bar can't navigate to a hidden
                 tab — tapping a patient card silently did nothing. */}
             <Stack.Screen name="patient/[id]" options={nativeHeader()} />
+            <Stack.Screen name="person/[id]/[section]" options={nativeHeader()} />
             <Stack.Screen name="clinical/[id]" options={nativeHeader()} />
             <Stack.Screen name="thresholds/[id]" options={nativeHeader()} />
             <Stack.Screen name="insights" options={nativeHeader()} />

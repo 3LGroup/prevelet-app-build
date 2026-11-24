@@ -229,7 +229,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
     const seg = (segments as string[])[0]
     const inPatientGroup = seg === '(patient)'
       || ['insights', 'care', 'medications', 'tasks', 'medical', 'reminder', 'checkins', 'account', 'vitals', 'activity', 'sleep', 'sleep-planner'].includes(seg)
-    const inCaregiverGroup = seg === '(caregiver)' || ['patient', 'clinical', 'thresholds'].includes(seg)
+    const inCaregiverGroup = seg === '(caregiver)' || ['patient', 'person', 'clinical', 'thresholds'].includes(seg)
     // Records, Check-ins and All vitals are shared: a caregiver opens them from a patient's
     // dashboard with ?patientId=… to help (File 02 §5 / §11, useTargetPatient).
     const inShared = ['medical', 'checkins', 'vitals', 'activity', 'sleep'].includes(seg)

@@ -1,55 +1,24 @@
-import { V1_SCOPE } from '../../lib/v1Scope'
 import React, { useEffect, useState, useCallback, useMemo } from 'react'
-import { View, ScrollView, RefreshControl, Pressable, Platform, StyleSheet, Alert as RNAlert } from 'react-native'
-import { useLocalSearchParams, Stack, router } from 'expo-router'
+import { View, ScrollView, RefreshControl, Platform, StyleSheet, Alert as RNAlert } from 'react-native'
+import { useLocalSearchParams, Stack } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
-import {
-  Card,
-  Badge,
-  Button,
-  SectionLabel,
-  iOS,
-  Body,
-  Footnote,
-  ListSection,
-  Row,
-  Columns,
-} from '../../components/ui'
+import { Button, iOS, Body } from '../../components/ui'
 import { useResponsive } from '../../hooks'
-import { AdmissionToggle, VitalsHistoryChart, MedicationManager, TaskManager, WellbeingTrend } from '../../components/caregiver'
-import {
-  OverviewCard, VitalsCard, RecordsCard, RemindersCard, CheckinsCard, LocationCard, CareTeamPanel,
-} from '../../components/caregiver/PatientDashboardCards'
-import { HomeMedicationCard } from '../../components/meds/HomeMedicationCard'
-import { ActivitySection, SleepSection } from '../../components/home/ActivitySleep'
-import { useCanEditCare } from '../../hooks/useCanEditCare'
-import { displayName } from '../../lib/actor'
+import { AdmissionToggle } from '../../components/caregiver'
+import { OverviewCard } from '../../components/caregiver/PatientDashboardCards'
+import { PersonSections } from '../../components/caregiver/PersonSections'
 import { NicknameEditor } from '../../components/caregiver/NicknameEditor'
-import { ProfileSwitcher } from '../../components/common/ProfileSwitcher'
-import { GlucoseHistoryChart, InsightsCard, CaregiverOutlook } from '../../components/common'
-import { useHealthOutlook } from '../../hooks/useHealthOutlook'
 import { t } from '../../lib/i18n'
 import { monitoringStatus } from '../../lib/monitoring-status'
-import { TOUCH } from '../../constants/design'
 
-const cap = (s?: string | null) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '--')
-
-// Display labels for stored values. The stored value is never changed; an
-// unknown value falls back to the capitalised raw value.
-const GENDER_LABEL: Record<string, string> = { male: 'cg.genderMale', female: 'cg.genderFemale' }
-const MOBILITY_LABEL: Record<string, string> = { walks: 'cg.mobilityWalks', wheelchair: 'cg.mobilityWheelchair', bedbound: 'cg.mobilityBedbound' }
-const COGNITIVE_LABEL: Record<string, string> = { normal: 'cg.cognitiveNormal', impaired: 'cg.cognitiveImpaired' }
-const labelFor = (map: Record<string, string>, s?: string | null) => (s && map[s] ? t(map[s]) : cap(s))
 import { useAuthStore } from '../../stores/authStore'
 import { supabase } from '../../lib/supabase'
 import { coalesceReadings, mergeIncoming } from '../../lib/vitals'
-import { formatDate } from '../../lib/utils'
 import { ScreenGround } from '../../components/ui/Aura'
 import type {
   Patient,
   Profile,
   BraceletReading,
-  Medication,
   Task,
   Alert,
   MonitoringTier,
@@ -105,9 +74,9 @@ const LOADING_BAR = { title: '' }
 const NOT_FOUND_BAR = { title: t('cg.patient') }
 
 /**
- * A caregiver's dashboard for one person (File 02 §5): a set of calm,
- * tappable cards — Overview, Vitals & Trends, Medications, Tasks & Reminders,
- * Medical Records, Check-ins, Location and Care Team. NEWS2, the clinical
+ * A caregiver's screen for one person (founder, 24 Nov 2026): the header, the
+ * Overview card, then one plain row per part (components/caregiver/
+ * PersonSections), each opening its own screen. NEWS2, the clinical
  * tier and the monitoring schedule live one level deeper, in
  * app/clinical/[id] (Overview › Clinical detail).
  */
@@ -119,24 +88,11 @@ export default function PatientDetailScreen() {
   // Open alerts in total — the list below only holds the newest 20.
   const [openAlertCount, setOpenAlertCount] = useState<number | null>(null)
   const [latestReading, setLatestReading] = useState<BraceletReading | null>(null)
-  // Steps and sleep rows for the Activity & Sleep cards (22 Nov 2026).
-  const [actRows, setActRows] = useState<BraceletReading[]>([])
-  // get_caregiver_patient doesn't return the step goal; read it as the Activity screen does.
-  const [stepGoal, setStepGoal] = useState<number | null>(null)
-  // Adding / changing medicines and tasks: the Care Admin only (File 02, 22 Nov 2026).
-  const canEdit = useCanEditCare(id, 'caregiver') === true
   const [summary, setSummary] = useState<MonitoringSummary | null>(null)
-  const [medications, setMedications] = useState<Medication[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
   const [alerts, setAlerts] = useState<Alert[]>([])
   const [refreshing, setRefreshing] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [manageMeds, setManageMeds] = useState(false)
-  // Bumped on pull-to-refresh so the self-loading cards reload too.
-  const [refreshKey, setRefreshKey] = useState(0)
-  // The forecast runs once the patient row lands and then only on refresh —
-  // it reads weeks of data and, in AI mode, costs a model call.
-  const outlook = useHealthOutlook(patient)
 
   const fetchPatientData = useCallback(async () => {
     if (!id) return
@@ -198,25 +154,17 @@ export default function PatientDetailScreen() {
       // seconds on a phone). Readings are a window, coalesced: the MT4 watch
       // sends each vital in its own sparse packet, so the newest row alone is
       // usually a heartbeat with null HR/SpO2/temp/BP (see lib/vitals).
-      const [{ data: readings }, { data: meds }, { data: taskData }, { data: alertData }, { count: openCount }, { data: sum }, { data: act }, { data: goalRow }] = await Promise.all([
+      const [{ data: readings }, { data: taskData }, { data: alertData }, { count: openCount }, { data: sum }] = await Promise.all([
         supabase.from('bracelet_readings').select('*').eq('patient_id', id).eq('quality', 'reliable').order('timestamp', { ascending: false }).limit(30),
-        supabase.from('medications').select('*').eq('patient_id', id).order('name'),
         supabase.from('tasks').select('*').eq('patient_id', id).order('due_at', { ascending: false }).limit(20),
         supabase.from('alerts').select('*').eq('patient_id', id).neq('state', 'pending').order('created_at', { ascending: false }).limit(20),
         supabase.from('alerts').select('id', { count: 'exact', head: true })
           .eq('patient_id', id).eq('acknowledged', false).neq('state', 'pending'),
         supabase.rpc('get_monitoring_summary', { p_patient_ids: [id] }),
-        supabase.from('bracelet_readings').select('id, timestamp, steps, sleep_minutes, quality').eq('patient_id', id)
-          .eq('quality', 'reliable').or('steps.not.is.null,sleep_minutes.gt.0')
-          .order('timestamp', { ascending: false }).limit(120),
-        supabase.from('patients').select('step_goal').eq('id', id).maybeSingle(),
       ])
-      setActRows((act as BraceletReading[] | null) ?? [])
-      setStepGoal((goalRow as { step_goal?: number | null } | null)?.step_goal ?? null)
       setOpenAlertCount(openCount ?? null)
       setLatestReading(coalesceReadings(readings))
       setSummary(((sum as MonitoringSummary[] | null) ?? [])[0] ?? null)
-      if (meds) setMedications(meds)
       if (taskData) setTasks(taskData)
       if (alertData) setAlerts(alertData)
     } catch (error) {
@@ -256,7 +204,6 @@ export default function PatientDetailScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true)
-    setRefreshKey((k) => k + 1)
     await fetchPatientData()
     setRefreshing(false)
   }
@@ -337,7 +284,6 @@ export default function PatientDetailScreen() {
     baselineDays: summary?.baseline_days ?? undefined,
   })
   const pendingTasks = tasks.filter((x) => x.status === 'pending').length
-  const name = displayName(patient.profiles)
 
   return (
     <ScreenGround>
@@ -353,11 +299,8 @@ export default function PatientDetailScreen() {
         }
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.switcher}>
-          <ProfileSwitcher current={{ kind: 'person', id: patient.id, name: barName }} />
-        </View>
-
-        {/* Nickname and admission state, under the title */}
+        {/* No My Care Circle row here (founder, 24 Nov 2026): the person's screen is
+            the header, Overview, then one row per part, "clean and clear". */}
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
             <NicknameEditor patientId={patient.id} formalName={patient.profiles?.name || t('cg.thisPerson')} />
@@ -369,126 +312,21 @@ export default function PatientDetailScreen() {
           />
         </View>
 
-        <Columns cols={2} gap={16}>
-          <OverviewCard
-            patientId={patient.id}
-            status={status}
-            lastReliableAt={lastReliableAt}
-            admitted={patient.state === 'admitted'}
-            alerts={alerts}
-            openCount={openCount}
-            pendingTasks={pendingTasks}
-            nextCheckIn={patient.next_check_in}
-            lastCheckIn={patient.last_check_in}
-            onAcknowledge={handleAcknowledgeAlert}
-          />
-          <VitalsCard
-            reading={latestReading} status={status} lastReliableAt={lastReliableAt}
-            onSeeAll={() => router.push({ pathname: '/vitals', params: { patientId: id! } } as any)}
-          />
-        </Columns>
-
-        {/* Trends — supporting detail for the Vitals card */}
-        <SectionLabel className="mt-7">{t('cgd.trends')}</SectionLabel>
-        <Columns cols={2} gap={16}>
-          <VitalsHistoryChart patientId={id!} hours={24} />
-          <GlucoseHistoryChart patientId={id!} hours={24} />
-        </Columns>
-        {/* Activity & Sleep — the person's own screens, read-only for a caregiver
-            (no goal editing, no planner): founder's 15 Nov design, 22 Nov 2026. */}
-        <SectionLabel className="mt-7">{t('cgd.activitySleep')}</SectionLabel>
-        <Columns cols={2} gap={16}>
-          <ActivitySection rows={actRows} goal={stepGoal} patientId={id!} />
-          <SleepSection rows={actRows} patientId={id!} />
-        </Columns>
-        <View style={{ marginTop: 16, gap: 16 }}>
-          {/* Wellbeing trend (post-discharge; self-hides if no entries) */}
-          <WellbeingTrend patientId={id} />
-          {/* Health outlook — the disease-risk forecast, written for a family
-              member — above the short-horizon Insights card. */}
-          {V1_SCOPE.predictiveInsights ? (
-            <CaregiverOutlook forecast={outlook.forecast} loading={outlook.loading}
-              dataLimited={status === 'not_current' || status === 'unavailable' || status === 'no_device'} />
-          ) : null}
-          {V1_SCOPE.predictiveInsights ? <InsightsCard patient={patient} /> : null}
-        </View>
-
-        {/* Medications — today's doses first. A caregiver confirms with the
-            same two-step flow ("Did {name} take their medication?"),
-            recorded as caregiver-confirmed, never "administered". */}
-        <SectionLabel className="mt-7">{t('cg.tabMeds')}</SectionLabel>
-        <HomeMedicationCard
-          patientId={id!}
-          patientPreferredName={name}
-          viewer="caregiver"
-          showManage={false}
-          onChanged={fetchPatientData}
-          onManage={() => setManageMeds(true)}
-          onAdd={() => setManageMeds(true)}
-          canEdit={canEdit}
+        <OverviewCard
+          patientId={patient.id}
+          status={status}
+          lastReliableAt={lastReliableAt}
+          admitted={patient.state === 'admitted'}
+          alerts={alerts}
+          openCount={openCount}
+          pendingTasks={pendingTasks}
+          nextCheckIn={patient.next_check_in}
+          lastCheckIn={patient.last_check_in}
+          onAcknowledge={handleAcknowledgeAlert}
         />
-        {canEdit ? null : <Footnote color={iOS.secondaryLabel} style={{ marginTop: 8 }}>{t('cgd.adminOnlyEdits')}</Footnote>}
-        {canEdit ? <Pressable
-          onPress={() => setManageMeds((v) => !v)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: manageMeds }}
-          style={styles.disclosure}
-        >
-          <Body weight="600" color={iOS.link} style={{ flex: 1 }}>{t('cgd.manageMedications')}</Body>
-          <Ionicons name={manageMeds ? 'chevron-up' : 'chevron-down'} size={16} color={iOS.link} />
-        </Pressable> : null}
-        {manageMeds && canEdit ? (
-          <MedicationManager patientId={id!} medications={medications} onUpdate={fetchPatientData} />
-        ) : null}
 
-        {/* Tasks & Reminders */}
-        <SectionLabel className="mt-7">{t('cgd.tasks')}</SectionLabel>
-        <TaskManager patientId={id!} tasks={tasks} onUpdate={fetchPatientData} canEdit={canEdit} />
-
-        <View style={{ marginTop: 28 }}>
-          <Columns cols={2} gap={16}>
-            <RecordsCard patientId={patient.id} refreshKey={refreshKey} />
-            <RemindersCard patientId={patient.id} refreshKey={refreshKey} />
-            <CheckinsCard
-              patientId={patient.id}
-              lastCheckIn={patient.last_check_in}
-              refreshKey={refreshKey}
-              timezone={patient.timezone}
-              monthlyDueOn={patient.monthly_review_due_on}
-              createdAt={patient.created_at}
-            />
-            <LocationCard
-              lat={summary?.last_location_lat ?? null}
-              lng={summary?.last_location_lng ?? null}
-              at={summary?.last_location_at ?? null}
-            />
-            <CareTeamPanel patientId={patient.id} patientName={name ?? t('cg.patient')} refreshKey={refreshKey} />
-          </Columns>
-        </View>
-
-        {/* Background information, set once — last. */}
-        <View style={{ marginTop: 28 }}>
-          <ListSection header={t('cg.patientInformation')}>
-            {patient.date_of_birth ? <Row label={t('cg.dateOfBirth')} value={formatDate(patient.date_of_birth)} /> : null}
-            {patient.gender ? <Row label={t('cg.gender')} value={labelFor(GENDER_LABEL, patient.gender)} /> : null}
-            {patient.mobility_status ? <Row label={t('cg.mobility')} value={labelFor(MOBILITY_LABEL, patient.mobility_status)} /> : null}
-            {patient.cognitive_status ? <Row label={t('cg.cognitiveStatus')} value={labelFor(COGNITIVE_LABEL, patient.cognitive_status)} /> : null}
-          </ListSection>
-
-          {(patient.chronic_illnesses.length > 0 || patient.blood_thinner || patient.dialysis) && (
-            <View style={{ marginTop: 12 }}>
-              <Card>
-                <Body weight="600" style={{ marginBottom: 10 }}>{t('cg.conditions')}</Body>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {patient.chronic_illnesses.map((illness) => (
-                    <Badge key={illness} variant="secondary">{illness}</Badge>
-                  ))}
-                  {patient.blood_thinner && <Badge variant="warning">{t('cg.bloodThinner')}</Badge>}
-                  {patient.dialysis && <Badge variant="secondary">{t('cg.dialysis')}</Badge>}
-                </View>
-              </Card>
-            </View>
-          )}
+        <View style={{ marginTop: 16 }}>
+          <PersonSections patientId={patient.id} />
         </View>
       </ScrollView>
     </ScreenGround>
@@ -496,7 +334,6 @@ export default function PatientDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  switcher: { marginBottom: 12 },
   // Under the native large title, inside the scroll view (which already pads
   // the sides), so it scrolls with the page like an iOS detail screen.
   header: {
@@ -505,7 +342,6 @@ const styles = StyleSheet.create({
     paddingTop: 2,
     paddingBottom: 14,
   },
-  disclosure: { flexDirection: 'row', alignItems: 'center', minHeight: TOUCH.min, marginTop: 4 },
   scrollContent: { paddingHorizontal: 16, paddingBottom: 40 },
   centerFill: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
   // Wide web: centered, capped-width column so the cards fill the desktop
