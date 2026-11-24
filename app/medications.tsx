@@ -94,7 +94,7 @@ export default function MedicationsScreen() {
   return (
     <Screen
       back
-      title={t('med.myMedications')}
+      title={viewer === 'caregiver' ? t('cgd.secMeds') : t('med.myMedications')}
       headerRight={headerRight}
       maxWidth={820}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={iOS.label} />}
@@ -111,6 +111,11 @@ export default function MedicationsScreen() {
           onApplied={afterChange}
         /> : null}
         {toast.node}
+        {/* A clear way to add (founder, 24 Nov 2026: "the add button should be visible in a
+            better way"), besides the + in the bar. The person, or their Care Admin. */}
+        {canEdit ? (
+          <Button icon="plus" onPress={openAdd} fullWidth accessibilityLabel={t('med.addMedication')}>{t('med.addMedication')}</Button>
+        ) : null}
       </View>
 
       <SectionLabel className="mt-4">{t('med.today')}</SectionLabel>

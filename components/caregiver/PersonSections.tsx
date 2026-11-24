@@ -15,12 +15,12 @@ import { AppText, iOS, ForwardChevron } from '../ui'
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
 
-export type PersonSection = 'medications' | 'tasks' | 'reminders' | 'records' | 'location' | 'caregivers'
-export const PERSON_SECTIONS: PersonSection[] = ['medications', 'tasks', 'reminders', 'records', 'location', 'caregivers']
+export type PersonSection = 'tasks' | 'reminders' | 'records' | 'location' | 'caregivers'
+export const PERSON_SECTIONS: PersonSection[] = ['tasks', 'reminders', 'records', 'location', 'caregivers']
 
 /** The string key of each section's title (cgd.secX / cgd.secXSub). */
 export const SECTION_KEY: Record<PersonSection, string> = {
-  medications: 'Meds', tasks: 'Tasks', reminders: 'Reminders', records: 'Records', location: 'Location', caregivers: 'Caregivers',
+  tasks: 'Tasks', reminders: 'Reminders', records: 'Records', location: 'Location', caregivers: 'Caregivers',
 }
 
 type RowDef = { key: string; icon: keyof typeof Ionicons.glyphMap; open: (id: string) => void }
@@ -30,7 +30,9 @@ const section = (s: PersonSection) => (id: string) => router.push(`/person/${id}
 
 const ROWS: RowDef[] = [
   { key: 'Vitals', icon: 'heart-outline', open: screen('/vitals') },
-  { key: 'Meds', icon: 'medkit-outline', open: section('medications') },
+  // The Individual's own My Medications screen, with ?patientId= (founder, 24 Nov 2026:
+  // the caregiver gets the same form: any time, every N days / weeks, with / before food).
+  { key: 'Meds', icon: 'medkit-outline', open: screen('/medications') },
   { key: 'Tasks', icon: 'list-outline', open: section('tasks') },
   { key: 'Sleep', icon: 'moon-outline', open: screen('/sleep') },
   { key: 'Activity', icon: 'footsteps-outline', open: screen('/activity') },

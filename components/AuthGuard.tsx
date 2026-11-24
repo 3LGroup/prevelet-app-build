@@ -238,7 +238,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
     const inCaregiverGroup = seg === '(caregiver)' || ['patient', 'person', 'clinical', 'thresholds'].includes(seg)
     // Records, Check-ins and All vitals are shared: a caregiver opens them from a patient's
     // dashboard with ?patientId=… to help (File 02 §5 / §11, useTargetPatient).
-    const inShared = ['medical', 'checkins', 'vitals', 'activity', 'sleep'].includes(seg)
+    const inShared = ['medical', 'checkins', 'vitals', 'activity', 'sleep', 'medications'].includes(seg)
     // Public dev/test routes reachable without auth (e.g. the Web Bluetooth watch tester).
     const inPublic = __DEV__ && segments[0] === 'band-test'
 
