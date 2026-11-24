@@ -177,7 +177,8 @@ export function OverviewCard({
 
       {/* Deeper detail */}
       <View style={styles.section}>
-        <LinkRow icon="analytics-outline" label={t('cgd.clinicalDetail')} onPress={() => router.push(`/clinical/${patientId}` as any)} />
+        {/* No "Clinical detail" (founder, 24 Nov 2026): its scores and risk are off in V1.
+            app/clinical/[id] is kept, unlinked, for when they come back. */}
         <LinkRow icon="options-outline" label={t('cg.alertSettings')} onPress={() => router.push(`/thresholds/${patientId}` as any)} />
         {alerts.length > 0 ? (
           <LinkRow

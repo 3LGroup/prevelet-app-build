@@ -78,7 +78,7 @@ const NOT_FOUND_BAR = { title: t('cg.patient') }
  * Overview card, then one plain row per part (components/caregiver/
  * PersonSections), each opening its own screen. NEWS2, the clinical
  * tier and the monitoring schedule live one level deeper, in
- * app/clinical/[id] (Overview › Clinical detail).
+ * app/clinical/[id], which is no longer linked in V1 (founder, 24 Nov 2026).
  */
 export default function PatientDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
