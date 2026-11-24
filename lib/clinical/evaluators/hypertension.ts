@@ -23,7 +23,7 @@ export function evaluateHypertension(ctx: ClinicalContext): ClinicalAlert[] {
     } else if (sys >= urgencySys) {
       out.push(a('bp_urgency', 'hypertension', 'urgent', 'caregiver', sys,
         'Blood pressure very high', `BP ${sys}/${dia}: urgent review.`,
-        `ضغط الدم مرتفع جدًا ${sys}/${dia}.`, dem ? 'Dementia-tightened §3' : 'ACC/AHA', 'htnUrgency'))
+        `ضغط الدم مرتفع جدا ${sys}/${dia}.`, dem ? 'Dementia-tightened §3' : 'ACC/AHA', 'htnUrgency'))
     } else if (sys >= BP.stage2Sys || dia >= BP.stage2Dia) {
       out.push(a('bp_stage2', 'hypertension', 'warning', 'caregiver', sys,
         'Stage 2 hypertension', `BP ${sys}/${dia}, above target.`, `ضغط الدم ${sys}/${dia} (مرحلة ٢).`, 'ACC/AHA Stage 2'))
@@ -35,7 +35,7 @@ export function evaluateHypertension(ctx: ClinicalContext): ClinicalAlert[] {
         `ضغط الدم ${sys}/${dia}.`, ckd ? 'KDIGO BP target' : 'ACC/AHA Stage 1'))
     } else if (sys >= BP.elevatedSys) {
       out.push(a('bp_elevated', 'hypertension', 'info', 'patient', sys,
-        'Elevated blood pressure', `BP ${sys}/${dia}, slightly elevated.`, `ضغط الدم ${sys}/${dia} مرتفع قليلًا.`, 'ACC/AHA elevated'))
+        'Elevated blood pressure', `BP ${sys}/${dia}, slightly elevated.`, `ضغط الدم ${sys}/${dia} مرتفع قليلا.`, 'ACC/AHA elevated'))
     }
   }
 
@@ -76,7 +76,7 @@ export function evaluateHypertension(ctx: ClinicalContext): ClinicalAlert[] {
     out.push(a('bp_morning_surge_pattern', 'hypertension', 'urgent', 'caregiver', surgeDays.size,
       'Repeated morning BP surges',
       `Morning surges on ${surgeDays.size} separate days: a physician should review the medication timing.`,
-      `ارتفاع ضغط صباحي متكرر خلال ${surgeDays.size} أيام، يُنصح بمراجعة الطبيب لتوقيت الدواء.`,
+      `ارتفاع ضغط صباحي متكرر خلال ${surgeDays.size} أيام، ينصح بمراجعة الطبيب لتوقيت الدواء.`,
       'Morning surge pattern 3+ days (physician flag)'))
   }
 

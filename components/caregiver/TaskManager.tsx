@@ -7,7 +7,7 @@ import { Body, Caption, Footnote, Headline, Subhead } from '../ui/Text'
 import { supabase } from '../../lib/supabase'
 import { theme } from '../../lib/theme'
 import type { Task, TaskType, TaskStatus } from '../../types/database'
-import { taskDetail, taskFields, taskName } from '../../lib/taskName'
+import { inTaskList, taskDetail, taskFields, taskName } from '../../lib/taskName'
 import { t as tr, fmtWhen } from '../../lib/i18n'
 import { TaskFormFields } from '../patient/TaskFormFields'
 
@@ -92,6 +92,7 @@ export function TaskManager({ patientId, tasks, onUpdate, canEdit = true }: Task
   const [showAddDialog, setShowAddDialog] = useState(false)
   const [formData, setFormData] = useState<TaskFormData>(initialFormData)
   const [loading, setLoading] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [errors, setErrors] = useState<TaskFormErrors>({})
 
   const resetForm = () => {
@@ -206,9 +207,12 @@ export function TaskManager({ patientId, tasks, onUpdate, canEdit = true }: Task
   }
 
   // Group tasks by status
-  const pendingTasks = tasks.filter((t) => t.status === 'pending')
-  const completedTasks = tasks.filter((t) => t.status === 'completed')
-  const missedTasks = tasks.filter((t) => t.status === 'missed')
+  // 24 hours after its time a task leaves these groups for History (founder, 24 Nov 2026).
+  const listed = tasks.filter((t) => inTaskList(t))
+  const olderTasks = tasks.filter((t) => !inTaskList(t))
+  const pendingTasks = listed.filter((t) => t.status === 'pending')
+  const completedTasks = listed.filter((t) => t.status === 'completed')
+  const missedTasks = listed.filter((t) => t.status === 'missed')
 
   const renderTask = (task: Task) => {
     const icon = taskIcons[task.type] || 'checkbox'
@@ -300,6 +304,24 @@ export function TaskManager({ patientId, tasks, onUpdate, canEdit = true }: Task
                 {tr('cgc.missedCount', { count: missedTasks.length })}
               </Subhead>
               <View style={{ gap: 10 }}>{missedTasks.slice(0, 5).map(renderTask)}</View>
+            </View>
+          )}
+
+          {/* History: everything more than 24 hours old, folded away. */}
+          {olderTasks.length > 0 && (
+            <View style={{ marginTop: 16 }}>
+              <Pressable
+                onPress={() => setHistoryOpen((v) => !v)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: historyOpen }}
+                style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}
+              >
+                <Subhead weight="600" color={iOS.secondaryLabel} style={{ flex: 1 }}>
+                  {tr('cgc.taskHistoryCount', { count: olderTasks.length })}
+                </Subhead>
+                <Ionicons name={historyOpen ? 'chevron-up' : 'chevron-down'} size={16} color={iOS.secondaryLabel} />
+              </Pressable>
+              {historyOpen ? <View style={{ gap: 10, marginTop: 8 }}>{olderTasks.map(renderTask)}</View> : null}
             </View>
           )}
         </View>

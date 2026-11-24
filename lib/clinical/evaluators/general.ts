@@ -17,7 +17,7 @@ export function evaluateGeneral(ctx: ClinicalContext): ClinicalAlert[] {
   if (n >= ADHERENCE.physicianReview && highRisk) {
     out.push(a('adherence_physician', 'general', 'urgent', 'caregiver', n,
       'Repeated missed medications', `${n} consecutive missed doses for someone at high risk: physician review recommended.`,
-      `${n} جرعات فائتة متتالية لشخص عالي الخطورة، يُنصح بمراجعة الطبيب.`, 'Adherence 5+ (high-risk)', 'missed3Meds'))
+      `${n} جرعات فائتة متتالية لشخص عالي الخطورة، ينصح بمراجعة الطبيب.`, 'Adherence 5+ (high-risk)', 'missed3Meds'))
   } else if (n >= ADHERENCE.alertCaregiver || (dem && n >= ADHERENCE.dementiaAlert)) {
     out.push(a('adherence_caregiver', 'general', 'warning', 'caregiver', n,
       'Missed medications', `${n} consecutive missed doses.`,
@@ -55,7 +55,7 @@ export function evaluateGeneral(ctx: ClinicalContext): ClinicalAlert[] {
     if (hrNow.v > urgentCeiling) {
       out.push(a('hr_urgent_high', 'general', 'urgent', 'caregiver', hrNow.v,
         'Very high heart rate', `Heart rate ${hrNow.v} bpm, above ${urgentCeiling}.`,
-        `نبض مرتفع جدًا ${hrNow.v}.`, `Generic HR >${urgentCeiling}${why}`))
+        `نبض مرتفع جدا ${hrNow.v}.`, `Generic HR >${urgentCeiling}${why}`))
     } else if (hrNow.v > ceiling) {
       out.push(a('hr_high', 'general', mods.escalateOneLevel ? 'urgent' : 'warning', 'caregiver', hrNow.v,
         'Elevated heart rate', `Heart rate ${hrNow.v} bpm, above ${ceiling}.`,

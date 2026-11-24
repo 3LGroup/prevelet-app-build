@@ -59,6 +59,16 @@ export async function setCaregiverEditAccess(patientId: string, caregiverId: str
   return { ok: true as const }
 }
 
+/**
+ * The order caregivers are asked for help, after the primary (founder, 24 Nov 2026:
+ * "Admin, Second, Third"). The person or a Care Admin; ids in their new order.
+ */
+export async function setCaregiverOrder(patientId: string, caregiverIds: string[]) {
+  const { error } = await supabase.rpc('set_caregiver_order', { p_patient_id: patientId, p_caregiver_ids: caregiverIds })
+  if (error) return { ok: false as const, errorKey: errorKey(error.message) }
+  return { ok: true as const }
+}
+
 export async function setCaregiverRole(patientId: string, caregiverId: string, role: 'care_admin' | 'caregiver') {
   const { error } = await supabase.rpc('set_caregiver_role', { p_patient_id: patientId, p_caregiver_id: caregiverId, p_role: role })
   if (error) return { ok: false as const, errorKey: errorKey(error.message) }

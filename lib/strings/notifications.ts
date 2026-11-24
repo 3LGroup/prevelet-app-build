@@ -43,6 +43,6 @@ export const ar: Record<string, string> = {
   'notif.openA11y': 'فتح الإشعارات',
   'notif.unreadA11y': 'الإشعارات، {count} غير مقروءة',
   'notif.markAllRead': 'تحديد الكل كمقروء',
-  'notif.attendanceSaved': 'شكرًا لك. تم حفظ إجابتك.',
-  'notif.attendanceAlready': 'تمت الإجابة عن هذا الموعد مسبقًا.',
+  'notif.attendanceSaved': 'شكرا لك. تم حفظ إجابتك.',
+  'notif.attendanceAlready': 'تمت الإجابة عن هذا الموعد مسبقا.',
 }

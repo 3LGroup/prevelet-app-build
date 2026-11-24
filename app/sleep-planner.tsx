@@ -12,12 +12,12 @@
  *     sleep_wake_time), the alarm and reminder on this phone.
  * The Individual only. Wording in Arabic and the cycle lines are drafts.
  */
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { View, Pressable, Switch, StyleSheet, Platform } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { Screen, Card, AppText, Body, Footnote, Button, DateWheel, iOS } from '../components/ui'
 import { HomeSectionTitle } from '../components/home/HomeSectionTitle'
-import { useAuthStore } from '../stores/authStore'
+import { useTargetPatient } from '../hooks/useTargetPatient'
 import { useSettingsStore } from '../stores/settingsStore'
 import { supabase } from '../lib/supabase'
 import { theme } from '../lib/theme'
@@ -77,14 +77,26 @@ function Chip({ label, sub, onPress, a11y }: { label: string; sub: string; onPre
 }
 
 export default function SleepPlannerScreen() {
-  const patient = useAuthStore((s) => s.patient)
-  const fetchPatient = useAuthStore((s) => s.fetchPatient)
+  // The person's own planner, or (with ?patientId=) a caregiver with edit access setting
+  // the person's schedule (founder, 24 Nov 2026). The alarm and the bedtime reminder
+  // live on the person's own phone, so a caregiver sets the times only.
+  const { patient, viewer, refresh } = useTargetPatient()
+  const forOther = viewer === 'caregiver'
   const alarm = useSettingsStore((s) => s.sleepAlarm)
   const reminder = useSettingsStore((s) => s.bedtimeReminder)
   const support = alarmSupport()
 
   const [bed, setBed] = useState<HM>(() => parseHHMM(patient?.sleep_bedtime) ?? { h: 22, m: 30 })
   const [wake, setWake] = useState<HM>(() => parseHHMM(patient?.sleep_wake_time) ?? { h: 6, m: 30 })
+  // A caregiver's copy of the person arrives after the first frame: start from their saved times.
+  const seeded = useRef(false)
+  useEffect(() => {
+    if (seeded.current || !patient) return
+    seeded.current = true
+    const b = parseHHMM(patient.sleep_bedtime), w = parseHHMM(patient.sleep_wake_time)
+    if (b) { setBed(b); setBedKey((k) => k + 1) }
+    if (w) { setWake(w); setWakeKey((k) => k + 1) }
+  }, [patient])
   const [enable, setEnable] = useState(!!alarm)
   const [remind, setRemind] = useState(!!reminder)
   const [busy, setBusy] = useState(false)
@@ -105,7 +117,7 @@ export default function SleepPlannerScreen() {
       .update({ sleep_bedtime: toHHMM(bed.h, bed.m), sleep_wake_time: toHHMM(wake.h, wake.m) }).eq('id', patient.id)
     if (error) { setBusy(false); setNote(t('ind.sleepSaveFailed')); return }
     const notes: string[] = []
-    if (support !== 'none') {
+    if (support !== 'none' && !forOther) {
       if (enable) {
         const r = await setWakeAlarm(wake.h, wake.m, true)
         if (r === 'denied') notes.push(t('ind.sleepAlarmDenied'))
@@ -116,7 +128,7 @@ export default function SleepPlannerScreen() {
         if (r === 'denied') notes.push(t('ind.sleepAlarmDenied'))
       } else if (reminder) await cancelBedtimeReminder()
     }
-    await fetchPatient()
+    await refresh()
     setBusy(false)
     setNote([t('ind.sleepSaved'), ...notes].join(' '))
   }
@@ -158,8 +170,10 @@ export default function SleepPlannerScreen() {
           <Footnote color={iOS.secondaryLabel} style={{ marginTop: 12 }}>{t('ind.sleepCyclesNote')}</Footnote>
         </Card>
 
-        {/* Alarm and reminder, then Save */}
+        {/* Alarm and reminder (the person's own phone), then Save */}
         <Card>
+          {forOther ? <Footnote color={iOS.secondaryLabel}>{t('ind.sleepOtherPhone')}</Footnote> : null}
+          {forOther ? null : <>
           <View style={styles.toggle}>
             <View style={{ flex: 1 }}>
               <Body weight="600">{t('ind.sleepEnableSchedule')}</Body>
@@ -182,6 +196,7 @@ export default function SleepPlannerScreen() {
           {support === 'notification' ? <Footnote color={iOS.secondaryLabel} style={{ marginTop: 8 }}>{t('ind.sleepSilentNote')}</Footnote> : null}
           {support === 'clock' ? <Footnote color={iOS.secondaryLabel} style={{ marginTop: 8 }}>{t('ind.sleepClockNote')}</Footnote> : null}
           {support === 'none' ? <Footnote color={iOS.secondaryLabel} style={{ marginTop: 8 }}>{t('ind.sleepWebNote')}</Footnote> : null}
+          </>}
           <View style={{ marginTop: 16 }}>
             <Button fullWidth onPress={save} disabled={busy} loading={busy}>{t('ind.sleepSave')}</Button>
           </View>

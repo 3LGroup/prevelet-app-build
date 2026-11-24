@@ -41,7 +41,7 @@ const SYNONYMS: Record<string, string[]> = {
 export function normalizeSearch(s: string): string {
   return s
     .toLowerCase()
-    .replace(/[ً-ْـ]/g, '')   // Arabic tashkeel + tatweel
+    .replace(/[\u064B-\u0652\u0640]/g, '')   // Arabic tashkeel + tatweel (written as codes: the app has no diacritics)
     .replace(/[آأإ]/g, 'ا') // آ أ إ → ا
     .replace(/ة/g, 'ه')             // ة → ه
     .replace(/ى/g, 'ي')             // ى → ي

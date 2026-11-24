@@ -18,11 +18,11 @@ export const en: Record<string, string> = {
 export const ar: Record<string, string> = {
   'sw.circle': 'دائرة رعايتي',
   'sw.caregiving': 'الأشخاص الذين تعتني بهم',
-  'sw.currentA11y': '{name}، المعروض حاليًا',
+  'sw.currentA11y': '{name}، المعروض حاليا',
   'sw.switchA11y': 'تبديل الملف. المعروض الآن: {name}',
-  'sw.loadFailed': 'تعذّر تحميل الأشخاص الذين تعتني بهم.',
+  'sw.loadFailed': 'تعذر تحميل الأشخاص الذين تعتني بهم.',
   'sw.careForSomeoneSub': 'تابع صحة شخص آخر بالحساب نفسه باستخدام رمز الدعوة الخاص به. يبقى سجلك الصحي كما هو.',
   'sw.toMyHealthA11y': 'التبديل إلى صحتي',
   'sw.toCaregivingA11y': 'التبديل إلى رعاية الآخرين',
-  'sw.startCaringA11y': 'التبديل إلى رعاية شخص. أضف شخصًا باستخدام رمزه',
+  'sw.startCaringA11y': 'التبديل إلى رعاية شخص. أضف شخصا باستخدام رمزه',
 }

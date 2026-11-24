@@ -66,13 +66,13 @@ export function evaluateHeartFailure(ctx: ClinicalContext): ClinicalAlert[] {
   if (hr) {
     if (hr.v > HF.hrEmergency) {
       out.push(a('hf_hr_emergency', 'heart_failure', 'emergency', 'emergency', hr.v,
-        'Very high heart rate', `Heart rate ${hr.v} bpm, emergency.`, `نبض مرتفع جدًا ${hr.v}.`, 'HF HR >130'))
+        'Very high heart rate', `Heart rate ${hr.v} bpm, emergency.`, `نبض مرتفع جدا ${hr.v}.`, 'HF HR >130'))
     } else if (hr.v > th(ctx, 'hf.hrHigh')) {
       out.push(a('hf_hr_high', 'heart_failure', 'warning', 'caregiver', hr.v,
         'Elevated heart rate', `Heart rate ${hr.v} bpm.`, `نبض مرتفع ${hr.v}.`, 'HF HR >110'))
     } else if (hr.v >= HF.hrSoftHigh) {
       out.push(a('hf_hr_soft', 'heart_failure', 'info', 'patient', hr.v,
-        'Heart rate a little high', `Heart rate ${hr.v} bpm, logging for trend.`, `نبض مرتفع قليلًا ${hr.v}، يُسجَّل للمتابعة.`, 'HF HR 100–110'))
+        'Heart rate a little high', `Heart rate ${hr.v} bpm, logging for trend.`, `نبض مرتفع قليلا ${hr.v}، يسجل للمتابعة.`, 'HF HR 100–110'))
     } else if (hr.v < HF.hrLow) {
       out.push(a('hf_hr_low', 'heart_failure', 'warning', 'caregiver', hr.v,
         'Low heart rate', `Heart rate ${hr.v} bpm, bradycardia.`, `نبض منخفض ${hr.v}.`, 'HF HR <50'))
@@ -87,7 +87,7 @@ export function evaluateHeartFailure(ctx: ClinicalContext): ClinicalAlert[] {
   if (nightDip) {
     out.push(a('hf_pnd', 'heart_failure', 'urgent', 'caregiver', nightDip.v,
       'Nocturnal breathlessness', `Overnight SpO₂ dipped to ${nightDip.v}%: possible PND/orthopnea.`,
-      `هبوط الأكسجين ليلًا إلى ${nightDip.v}%، ضيق تنفس ليلي محتمل.`, 'HF nocturnal PND'))
+      `هبوط الأكسجين ليلا إلى ${nightDip.v}%، ضيق تنفس ليلي محتمل.`, 'HF nocturnal PND'))
   }
 
   return out

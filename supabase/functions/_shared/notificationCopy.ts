@@ -52,7 +52,7 @@ export const NOTIFICATION_COPY: Record<NotificationKind, Partial<Record<Audience
   med_unconfirmed: {
     patient: {
       en: { title: 'Medication Not Confirmed', body: "You haven't confirmed taking your medication yet." },
-      ar: { title: 'لم يتم تأكيد تناول الدواء', body: 'لم تسجّل تناول دوائك حتى الآن.' },
+      ar: { title: 'لم يتم تأكيد تناول الدواء', body: 'لم تسجل تناول دوائك حتى الآن.' },
     },
     caregiver: {
       en: { title: 'Medication Not Confirmed', body: "{patient} hasn't confirmed taking their medication yet." },
@@ -72,11 +72,11 @@ export const NOTIFICATION_COPY: Record<NotificationKind, Partial<Record<Audience
   band_reconnected: {
     patient: {
       en: { title: 'Wearable Reconnected', body: 'Your Prevelet band is connected again, and readings are updating.' },
-      ar: { title: 'السوار متصل الآن', body: 'عاد اتصال سوارك بالتطبيق، ويتم تحديث القراءات مجددًا.' },
+      ar: { title: 'السوار متصل الآن', body: 'عاد اتصال سوارك بالتطبيق، ويتم تحديث القراءات مجددا.' },
     },
     caregiver: {
       en: { title: 'Wearable Reconnected', body: "{patient}'s band is connected again, and readings are updating." },
-      ar: { title: 'السوار متصل الآن', body: 'عاد اتصال سوار {patient}، ويتم تحديث القراءات مجددًا.' },
+      ar: { title: 'السوار متصل الآن', body: 'عاد اتصال سوار {patient}، ويتم تحديث القراءات مجددا.' },
     },
   },
   band_low_battery: {
@@ -132,7 +132,7 @@ export const NOTIFICATION_COPY: Record<NotificationKind, Partial<Record<Audience
   monthly_review: {
     patient: {
       en: { title: 'Your Monthly Review', body: "Your monthly review is ready. Take a moment to record how you've been feeling." },
-      ar: { title: 'مراجعتك الشهرية', body: 'حان وقت مراجعتك الشهرية، سجّل كيف كان شعورك خلال الشهر.' },
+      ar: { title: 'مراجعتك الشهرية', body: 'حان وقت مراجعتك الشهرية، سجل كيف كان شعورك خلال الشهر.' },
     },
     caregiver: {
       en: { title: 'Monthly Review Available', body: "{patient}'s monthly review is now available." },
@@ -143,11 +143,11 @@ export const NOTIFICATION_COPY: Record<NotificationKind, Partial<Record<Audience
   weekly_missed_doses: {
     patient: {
       en: { title: 'Your Weekly Medication Summary', body: "Doses not marked as taken last week: {count}. Open Prevelet to see which." },
-      ar: { title: 'ملخص أدويتك الأسبوعي', body: 'عدد الجرعات التي لم يُسجَّل تناولها الأسبوع الماضي: {count}. افتح بريڤيلت لمعرفتها.' },
+      ar: { title: 'ملخص أدويتك الأسبوعي', body: 'عدد الجرعات التي لم يسجل تناولها الأسبوع الماضي: {count}. افتح بريڤيلت لمعرفتها.' },
     },
     caregiver: {
       en: { title: 'Weekly Medication Summary', body: 'Doses {patient} did not mark as taken last week: {count}.' },
-      ar: { title: 'ملخص الأدوية الأسبوعي', body: 'عدد الجرعات التي لم يُسجَّل تناولها لـ{patient} الأسبوع الماضي: {count}.' },
+      ar: { title: 'ملخص الأدوية الأسبوعي', body: 'عدد الجرعات التي لم يسجل تناولها لـ{patient} الأسبوع الماضي: {count}.' },
     },
   },
   help_request: {

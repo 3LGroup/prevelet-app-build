@@ -42,7 +42,7 @@ export function applyCrossConditionOverrides(ctx: ClinicalContext, alerts: Clini
         value: bp.sys,
         title: 'Above the combined target',
         message: `BP ${bp.sys}/${bp.dia}. With diabetes and hypertension together the target is under 130/80.`,
-        messageAr: `ضغط ${bp.sys}/${bp.dia}. مع السكري وارتفاع الضغط معًا، الهدف أقل من 130/80.`,
+        messageAr: `ضغط ${bp.sys}/${bp.dia}. مع السكري وارتفاع الضغط معا، الهدف أقل من 130/80.`,
         source: 'DM+HTN target <130/80',
       })
     }
@@ -76,7 +76,7 @@ export function applyCrossConditionOverrides(ctx: ClinicalContext, alerts: Clini
         code: 'triple_fall_risk', domain: 'general', severity: 'info', recipient: 'caregiver',
         title: 'Fall risk monitoring active',
         message: 'Diabetes, hypertension and dementia together: fall-risk monitoring stays on continuously.',
-        messageAr: 'السكري وارتفاع الضغط والخرف معًا: مراقبة خطر السقوط مفعّلة باستمرار.',
+        messageAr: 'السكري وارتفاع الضغط والخرف معا: مراقبة خطر السقوط مفعلة باستمرار.',
         source: 'DM+HTN+Dementia fall risk always on',
       })
     }
@@ -94,7 +94,7 @@ export function applyCrossConditionOverrides(ctx: ClinicalContext, alerts: Clini
       out.push({
         code: 'htn_ckd_diuretic', domain: 'ckd', severity: 'info', recipient: 'caregiver',
         title: 'Review diuretic dose', message: 'HTN + CKD: diuretic dosing should be reviewed with the prescriber.',
-        messageAr: 'ارتفاع الضغط مع مرض الكلى: يُنصح بمراجعة جرعة مدرّ البول.', source: 'HTN+CKD diuretic review',
+        messageAr: 'ارتفاع الضغط مع مرض الكلى: ينصح بمراجعة جرعة مدر البول.', source: 'HTN+CKD diuretic review',
       })
     }
   }
@@ -129,7 +129,7 @@ export function applyCrossConditionOverrides(ctx: ClinicalContext, alerts: Clini
       out.push({
         code: 'dm_hf_recheck', domain: 'diabetes', severity: 'info', recipient: 'patient',
         title: 'Check your glucose', message: 'Your weight changed: please take a glucose reading too.',
-        messageAr: 'تغيّر وزنك، يرجى قياس السكر أيضًا.', source: 'DM+HF weight→glucose recheck',
+        messageAr: 'تغير وزنك، يرجى قياس السكر أيضا.', source: 'DM+HF weight→glucose recheck',
       })
     }
   }

@@ -21,6 +21,7 @@ import { GoalSlider } from '../components/activity/GoalSlider'
 import { StepBars, type Bar } from '../components/activity/StepBars'
 import { HomeSectionTitle } from '../components/home/HomeSectionTitle'
 import { useTargetPatient } from '../hooks/useTargetPatient'
+import { useCanEditCare } from '../hooks/useCanEditCare'
 import { supabase } from '../lib/supabase'
 import { theme } from '../lib/theme'
 import { t, fmtDate, fmtTime } from '../lib/i18n'
@@ -36,6 +37,8 @@ const n = (v: number) => v.toLocaleString('en-US')
 
 export default function ActivityScreen() {
   const { patient, viewer, refresh } = useTargetPatient()
+  // The person, or the Care Admin and caregivers they allow (founder, 24 Nov 2026).
+  const canEdit = useCanEditCare(patient?.id ?? null, viewer) === true
   const tz = safeZone(patient?.timezone)
   const [rows, setRows] = useState<StepRow[] | null>(null)
   const [range, setRange] = useState(1) // Week
@@ -114,7 +117,7 @@ export default function ActivityScreen() {
             </View>
           </View>
           <View style={styles.goalRow}>
-            {viewer === 'patient' && !editing ? (
+            {canEdit && !editing ? (
               <Pressable onPress={() => { setDraft(goal); setEditing(true); setNote('') }} accessibilityRole="button" style={styles.editPill}>
                 <AppText variant="subhead" weight="600" color={theme.brand.tintText}>{t('ind.actEditGoal')}</AppText>
               </Pressable>

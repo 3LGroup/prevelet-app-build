@@ -20,6 +20,7 @@ import { Screen, Card, AppText, Body, Footnote, Segmented, iOS, ForwardChevron }
 import { StepBars, type Bar } from '../components/activity/StepBars'
 import { HomeSectionTitle } from '../components/home/HomeSectionTitle'
 import { useTargetPatient } from '../hooks/useTargetPatient'
+import { useCanEditCare } from '../hooks/useCanEditCare'
 import { supabase } from '../lib/supabase'
 import { theme } from '../lib/theme'
 import { TOUCH } from '../constants/design'
@@ -34,7 +35,9 @@ const RANGES = ['Month', 'Week'] as const // her order
 const clock = (x: { h: number; m: number }) => fmtTime(new Date(2000, 0, 1, x.h, x.m))
 
 export default function SleepScreen() {
-  const { patient, viewer } = useTargetPatient()
+  const { patient, viewer, params } = useTargetPatient()
+  // The person, or the Care Admin and caregivers they allow (founder, 24 Nov 2026).
+  const canEdit = useCanEditCare(patient?.id ?? null, viewer) === true
   const tz = safeZone(patient?.timezone)
   const [rows, setRows] = useState<SleepRow[] | null>(null)
   const [range, setRange] = useState(1) // Week
@@ -107,9 +110,9 @@ export default function SleepScreen() {
         </Card>
 
         {/* Sleep Planner */}
-        {viewer === 'patient' ? (
+        {canEdit ? (
           <Card>
-            <Pressable onPress={() => router.push('/sleep-planner' as never)} accessibilityRole="button"
+            <Pressable onPress={() => router.push({ pathname: '/sleep-planner', params } as never)} accessibilityRole="button"
               accessibilityLabel={`${t('ind.sleepPlanner')}. ${t('ind.sleepPlannerHint')}`} style={styles.plannerRow}>
               <View style={styles.plannerIcon}><Ionicons name="calendar-outline" size={20} color={theme.brand.tintText} /></View>
               <View style={{ flex: 1 }}>

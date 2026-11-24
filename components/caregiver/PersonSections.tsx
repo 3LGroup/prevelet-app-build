@@ -36,7 +36,8 @@ const ROWS: RowDef[] = [
   { key: 'Tasks', icon: 'list-outline', open: section('tasks') },
   { key: 'Sleep', icon: 'moon-outline', open: screen('/sleep') },
   { key: 'Activity', icon: 'footsteps-outline', open: screen('/activity') },
-  { key: 'Reminders', icon: 'notifications-outline', open: section('reminders') },
+  // The person's full Reminders list (founder, 24 Nov 2026: caregivers can change them too).
+  { key: 'Reminders', icon: 'notifications-outline', open: screen('/care-reminders') },
   { key: 'Records', icon: 'folder-outline', open: section('records') },
   { key: 'Location', icon: 'location-outline', open: section('location') },
   { key: 'Caregivers', icon: 'people-outline', open: section('caregivers') },

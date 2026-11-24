@@ -46,7 +46,7 @@ export function computeCareTier(ctx: ClinicalContext, opts?: { unstable?: boolea
   const cadence = tier === 3 ? 'Continuous vitals · Daily caregiver summary'
     : tier === 2 ? 'Vitals every 48 hrs · Weekly caregiver summary'
     : 'Weekly check-in · Monthly summary'
-  const cadenceAr = tier === 3 ? 'مراقبة مستمرة · ملخص يومي لمقدّم الرعاية'
+  const cadenceAr = tier === 3 ? 'مراقبة مستمرة · ملخص يومي لمقدم الرعاية'
     : tier === 2 ? 'العلامات كل ٤٨ ساعة · ملخص أسبوعي'
     : 'فحص أسبوعي · ملخص شهري'
 

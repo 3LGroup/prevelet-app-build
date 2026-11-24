@@ -187,7 +187,7 @@ const ar: Dict = {
   i_need_help: 'أحتاج مساعدة',
   tap_alert_caregivers: 'اضغط لتنبيه مقدمي الرعاية',
   sos_button: 'طلب مساعدة',
-  sos_hint: 'اضغط لتنبيه عائلتك فورًا',
+  sos_hint: 'اضغط لتنبيه عائلتك فورا',
   blood_sugar: 'سكر الدم',
   your_vitals: 'مؤشراتك الحيوية',
   medications: 'الأدوية',
@@ -202,7 +202,7 @@ const ar: Dict = {
   my_care_team: 'فريق الرعاية',
   language: 'اللغة',
   larger_text: 'نص أكبر',
-  high_contrast: 'تباين عالٍ',
+  high_contrast: 'تباين عال',
   voice_guidance: 'الإرشاد الصوتي',
   privacy_consent: 'الخصوصية والموافقة',
   send_feedback: 'إرسال ملاحظات',
@@ -254,7 +254,7 @@ const ar: Dict = {
   // ---- status / risk ----
   normal: 'طبيعي',
   elevated: 'مرتفع',
-  high_status: 'مرتفع جدًا',
+  high_status: 'مرتفع جدا',
   stable: 'مستقر',
   needs_attention: 'يحتاج إلى انتباه',
   in_range: 'ضمن النطاق',
@@ -279,12 +279,12 @@ const ar: Dict = {
   // ---- common actions ----
   add: 'إضافة', edit: 'تعديل', delete: 'حذف', close: 'إغلاق',
   confirm: 'تأكيد', back: 'رجوع', next: 'التالي', done: 'تم',
-  retry: 'إعادة المحاولة', loading: 'جارٍ التحميل…',
+  retry: 'إعادة المحاولة', loading: 'جار التحميل…',
   // ---- states ----
   building_trend: 'يجري تكوين الرسم البياني.',
   no_readings_yet: 'لا توجد قراءات بعد.',
   offline_mode: 'وضع عدم الاتصال',
-  reconnecting: 'تتم إعادة الاتصال تلقائيًا. تم حفظ تغييراتك وستتم مزامنتها تلقائيًا — لا حاجة لأي إجراء منك.',
+  reconnecting: 'تتم إعادة الاتصال تلقائيا. تم حفظ تغييراتك وستتم مزامنتها تلقائيا — لا حاجة لأي إجراء منك.',
 
 }
 

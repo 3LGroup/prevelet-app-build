@@ -29,7 +29,7 @@ export function AccessibilityCard({ className }: { className?: string }) {
     if (Platform.OS === 'web') { go(); return }
     Alert.alert(
       lang === 'ar' ? 'التبديل إلى العربية؟' : 'Switch to English?',
-      lang === 'ar' ? 'سيُعاد تشغيل التطبيق لعرضه بالعربية.' : 'The app restarts to show it in English.',
+      lang === 'ar' ? 'سيعاد تشغيل التطبيق لعرضه بالعربية.' : 'The app restarts to show it in English.',
       [
         { text: lang === 'ar' ? 'إلغاء' : 'Cancel', style: 'cancel' },
         { text: lang === 'ar' ? 'تبديل' : 'Switch', onPress: go },

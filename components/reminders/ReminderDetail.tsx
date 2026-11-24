@@ -17,6 +17,7 @@ import { theme } from '../../lib/theme'
 import { goBack } from '../../lib/nav'
 import { useAuthStore } from '../../stores/authStore'
 import { useActiveRole } from '../../lib/role'
+import { useCanEditCare } from '../../hooks/useCanEditCare'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { LAYOUT } from '../../constants/design'
 import { addDays } from '../../lib/dates'
@@ -59,6 +60,9 @@ export function ReminderDetail({ id }: { id: string | undefined }) {
   const [mode, setMode] = useState<Mode>('view')
   const [snoozed, setSnoozed] = useState<Date | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  // Changing or deleting: the person, or the Care Admin and caregivers they allow
+  // (founder, 24 Nov 2026). Done, attendance and snooze stay open to everyone.
+  const canEdit = useCanEditCare(r?.patient_id ?? null, actorRole) === true
   const [info, setInfo] = useState(false)
 
   const load = useCallback(async () => {
@@ -85,11 +89,11 @@ export function ReminderDetail({ id }: { id: string | undefined }) {
     if (mode !== 'view') {
       return <BarButton label={t('rem.cancel')} onPress={() => modeRef.current('view')} accessibilityLabel={t('rem.cancel')} />
     }
-    if (active) {
+    if (active && canEdit) {
       return <BarButton label={t('rem.edit')} onPress={() => modeRef.current('edit')} accessibilityLabel={t('rem.editA11y')} />
     }
     return null
-  }, [mode, active])
+  }, [mode, active, canEdit])
   const options = useMemo(
     () => ({ title, headerRight: headerRight ? () => headerRight : undefined }),
     [title, headerRight],
@@ -304,9 +308,11 @@ export function ReminderDetail({ id }: { id: string | undefined }) {
         </View>
       ) : null}
 
-      <View style={styles.section}>
-        <Button variant="delete" onPress={remove} loading={busy === 'delete'} fullWidth>{t('rem.delete')}</Button>
-      </View>
+      {canEdit ? (
+        <View style={styles.section}>
+          <Button variant="delete" onPress={remove} loading={busy === 'delete'} fullWidth>{t('rem.delete')}</Button>
+        </View>
+      ) : null}
 
       <IntervalInfo code={test?.code ?? null} open={info} onClose={() => setInfo(false)} />
     </PushedScreen>

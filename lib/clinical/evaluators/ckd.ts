@@ -25,7 +25,7 @@ export function evaluateCkd(ctx: ClinicalContext): ClinicalAlert[] {
       if (c === 'nsaid') {
         out.push(a('ckd_drug_nsaid', 'ckd', 'urgent', 'caregiver', undefined,
           'NSAID with CKD: avoid', `${m.name} (NSAID) can worsen kidney function in Stage ${stage}. HARD flag.`,
-          `${m.name} (مضاد التهاب) يضر الكلى في المرحلة ${stage}، تجنّب.`, 'KDIGO NSAID HARD flag'))
+          `${m.name} (مضاد التهاب) يضر الكلى في المرحلة ${stage}، تجنب.`, 'KDIGO NSAID HARD flag'))
       } else if (c === 'metformin' && (atLeast(stage, '4') || (ctx.profile.egfr != null && ctx.profile.egfr < 30))) {
         // §5.3 metformin SOFT flag applies specifically when eGFR < 30 (Stage 4+)
         out.push(a('ckd_drug_metformin', 'ckd', 'warning', 'caregiver', undefined,

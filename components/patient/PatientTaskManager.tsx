@@ -15,7 +15,7 @@ import {
   SecondaryText,
 } from '../ui'
 import { TaskFormFields } from './TaskFormFields'
-import { taskDetail, taskFields, taskName } from '../../lib/taskName'
+import { inTaskList, taskDetail, taskFields, taskName } from '../../lib/taskName'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../stores/authStore'
 import { theme } from '../../lib/theme'
@@ -254,10 +254,11 @@ export function PatientTaskManager() {
   }
 
   // Group tasks by status
-  const pendingTasks = tasks.filter((t) => t.status === 'pending')
+  // A task more than 24 hours past its time is history only (founder, 24 Nov 2026).
+  const pendingTasks = tasks.filter((t) => t.status === 'pending' && inTaskList(t))
     .sort((a, b) => new Date(a.due_at).getTime() - new Date(b.due_at).getTime())
   // Everything already done or past, newest first (the query's order).
-  const historyTasks = tasks.filter((t) => t.status !== 'pending')
+  const historyTasks = tasks.filter((t) => t.status !== 'pending' || !inTaskList(t))
 
   const renderTask = (task: Task) => {
     const icon = taskIcons[task.type] || 'checkbox-outline'

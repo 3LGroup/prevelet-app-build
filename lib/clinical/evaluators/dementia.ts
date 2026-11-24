@@ -18,7 +18,7 @@ export function evaluateDementia(ctx: ClinicalContext): ClinicalAlert[] {
       if (isNight) {
         out.push(a('geofence_night_exit', 'dementia', 'emergency', 'emergency', Math.round(dist),
           'Left safe zone at night', `Now ${Math.round(dist)}m outside the safe zone during night hours.`,
-          `خروج من المنطقة الآمنة ليلًا (${Math.round(dist)} متر).`, 'Geofence night exit', 'geofenceNightExit'))
+          `خروج من المنطقة الآمنة ليلا (${Math.round(dist)} متر).`, 'Geofence night exit', 'geofenceNightExit'))
       } else {
         // Daytime exit → caregiver notification (a >30-min exit would warrant urgent;
         // duration tracking requires persisted state, so we notify on detection).
@@ -68,7 +68,7 @@ export function evaluateDementia(ctx: ClinicalContext): ClinicalAlert[] {
   if (ctx.recentFall) {
     out.push(a('dementia_fall', 'dementia', 'emergency', 'emergency', undefined,
       'Fall detected', 'A fall was detected. Immediate check needed.',
-      'تم اكتشاف سقوط، يلزم التحقق فورًا.', 'Dementia fall', 'fallDetected'))
+      'تم اكتشاف سقوط، يلزم التحقق فورا.', 'Dementia fall', 'fallDetected'))
   }
 
   return out

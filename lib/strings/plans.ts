@@ -18,14 +18,14 @@ export const en: Record<string, string> = {
 
 export const ar: Record<string, string> = {
   'plan.title': 'اختر خطتك',
-  'plan.subtitle': 'اطّلع على ما تتضمنه كل خطة.',
+  'plan.subtitle': 'اطلع على ما تتضمنه كل خطة.',
   'plan.included': 'مشمولة مع جهازك',
   'plan.activate': 'تفعيل الخطة المشمولة',
-  'plan.notEligible': 'لا يمكن لهذا الحساب استخدام الخطة المشمولة حاليًا.',
-  'plan.failed': 'تعذّر تفعيل الخطة. يرجى المحاولة مرة أخرى.',
-  'plan.notAvailable': 'الدفع غير متاح حاليًا.',
-  'plan.later': 'سأقرر لاحقًا',
-  'plan.perMonth': '{price} {currency} شهريًا',
-  'plan.perYear': '{price} {currency} سنويًا',
+  'plan.notEligible': 'لا يمكن لهذا الحساب استخدام الخطة المشمولة حاليا.',
+  'plan.failed': 'تعذر تفعيل الخطة. يرجى المحاولة مرة أخرى.',
+  'plan.notAvailable': 'الدفع غير متاح حاليا.',
+  'plan.later': 'سأقرر لاحقا',
+  'plan.perMonth': '{price} {currency} شهريا',
+  'plan.perYear': '{price} {currency} سنويا',
   'plan.price': '{price} {currency}',
 }

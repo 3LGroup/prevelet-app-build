@@ -19,7 +19,7 @@ export function evaluateDiabetes(ctx: ClinicalContext): ClinicalAlert[] {
     if (v < th(ctx, 'glucose.criticalLow')) {
       out.push(a('glucose_critical_low', 'diabetes', 'emergency', 'emergency', v,
         'Critical low glucose', `Glucose ${v} mmol/L: severe hypoglycemia. Emergency response.`,
-        `سكر منخفض جدًا ${v} ملمول/ل، هبوط حاد. استجابة طارئة.`, 'ADA hypoglycemia L3', 'hypoEpisode'))
+        `سكر منخفض جدا ${v} ملمول/ل، هبوط حاد. استجابة طارئة.`, 'ADA hypoglycemia L3', 'hypoEpisode'))
     } else if (v < lowWarn) {
       out.push(a('glucose_low', 'diabetes', 'urgent', 'caregiver', v,
         'Low glucose', `Glucose ${v} mmol/L: hypoglycemia. Treat now.`,
@@ -27,7 +27,7 @@ export function evaluateDiabetes(ctx: ClinicalContext): ClinicalAlert[] {
     } else if (v >= GLUCOSE.criticalHigh) {
       out.push(a('glucose_critical_high', 'diabetes', 'emergency', 'emergency', v,
         'Critical high glucose', `Glucose ${v} mmol/L: risk of DKA/HHS. Emergency response.`,
-        `سكر مرتفع جدًا ${v} ملمول/ل، خطر الحماض. استجابة طارئة.`, 'ADA hyperglycemia crisis'))
+        `سكر مرتفع جدا ${v} ملمول/ل، خطر الحماض. استجابة طارئة.`, 'ADA hyperglycemia crisis'))
     } else if (v >= highWarn) {
       out.push(a('glucose_high', 'diabetes', 'warning', 'caregiver', v,
         'High glucose', `Glucose ${v} mmol/L: sustained hyperglycemia.`,
@@ -45,7 +45,7 @@ export function evaluateDiabetes(ctx: ClinicalContext): ClinicalAlert[] {
     if (h.pct > HBA1C.poorHigh) {
       out.push(a('hba1c_critical', 'diabetes', 'urgent', 'caregiver', h.pct,
         'HbA1c critically high', `HbA1c ${h.pct}%: long-term control is poor. Physician review needed.`,
-        `الهيموغلوبين السكري ${h.pct}% مرتفع جدًا، يلزم مراجعة الطبيب.`, 'ADA HbA1c'))
+        `الهيموغلوبين السكري ${h.pct}% مرتفع جدا، يلزم مراجعة الطبيب.`, 'ADA HbA1c'))
     } else if (h.pct > HBA1C.borderlineHigh) {
       out.push(a('hba1c_high', 'diabetes', 'warning', 'caregiver', h.pct,
         'HbA1c high', `HbA1c ${h.pct}%, above goal.`, `الهيموغلوبين السكري ${h.pct}% أعلى من الهدف.`, 'ADA HbA1c'))
@@ -66,11 +66,11 @@ export function evaluateDiabetes(ctx: ClinicalContext): ClinicalAlert[] {
     if (tir.pct < 50) {
       out.push(a('tir_low', 'diabetes', 'warning', 'caregiver', tir.pct,
         'Time-in-Range low', `Only ${tir.pct}% of readings in range (last 14 days). Review plan.`,
-        `الوقت ضمن النطاق ${tir.pct}% فقط خلال ١٤ يومًا.`, 'ADA Time-in-Range'))
+        `الوقت ضمن النطاق ${tir.pct}% فقط خلال ١٤ يوما.`, 'ADA Time-in-Range'))
     } else if (tir.pct < 70) {
       // §1.3 amber → weekly summary to caregiver (not patient)
       out.push(a('tir_amber', 'diabetes', 'info', 'caregiver', tir.pct,
-        'Time-in-Range below goal', `${tir.pct}% in range (last 14 days), below the 70% goal.`, `الوقت ضمن النطاق ${tir.pct}% خلال ١٤ يومًا.`, 'ADA Time-in-Range'))
+        'Time-in-Range below goal', `${tir.pct}% in range (last 14 days), below the 70% goal.`, `الوقت ضمن النطاق ${tir.pct}% خلال ١٤ يوما.`, 'ADA Time-in-Range'))
     }
   }
 

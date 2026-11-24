@@ -71,7 +71,7 @@ export function evaluatePostDischarge(ctx: ClinicalContext): ClinicalAlert[] {
   if (lowDays.size >= 2) {
     out.push(a('wellbeing_low', 'post_discharge', 'urgent', 'caregiver', undefined,
       'Wellbeing dropping', 'Reported feeling poorly for 2+ days: a check-in call is recommended.',
-      'تم الإبلاغ عن شعور سيئ لأكثر من يومين، يُنصح بمكالمة اطمئنان.', 'Post-discharge wellbeing'))
+      'تم الإبلاغ عن شعور سيئ لأكثر من يومين، ينصح بمكالمة اطمئنان.', 'Post-discharge wellbeing'))
   }
 
   // Weekly surgical-site / wound check (surgical discharges)
@@ -84,7 +84,7 @@ export function evaluatePostDischarge(ctx: ClinicalContext): ClinicalAlert[] {
     } else if (!wound || daysBetween(ctx.now, wound.at) >= 7) {
       out.push(a('wound_due', 'post_discharge', 'info', 'patient', undefined,
         'Wound check', 'Please check your surgical wound for redness, swelling, or discharge.',
-        'يرجى فحص الجرح الجراحي بحثًا عن احمرار أو تورم أو إفراز.', 'Surgical-site monitoring'))
+        'يرجى فحص الجرح الجراحي بحثا عن احمرار أو تورم أو إفراز.', 'Surgical-site monitoring'))
     }
   }
 

@@ -26,3 +26,16 @@ export function taskFields(words: string, suggestion: TaskType | ''): { type: Ta
   if (!text && !suggestion) return null
   return { type: suggestion || 'personal', description: text || null }
 }
+
+/**
+ * A task stays in the list for 24 hours after its time, then only in history
+ * (founder, 24 Nov 2026: "after 24 hours they won't appear, it looks crowded;
+ * let's leave it in history only"). A task with no time stays in the list.
+ */
+export const TASK_LIST_HOURS = 24
+
+export function inTaskList(task: { due_at?: string | null }, now: Date = new Date()): boolean {
+  if (!task.due_at) return true
+  const due = Date.parse(task.due_at)
+  return Number.isNaN(due) || now.getTime() - due < TASK_LIST_HOURS * 3600_000
+}

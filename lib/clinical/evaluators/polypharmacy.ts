@@ -22,7 +22,7 @@ export function evaluatePolypharmacy(ctx: ClinicalContext): ClinicalAlert[] {
   // ── Polypharmacy overlay active (≥5 meds) ─────────────────────────────────
   out.push(a('polypharmacy_active', 'polypharmacy', 'info', 'caregiver', medCount,
     'Polypharmacy', `${medCount} active medications: interaction & fall-risk monitoring on.`,
-    `${medCount} أدوية فعّالة، مراقبة التفاعلات وخطر السقوط.`, 'Polypharmacy ≥5'))
+    `${medCount} أدوية فعالة، مراقبة التفاعلات وخطر السقوط.`, 'Polypharmacy ≥5'))
 
   // ── Fall-risk points ──────────────────────────────────────────────────────
   let points = 0

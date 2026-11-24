@@ -36,7 +36,7 @@ import { openNewReminder, openReminder, openLabResults } from './routes'
 const HISTORY_LIMIT = 30
 
 export function RemindersHome({
-  patientId, conditions, dialysis = false, back = false,
+  patientId, conditions, dialysis = false, back = false, canEdit = true,
 }: {
   patientId: string | null
   /** The person's recorded conditions (chronic illnesses + "Other" entries). */
@@ -44,6 +44,8 @@ export function RemindersHome({
   dialysis?: boolean
   /** Rendered as a pushed screen (native bar + back) rather than the tab root. */
   back?: boolean
+  /** Adding: the person, or the Care Admin and caregivers they allow (founder, 24 Nov 2026). */
+  canEdit?: boolean
 }) {
   const ownPatientId = useAuthStore((s) => s.patient?.id ?? null)
   const [list, setList] = useState<Reminder[] | null>(null)
@@ -110,7 +112,7 @@ export function RemindersHome({
       maxWidth={760}
       refreshControl={patientId ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={iOS.label} /> : undefined}
     >
-      <Button icon="plus" onPress={add} fullWidth disabled={!patientId}>{t('rem.add')}</Button>
+      {canEdit ? <Button icon="plus" onPress={add} fullWidth disabled={!patientId}>{t('rem.add')}</Button> : null}
 
       {!patientId ? (
         <Hint style={styles.section}>{t('rem.noPatient')}</Hint>
@@ -145,7 +147,7 @@ export function RemindersHome({
                 <AppText variant="headline" center style={{ marginTop: 10 }}>{t('rem.empty')}</AppText>
                 <AppText variant="callout" color={iOS.secondaryLabel} center style={{ marginTop: 4 }}>{t('rem.emptyHint')}</AppText>
                 <View style={{ marginTop: 16, alignSelf: 'stretch' }}>
-                  <Button variant="tinted" icon="plus" onPress={addAppointment} fullWidth>{t('rem.addAppointment')}</Button>
+                  {canEdit ? <Button variant="tinted" icon="plus" onPress={addAppointment} fullWidth>{t('rem.addAppointment')}</Button> : null}
                 </View>
               </View>
             </Card>

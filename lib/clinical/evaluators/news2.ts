@@ -33,7 +33,7 @@ export function evaluateNews2(ctx: ClinicalContext): { result: News2Result; aler
     alerts.push(a('news2_elevated', 'urgent', 'caregiver', result.total,
       'Vital signs need attention',
       `Early-warning score ${result.total}${which}. A carer should check in.`,
-      `مؤشر الإنذار المبكر ${result.total}${which}. يُفضّل أن يطمئن أحد مقدمي الرعاية.`,
+      `مؤشر الإنذار المبكر ${result.total}${which}. يفضل أن يطمئن أحد مقدمي الرعاية.`,
       undefined))
   }
 
