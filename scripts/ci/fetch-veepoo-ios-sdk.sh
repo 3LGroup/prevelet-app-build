@@ -36,5 +36,15 @@ git clone --depth 1 "$SDK_REPO" "$TMP/veepoo"
 echo "[veepoo-sdk] copying frameworks → $DEST"
 cp -R "$TMP/veepoo/$SRC_SUBDIR"/*.framework "$DEST"/
 
+# Apple refuses any binary that still carries bitcode (ITMS-90482; GRDFUSDK ships with it),
+# so strip it from every framework binary. A binary without bitcode is left as it is.
+if command -v xcrun >/dev/null 2>&1; then
+  for fw in "$DEST"/*.framework; do
+    bin="$fw/$(basename "$fw" .framework)"
+    [ -f "$bin" ] || continue
+    xcrun bitcode_strip -r "$bin" -o "$bin" && echo "[veepoo-sdk] bitcode stripped: $(basename "$fw")"
+  done
+fi
+
 echo "[veepoo-sdk] done:"
 ls -d "$DEST"/*.framework
