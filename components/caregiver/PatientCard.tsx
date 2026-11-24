@@ -85,6 +85,9 @@ interface PatientCardProps {
 
 export function PatientCard({ patient, onPress }: PatientCardProps) {
   const helpId = patient.active_help_id ?? null
+  // The red dot: an open help request, or a dose 30 min late (founder, 24 Nov 2026).
+  const lateDose = !helpId && patient.late_dose === true
+  const needsAttention = !!helpId || lateDose
   // The card always opens the person (founder, 23 Nov 2026: "when I press on Sara
   // it doesn't open"). An open help request reaches the caregiver through the
   // pop-up and the Notifications tab; the red dot only shows it is there.
@@ -114,7 +117,7 @@ export function PatientCard({ patient, onPress }: PatientCardProps) {
     <HealthCard
       onPress={handlePress}
       className="p-3.5"
-      accessibilityLabel={helpId ? `${name}. ${t('cgc.helpRequestedA11y')}` : name}
+      accessibilityLabel={helpId ? `${name}. ${t('cgc.helpRequestedA11y')}` : lateDose ? `${name}. ${t('cgc.doseLate')}` : name}
     >
       <View style={styles.headerRow}>
         <View>
@@ -122,11 +125,11 @@ export function PatientCard({ patient, onPress }: PatientCardProps) {
             <GradientFill kind="identity" radius={999} />
             <AppText variant="headline" color={theme.text.onTint}>{name[0]?.toUpperCase() || '?'}</AppText>
           </View>
-          {helpId ? <View style={styles.helpDot} accessibilityElementsHidden importantForAccessibility="no" /> : null}
+          {needsAttention ? <View style={styles.helpDot} accessibilityElementsHidden importantForAccessibility="no" /> : null}
         </View>
         <View style={styles.headerText}>
           <Headline color={iOS.label} numberOfLines={1}>{name}</Headline>
-          <Footnote color={iOS.secondaryLabel} numberOfLines={1}>{helpId ? t('cgc.helpRequested') : connection}</Footnote>
+          <Footnote color={iOS.secondaryLabel} numberOfLines={1}>{helpId ? t('cgc.helpRequested') : lateDose ? t('cgc.doseLate') : connection}</Footnote>
         </View>
       </View>
 

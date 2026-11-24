@@ -191,6 +191,15 @@ export function doseState(dose: ScheduledDose, now: Date = new Date()): DoseStat
   return 'pending'
 }
 
+/**
+ * A scheduled dose still unanswered FOLLOW_UP_AFTER_MIN after its time (and not yet
+ * missed): the red dot on a caregiver's card (founder, 24 Nov 2026: "30 minutes is
+ * reasonable"). Same doses as the Home card, so the two never disagree.
+ */
+export function hasLateDose(meds: Medication[], logs: MedicationLog[], now: Date = new Date(), tz?: string): boolean {
+  return cardDoses(meds, logs, now, tz).some((d) => doseState(d, now) === 'pending' && !isPastMissedMark(d.scheduled, now))
+}
+
 /** Doses that belong on the active Home card right now (upcoming, due, pending).
  *  A dose still unanswered 24 h after its time has become missed and leaves Home. */
 export function activeDoses(doses: ScheduledDose[], now: Date = new Date()): ScheduledDose[] {

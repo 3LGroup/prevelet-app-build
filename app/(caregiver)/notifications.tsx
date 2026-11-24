@@ -42,6 +42,7 @@ import type { Alert, CareActivity } from '../../types/database'
 import { anchorDirection, isolateFor } from '../../supabase/functions/_shared/notificationCopy'
 import { readDiff, repeatChoice, isSupersededNotice, type Change } from '../../lib/careChanges'
 import { taskName } from '../../lib/taskName'
+import { formatRelativeTime } from '../../lib/utils'
 
 const LAVENDER = tintAlpha(0.1, theme.brand.tint)
 
@@ -386,13 +387,16 @@ export default function NotificationsScreen() {
     const resolved = isResolved(a)
     const help = a.category === 'assistance'
     const title = help ? t('cgd.assistanceNeeded') : alertText(a.reason)
+    // Her Step 27 rows (24 Nov 2026): "Sara requested assistance · 16 min ago".
+    const line = help ? t('cgd.helpRowRequested', { name: personName }) : anchorDirection(`${personInText} · ${title}`, IS_RTL)
+    const ago = formatRelativeTime(a.created_at)
     const by = resolverName(a)
     const status = resolved ? (by ? t('cgd.resolvedBy', { name: by }) : t('cgd.resolved')) : t('cgd.open')
     return (
       <Pressable
         onPress={() => { markRead(key); setDetail(a) }}
         accessibilityRole="button"
-        accessibilityLabel={`${unread ? t('cgd.unread') + '. ' : ''}${personName}, ${title}. ${status}. ${fmtTime(a.created_at)}`}
+        accessibilityLabel={`${unread ? t('cgd.unread') + '. ' : ''}${help ? line : `${personName}, ${title}`}. ${status}. ${ago}`}
         style={[styles.row, { backgroundColor: iOS.card }]}
       >
         <View style={styles.rowTop}>
@@ -400,8 +404,8 @@ export default function NotificationsScreen() {
             color={resolved ? iOS.quaternary : help ? theme.notice.assistance : theme.notice.checkIn}
             icon={help ? 'hand-left' : 'warning'}
           />
-          <Body weight={unread ? '600' : '500'} color={iOS.label} style={styles.flex} numberOfLines={2}>{anchorDirection(`${personInText} · ${title}`, IS_RTL)}</Body>
-          <Footnote color={iOS.secondaryLabel} style={styles.time}>{fmtTime(a.created_at)}</Footnote>
+          <Body weight={unread ? '600' : '500'} color={iOS.label} style={styles.flex} numberOfLines={2}>{line}</Body>
+          <Footnote color={iOS.secondaryLabel} style={styles.time}>{ago}</Footnote>
         </View>
         <Footnote color={iOS.secondaryLabel} style={styles.sub}>
           {resolved && (a.caregiver_responded_at || a.acknowledged_at) ? `${status} · ${fmtTime((a.caregiver_responded_at || a.acknowledged_at)!)}` : status}

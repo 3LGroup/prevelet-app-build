@@ -566,6 +566,8 @@ export interface PatientWithLatestReading extends Patient {
   glucose_on_home?: boolean | null
   /** An open help request nobody has answered yet: the red dot on the avatar. */
   active_help_id?: string | null
+  /** A dose 30 min late with no answer (founder, 24 Nov 2026): the red dot too. */
+  late_dose?: boolean
 }
 
 export interface AlertWithPatient extends Alert {

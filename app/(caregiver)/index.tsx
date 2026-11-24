@@ -17,7 +17,8 @@ import { initAudioContext } from '../../lib/alert-sound'
 import { coalesceReadings } from '../../lib/vitals'
 import { displayName } from '../../lib/actor'
 import { theme } from '../../lib/theme'
-import type { PatientWithLatestReading, Alert, Profile, MonitoringTier } from '../../types/database'
+import type { PatientWithLatestReading, Alert, Profile, MonitoringTier, Medication, MedicationLog } from '../../types/database'
+import { hasLateDose } from '../../lib/meds/doses'
 import { t } from '../../lib/i18n'
 import { PreveletWordmark } from '../../components/brand/PreveletMark'
 import { stepsToday } from '../../components/home/ActivitySleep'
@@ -144,7 +145,7 @@ export default function CaregiverDashboard() {
       const summary = new Map(((summaryRows as any[] | null) ?? []).map((s) => [s.patient_id, s]))
       // The person's own Home choices and step goal, for the card's vitals row and Activity ring.
       const { data: choiceRows } = await supabase.from('patients')
-        .select('id, step_goal, hidden_vitals, glucose_on_home').in('id', patientData.map((p) => p.id))
+        .select('id, step_goal, hidden_vitals, glucose_on_home, timezone').in('id', patientData.map((p) => p.id))
       const choices = new Map(((choiceRows as any[] | null) ?? []).map((c) => [c.id, c]))
 
       // Fetch additional data for each patient with error handling per patient
@@ -170,7 +171,7 @@ export default function CaregiverDashboard() {
             const today = new Date()
             today.setHours(0, 0, 0, 0)
             const tomorrow = new Date(today.getTime() + 864e5)
-            const [{ data: readingRows }, { data: glucose }, { count: tasksCount }, { data: medications }, { count: takenCount }, { data: todayTasks }, { data: help }] = await Promise.all([
+            const [{ data: readingRows }, { data: glucose }, { count: tasksCount }, { data: medications }, { count: takenCount }, { data: todayTasks }, { data: help }, { data: doseMeds }, { data: doseLogs }] = await Promise.all([
               supabase.from('bracelet_readings').select('*').eq('patient_id', rpcPatient.id).eq('quality', 'reliable')
                 .order('timestamp', { ascending: false }).limit(30),
               supabase.from('glucose_readings').select('*').eq('patient_id', rpcPatient.id)
@@ -189,6 +190,10 @@ export default function CaregiverDashboard() {
                 .in('category', ['assistance', 'critical']).in('state', ['open', 'escalated'])
                 .is('responder_id', null).gte('created_at', new Date(Date.now() - 60 * 60_000).toISOString())
                 .order('created_at', { ascending: false }).limit(1),
+              // A dose 30 min late with no answer: the red dot too (founder, 24 Nov 2026).
+              supabase.from('medications').select('*').eq('patient_id', rpcPatient.id).eq('status', 'active'),
+              supabase.from('medication_logs').select('*').eq('patient_id', rpcPatient.id)
+                .gte('scheduled_time', new Date(Date.now() - 2 * 864e5).toISOString()),
             ])
             const choice = choices.get(rpcPatient.id)
             const taskList = (todayTasks as { status: string }[] | null) ?? []
@@ -252,6 +257,7 @@ export default function CaregiverDashboard() {
               hidden_vitals: choice?.hidden_vitals ?? [],
               glucose_on_home: choice?.glucose_on_home ?? null,
               active_help_id: ((help as { id: string }[] | null) ?? [])[0]?.id ?? null,
+              late_dose: hasLateDose((doseMeds as Medication[] | null) ?? [], (doseLogs as MedicationLog[] | null) ?? [], new Date(), choice?.timezone ?? undefined),
             }
 
             return patient
