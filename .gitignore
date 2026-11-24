@@ -61,3 +61,6 @@ SUPABASE_ACCESS.md
 # Local Xcode build output (archives, dSYMs, exported ipa)
 build/
 .visual/
+
+# Veepoo (VB10 band) SDK binaries, fetched at build time by scripts/ci/fetch-veepoo-ios-sdk.sh
+modules/veepoo-band/ios/Frameworks/

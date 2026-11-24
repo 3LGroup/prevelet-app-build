@@ -5,7 +5,7 @@
  * (hooks/useBraceletDevice.ts) both produce a reading and need the same downstream
  * behaviour: insert -> evaluate risk -> update tier -> raise + broadcast alerts ->
  * create patient events -> recalculate monitoring tier. This centralises that so a
- * real H59 reading drives the exact same dashboard/alerts/caregiver flow as the
+ * real band reading (H59 or VB10) drives the exact same dashboard/alerts/caregiver flow as the
  * simulator did.
  */
 import { V1_SCOPE } from './v1Scope'
@@ -37,6 +37,12 @@ export interface DeviceReadingInput {
   diastolic?: number | null
   spo2?: number | null
   sleep_minutes?: number | null
+  /** Today's steps so far (a running day total), with the band's distance and calories. */
+  steps?: number | null
+  distance_m?: number | null
+  calories?: number | null
+  /** The band's battery when the reading was taken (Profile › My Bracelet shows the latest). */
+  battery_pct?: number | null
   timestamp?: string
 }
 
@@ -85,6 +91,10 @@ export async function processBraceletReading(patient: Patient, input: DeviceRead
     diastolic: input.diastolic ?? null,
     spo2: input.spo2 ?? null,
     sleep_minutes: input.sleep_minutes ?? null,
+    steps: input.steps ?? null,
+    distance_m: input.distance_m ?? null,
+    calories: input.calories ?? null,
+    battery_pct: input.battery_pct ?? null,
     timestamp: input.timestamp ?? new Date().toISOString(),
   }
 

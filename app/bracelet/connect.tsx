@@ -5,9 +5,11 @@
  * bracelet nearby.", "Searching for your bracelet…"). No location is asked
  * for here — pairing doesn't need it.
  *
- * The search is real: H59Device scans for the band by name (native BLE; on
- * web, the browser's own Bluetooth chooser, which needs a tap to open). When
- * the band answers we remember its name and let go of the link — the home
+ * The search is real. On an iPhone it looks first for the VB10 band through
+ * Veepoo's SDK (lib/ble/veepoo), connecting once to check it answers, then for
+ * the older H59 (lib/ble/H59Device; on web, the browser's own Bluetooth
+ * chooser, which needs a tap to open). When a band answers we remember which
+ * one it is (its name, kind and, for the VB10, its address) and let go of the link — the home
  * screen owns the live connection and reconnects to the remembered band on
  * its own. If nothing answers in ~12s the screen says so plainly and offers
  * Try again / Skip for now; it never pretends a band was found.
@@ -24,6 +26,7 @@ import { Button, AppText } from '../../components/ui'
 import { iOS } from '../../components/ui/ios'
 import { BRAND, GRADIENT, dyn, BRAND_EXT, tintAlpha, FONT } from '../../constants/design'
 import { H59Device } from '../../lib/ble/H59Device'
+import { VeepooBand } from '../../lib/ble/veepoo/VeepooBand'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
@@ -33,6 +36,8 @@ import { goBack } from '../../lib/nav'
 type Phase = 'ready' | 'searching' | 'notfound'
 
 const SEARCH_MS = 12000
+/** The VB10 goes first; the H59 then gets a shorter look. */
+const H59_AFTER_VB10_MS = 8000
 const RING = 250
 
 /** Three rings breathing outward from the band, staggered — the radar. */
@@ -71,7 +76,8 @@ function Radar({ active }: { active: boolean }) {
 
 export default function ConnectBracelet() {
   const setPairedBand = useSettingsStore((s) => s.setPairedBand)
-  const available = H59Device.available()
+  const veepoo = VeepooBand.available()
+  const available = veepoo || H59Device.available()
   // Web Bluetooth's chooser can only open from a tap, so web waits for one.
   const [phase, setPhase] = useState<Phase>(Platform.OS === 'web' ? 'ready' : 'searching')
   const [detail, setDetail] = useState<string | null>(null)
@@ -91,14 +97,33 @@ export default function ConnectBracelet() {
       setPhase('notfound')
       return
     }
-    const device = new H59Device()
-    try {
-      const name = await device.connect('', SEARCH_MS)
-      await device.disconnect().catch(() => {})
-      if (!alive.current) return
-      setPairedBand(name)
+    const found = (name: string) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
       router.replace({ pathname: '/bracelet/connected', params: { name } })
+    }
+    if (veepoo) {
+      try {
+        const band = await VeepooBand.find({ timeoutMs: SEARCH_MS })
+        await VeepooBand.connect(band.mac)
+        await VeepooBand.disconnect()
+        if (!alive.current) return
+        const name = band.name || 'VB10'
+        setPairedBand(name, 'veepoo', band.mac)
+        found(name)
+        return
+      } catch {
+        await VeepooBand.disconnect()
+        if (!alive.current) return
+        if (!H59Device.available()) { setDetail(t('auth.braceletTips')); setPhase('notfound'); return }
+      }
+    }
+    const device = new H59Device()
+    try {
+      const name = await device.connect('', veepoo ? H59_AFTER_VB10_MS : SEARCH_MS)
+      await device.disconnect().catch(() => {})
+      if (!alive.current) return
+      setPairedBand(name, 'h59')
+      found(name)
     } catch (e) {
       await device.disconnect().catch(() => {})
       if (!alive.current) return
@@ -109,7 +134,7 @@ export default function ConnectBracelet() {
         : t('auth.braceletTips'))
       setPhase('notfound')
     }
-  }, [available, setPairedBand])
+  }, [available, veepoo, setPairedBand])
 
   // Native starts looking straight away, as the brand board shows.
   useEffect(() => { if (Platform.OS !== 'web') search() }, [search])

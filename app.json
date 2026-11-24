@@ -68,7 +68,7 @@
           "modes": [
             "central"
           ],
-          "bluetoothAlwaysPermission": "Aimura uses Bluetooth to connect to your health watch and read your vitals."
+          "bluetoothAlwaysPermission": "Prevelet uses Bluetooth to connect to your health band and read your vitals."
         }
       ]
     ],

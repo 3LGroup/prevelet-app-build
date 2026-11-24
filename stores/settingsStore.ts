@@ -11,6 +11,8 @@ const storage: StateStorage = {
 }
 
 export type Language = 'en' | 'ar'
+/** The band models the app can pair: the VB10 (Veepoo SDK) and the older H59. */
+export type BandKind = 'veepoo' | 'h59'
 
 export interface SleepAlarm {
   hour: number
@@ -31,6 +33,8 @@ interface SettingsState {
                              // hard refresh never re-enables fake data over a real device.
   pairedBand: string | null  // name of the band found on the Connect screen; the home
                              // screen reconnects to it on its own when this is set
+  pairedBandKind: BandKind | null // which band: 'veepoo' (VB10, Veepoo SDK) or 'h59'
+  pairedBandId: string | null     // the VB10's MAC, so a reconnect finds that band only
   // "Start My Health": a caregiver account using its own health record right
   // now (lib/role.ts activeRole). Per device; cleared on sign-out.
   myHealthMode: boolean
@@ -55,7 +59,7 @@ interface SettingsState {
   setVoiceGuidance: (v: boolean) => void
   setVisualAlerts: (v: boolean) => void
   setSimulationMode: (v: boolean) => void
-  setPairedBand: (name: string | null) => void
+  setPairedBand: (name: string | null, kind?: BandKind, id?: string | null) => void
   setMyHealthMode: (v: boolean) => void
 }
 
@@ -69,6 +73,8 @@ export const useSettingsStore = create<SettingsState>()(
       visualAlerts: false,
       simulationMode: false,
       pairedBand: null,
+      pairedBandKind: null,
+      pairedBandId: null,
       myHealthMode: false,
       notifPush: true,
       notifSound: true,
@@ -87,7 +93,8 @@ export const useSettingsStore = create<SettingsState>()(
       setVoiceGuidance: (voiceGuidance) => set({ voiceGuidance }),
       setVisualAlerts: (visualAlerts) => set({ visualAlerts }),
       setSimulationMode: (simulationMode) => set({ simulationMode }),
-      setPairedBand: (pairedBand) => set({ pairedBand }),
+      setPairedBand: (pairedBand, pairedBandKind = 'h59', pairedBandId = null) =>
+        set({ pairedBand, pairedBandKind: pairedBand ? pairedBandKind : null, pairedBandId: pairedBand ? pairedBandId : null }),
       setMyHealthMode: (myHealthMode) => set({ myHealthMode }),
     }),
     { name: 'vitala-settings', storage: createJSONStorage(() => storage) }

@@ -78,6 +78,9 @@ jobs:
       - name: Expo prebuild (generate ios/)
         run: npx expo prebuild -p ios --no-install
 
+      - name: Fetch Veepoo SDK (VB10 band frameworks, not kept in git)
+        run: bash scripts/ci/fetch-veepoo-ios-sdk.sh
+
       - name: Install CocoaPods
         run: |
           cd ios
