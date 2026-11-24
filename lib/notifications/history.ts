@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabase'
-import { t, LANG } from '../i18n'
+import { t, tg, LANG } from '../i18n'
 import { varsFor } from '../../supabase/functions/_shared/notificationCopy'
 
 export interface NotificationRow {
@@ -22,10 +22,11 @@ export interface NotificationRow {
 }
 
 /** Title and body in the app language; `patientName` is how this reader knows the patient. */
-export function notificationText(n: NotificationRow, patientName?: string | null): { title: string; body: string } {
+export function notificationText(n: NotificationRow, patientName?: string | null, gender?: string | null): { title: string; body: string } {
   const vars = varsFor(n.params ?? {}, LANG === 'ar' ? 'ar' : 'en', patientName ?? t('cgc.patientFallback')) as Record<string, string>
   const base = `notif.${n.kind}.${n.audience}`
-  return { title: t(`${base}.title`, vars), body: t(`${base}.body`, vars) }
+  // The female Arabic of a notice about a woman (founder, 24 Nov 2026), like the push.
+  return { title: tg(`${base}.title`, vars, gender), body: tg(`${base}.body`, vars, gender) }
 }
 
 const PAGE = 100

@@ -34,7 +34,7 @@ import { supabase } from '../../lib/supabase'
 import { alertText } from '../../lib/clinical-display'
 import { mapsLink } from '../../services/location'
 import { groupByDay, isMeaningful, isUnread, isResolved, resolverId, type DayBucket } from '../../lib/caregiverInbox'
-import { fmtDate, fmtTime, fmtDateTime, t } from '../../lib/i18n'
+import { fmtDate, fmtTime, fmtDateTime, t, tg } from '../../lib/i18n'
 import { IS_RTL } from '../../lib/locale'
 import { theme } from '../../lib/theme'
 import { TOUCH, tintAlpha } from '../../constants/design'
@@ -72,25 +72,25 @@ function activityLine(a: CareActivity, names: PeopleNames): string {
   const byPatient = !!a.actor_id && a.actor_id === p?.profileId
   const actor = a.actor_name || t('cgc.actCaregiverFallback')
   switch (a.kind) {
-    case 'medication_confirmed': return byPatient ? t('cgc.actMedConfirmedSelf', { patient }) : t('cgc.actMedConfirmedBy', { patient, caregiver: actor })
-    case 'medication_skipped': return byPatient ? t('cgc.actMedSkippedSelf', { patient }) : t('cgc.actMedSkippedBy', { patient, caregiver: actor })
-    case 'medication_schedule_updated': return byPatient ? t('cgc.actScheduleUpdatedSelf', { patient }) : t('cgc.actScheduleUpdatedBy', { patient, caregiver: actor })
-    case 'daily_checkin_completed': return t('cgc.actCheckin', { patient })
+    case 'medication_confirmed': return byPatient ? tg('cgc.actMedConfirmedSelf', { patient }, p?.gender) : t('cgc.actMedConfirmedBy', { patient, caregiver: actor })
+    case 'medication_skipped': return byPatient ? tg('cgc.actMedSkippedSelf', { patient }, p?.gender) : t('cgc.actMedSkippedBy', { patient, caregiver: actor })
+    case 'medication_schedule_updated': return byPatient ? tg('cgc.actScheduleUpdatedSelf', { patient }, p?.gender) : t('cgc.actScheduleUpdatedBy', { patient, caregiver: actor })
+    case 'daily_checkin_completed': return tg('cgc.actCheckin', { patient }, p?.gender)
     case 'appointment_added': return t('cgc.actAppointment', { patient })
     case 'lab_uploaded': return t('cgc.actLab', { patient })
     case 'task_updated': {
       const c = CHANGE_VERB[String(a.payload?.change)] ?? 'Edited'
-      return byPatient ? t(`cgc.actTask${c}Self`, { patient }) : t(`cgc.actTask${c}By`, { patient, caregiver: actor })
+      return byPatient ? tg(`cgc.actTask${c}Self`, { patient }, p?.gender) : t(`cgc.actTask${c}By`, { patient, caregiver: actor })
     }
     case 'reminder_updated': {
       const c = CHANGE_VERB[String(a.payload?.change)] ?? 'Edited'
-      return byPatient ? t(`cgc.actReminder${c}Self`, { patient }) : t(`cgc.actReminder${c}By`, { patient, caregiver: actor })
+      return byPatient ? tg(`cgc.actReminder${c}Self`, { patient }, p?.gender) : t(`cgc.actReminder${c}By`, { patient, caregiver: actor })
     }
     case 'record_added':
       return a.payload?.record === 'visit' ? t('cgc.actVisit', { patient }) : t('cgc.actObservation', { patient })
     case 'reading_entered': {
       const reading = t(READING_KEY[String(a.payload?.reading)] ?? 'cgd.readingGeneric')
-      return byPatient ? t('cgc.actReadingSelf', { patient, reading }) : t('cgc.actReadingBy', { patient, caregiver: actor, reading })
+      return byPatient ? tg('cgc.actReadingSelf', { patient, reading }, p?.gender) : t('cgc.actReadingBy', { patient, caregiver: actor, reading })
     }
     default: return t('cgc.actGeneric', { patient })
   }
@@ -388,7 +388,7 @@ export default function NotificationsScreen() {
     const help = a.category === 'assistance'
     const title = help ? t('cgd.assistanceNeeded') : alertText(a.reason)
     // Her Step 27 rows (24 Nov 2026): "Sara requested assistance · 16 min ago".
-    const line = help ? t('cgd.helpRowRequested', { name: personName }) : anchorDirection(`${personInText} · ${title}`, IS_RTL)
+    const line = help ? tg('cgd.helpRowRequested', { name: personName }, person ? names[person]?.gender : null) : anchorDirection(`${personInText} · ${title}`, IS_RTL)
     const ago = formatRelativeTime(a.created_at)
     const by = resolverName(a)
     const status = resolved ? (by ? t('cgd.resolvedBy', { name: by }) : t('cgd.resolved')) : t('cgd.open')

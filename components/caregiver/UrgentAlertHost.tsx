@@ -16,7 +16,7 @@ import { Button, iOS, Title2, Subhead, Footnote, Body } from '../ui'
 import { SYSTEM, TOUCH } from '../../constants/design'
 import { SAFETY } from '../../constants/safety'
 import { theme } from '../../lib/theme'
-import { t, fmtTime } from '../../lib/i18n'
+import { t, tg, fmtTime } from '../../lib/i18n'
 
 /**
  * The caregiver urgent screen (File 05 §3–§4), mounted once at the app root so
@@ -50,7 +50,7 @@ interface UrgentAlert {
   patient?: { profile_id?: string; profiles?: { name?: string | null; preferred_name?: string | null } | null } | null
 }
 
-const SELECT = 'id, patient_id, category, reason, created_at, help_step, help_next_at, wearer_response, responder_id, no_ack_at, latitude, longitude, patient:patients(profile_id, profiles!patients_profile_id_fkey(name, preferred_name))'
+const SELECT = 'id, patient_id, category, reason, created_at, help_step, help_next_at, wearer_response, responder_id, no_ack_at, latitude, longitude, patient:patients(profile_id, gender, profiles!patients_profile_id_fkey(name, preferred_name))'
 const POLL_MS = 15_000
 const WINDOW_MS = 60 * 60_000 // never page about history older than an hour
 
@@ -245,7 +245,7 @@ export function UrgentAlertHost() {
             </Title2>
           </View>
           <Body style={{ marginTop: 12 }}>
-            {critical ? t('safety.checkInBody', { name }) : t('safety.requestingAssistance', { name })}
+            {critical ? tg('safety.checkInBody', { name }, (active.patient as { gender?: string | null } | null)?.gender) : t('safety.requestingAssistance', { name })}
           </Body>
           {critical ? (
             <Subhead color={iOS.secondaryLabel} style={{ marginTop: 4 }}>

@@ -7,6 +7,7 @@
  */
 import { LANG, IS_RTL, DATE_LOCALE, applyLanguage, type Language } from './locale'
 import { anchorDirection, isolateFor } from '../supabase/functions/_shared/notificationCopy'
+import { AR_FEMALE } from './strings/arFemale'
 import * as S_auth from './strings/auth'
 import * as S_patientHome from './strings/patientHome'
 import * as S_patientMore from './strings/patientMore'
@@ -321,8 +322,16 @@ export const I18N_COVERAGE = { keys: Object.keys(en).length }
  * the key itself). `{name}` placeholders are filled from `params`:
  *   t('home.greeting', { name: 'Sara' })
  */
+/**
+ * t() for a line whose subject is the Individual: in Arabic, the female form when
+ * their recorded gender is female (lib/strings/arFemale.ts; founder, 24 Nov 2026).
+ */
+export function tg(key: string, params: Record<string, string | number> | undefined, gender: string | null | undefined): string {
+  return t(LANG === 'ar' && gender === 'female' && AR_FEMALE[key] ? `${key}#f` : key, params)
+}
+
 export function t(key: string, params?: Record<string, string | number>): string {
-  let s = DICT[key] ?? en[key] ?? key
+  let s = key.endsWith('#f') ? AR_FEMALE[key.slice(0, -2)] : DICT[key] ?? en[key] ?? key
   // A filled-in name in the other script is isolated, so the sentence keeps
   // the app language's direction (founder, 23 Nov 2026; isolateFor in supabase/functions/_shared/notificationCopy.ts).
   if (!params) return s

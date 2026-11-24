@@ -36,7 +36,9 @@ export type NotificationKind =
   | 'care_update'            // R1 a Regular notice, only for a caregiver who chose phone notices for this person (24 Nov 2026; DRAFT copy)
 
 type Text = { title: string; body: string }
-type Pair = Record<Lang, Text>
+// ar_f: the Arabic when the person acting is a woman (founder, 24 Nov 2026: "Arabic
+// grammar must match the gender of the person performing the action"), from patients.gender.
+type Pair = Record<Lang, Text> & { ar_f?: Text }
 
 export const NOTIFICATION_COPY: Record<NotificationKind, Partial<Record<Audience, Pair>>> = {
   med_due: {
@@ -117,6 +119,7 @@ export const NOTIFICATION_COPY: Record<NotificationKind, Partial<Record<Audience
     caregiver: {
       en: { title: 'Appointment Attendance', body: 'Was {patient} able to attend their {appointment} appointment today?' },
       ar: { title: 'تأكيد حضور الموعد', body: 'هل حضر {patient} موعد {appointment} اليوم؟' },
+      ar_f: { title: 'تأكيد حضور الموعد', body: 'هل حضرت {patient} موعد {appointment} اليوم؟' },
     },
   },
   task_due: {
@@ -154,6 +157,7 @@ export const NOTIFICATION_COPY: Record<NotificationKind, Partial<Record<Audience
     caregiver: {
       en: { title: 'Help Requested', body: '{patient} is requesting your assistance.' },
       ar: { title: 'طلب مساعدة', body: '{patient} يطلب مساعدتك.' },
+      ar_f: { title: 'طلب مساعدة', body: '{patient} تطلب مساعدتك.' },
     },
   },
   help_acknowledged: {
@@ -301,10 +305,10 @@ export function fill(s: string, vars: NotificationVars, lang?: Lang): string {
 }
 
 /** Title and body for one reader, or null when the kind has no copy for that audience. */
-export function renderNotification(kind: string, audience: Audience, lang: Lang, vars: NotificationVars): Text | null {
+export function renderNotification(kind: string, audience: Audience, lang: Lang, vars: NotificationVars, female = false): Text | null {
   const pair = NOTIFICATION_COPY[kind as NotificationKind]?.[audience]
   if (!pair) return null
-  const t = pair[lang] ?? pair.en
+  const t = (lang === 'ar' && female && pair.ar_f) || pair[lang] || pair.en
   return { title: fill(t.title, vars, lang), body: fill(t.body, vars, lang) }
 }
 

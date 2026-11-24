@@ -47,7 +47,7 @@ export default function NotificationsScreen() {
       ) : (
         <ListSection>
           {rows.map((n) => {
-            const { title, body } = notificationText(n, n.patient_id ? names[n.patient_id]?.name : null)
+            const { title, body } = notificationText(n, n.patient_id ? names[n.patient_id]?.name : null, n.patient_id ? names[n.patient_id]?.gender : null)
             const help = n.category === 'assistance'
             return (
               <View key={n.id} style={styles.row} accessible accessibilityLabel={`${title}. ${body}. ${fmtWhen(n.created_at)}`}>

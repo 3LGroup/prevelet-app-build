@@ -16,7 +16,7 @@ import { Card, CardContent, AppText, Body, Footnote, SecondaryText, iOS, Forward
 import { supabase } from '../../lib/supabase'
 import { formatRelativeTime } from '../../lib/utils'
 import { BRAND, tintAlpha } from '../../constants/design'
-import { t } from '../../lib/i18n'
+import { t, tg } from '../../lib/i18n'
 import type { CareActivity } from '../../types/database'
 
 const ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
@@ -28,17 +28,17 @@ const ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
   lab_uploaded: 'document-text-outline',
 }
 
-export type PeopleNames = Record<string, { name: string; profileId: string | null }>
+export type PeopleNames = Record<string, { name: string; profileId: string | null; gender?: string | null }>
 
 /** Each linked person's preferred (or first) name, keyed by patient id. */
 export async function loadPeopleNames(patientIds: string[]): Promise<PeopleNames> {
   if (!patientIds.length) return {}
   const { data } = await supabase.from('patients')
-    .select('id, profile_id, profiles!patients_profile_id_fkey(name, preferred_name)').in('id', patientIds)
+    .select('id, profile_id, gender, profiles!patients_profile_id_fkey(name, preferred_name)').in('id', patientIds)
   const n: PeopleNames = {}
   for (const r of (data as any[]) || []) {
     const pr = Array.isArray(r.profiles) ? r.profiles[0] : r.profiles
-    n[r.id] = { name: pr?.preferred_name?.trim() || pr?.name?.split(' ')[0] || t('cgc.patientFallback'), profileId: r.profile_id }
+    n[r.id] = { name: pr?.preferred_name?.trim() || pr?.name?.split(' ')[0] || t('cgc.patientFallback'), profileId: r.profile_id, gender: r.gender ?? null }
   }
   return n
 }
@@ -50,13 +50,13 @@ function line(a: CareActivity, names: PeopleNames): string {
   const actor = a.actor_name || t('cgc.actCaregiverFallback')
   switch (a.kind) {
     case 'medication_confirmed':
-      return byPatient ? t('cgc.actMedConfirmedSelf', { patient }) : t('cgc.actMedConfirmedBy', { patient, caregiver: actor })
+      return byPatient ? tg('cgc.actMedConfirmedSelf', { patient }, p?.gender) : t('cgc.actMedConfirmedBy', { patient, caregiver: actor })
     case 'medication_skipped':
-      return byPatient ? t('cgc.actMedSkippedSelf', { patient }) : t('cgc.actMedSkippedBy', { patient, caregiver: actor })
+      return byPatient ? tg('cgc.actMedSkippedSelf', { patient }, p?.gender) : t('cgc.actMedSkippedBy', { patient, caregiver: actor })
     case 'medication_schedule_updated':
-      return byPatient ? t('cgc.actScheduleUpdatedSelf', { patient }) : t('cgc.actScheduleUpdatedBy', { patient, caregiver: actor })
+      return byPatient ? tg('cgc.actScheduleUpdatedSelf', { patient }, p?.gender) : t('cgc.actScheduleUpdatedBy', { patient, caregiver: actor })
     case 'daily_checkin_completed':
-      return t('cgc.actCheckin', { patient })
+      return tg('cgc.actCheckin', { patient }, p?.gender)
     case 'appointment_added':
       return t('cgc.actAppointment', { patient })
     case 'lab_uploaded':
