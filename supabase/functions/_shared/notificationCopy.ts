@@ -33,6 +33,7 @@ export type NotificationKind =
   | 'caregiver_connected'    // 15 an invitation was redeemed
   | 'caregiver_removed'      // 16 access revoked
   | 'weekly_missed_doses'    // W1 Monday 10:00: last week's missed doses (16 Nov 2026 review; DRAFT copy, not one of the 16 approved)
+  | 'care_update'            // R1 a Regular notice, only for a caregiver who chose phone notices for this person (24 Nov 2026; DRAFT copy)
 
 type Text = { title: string; body: string }
 type Pair = Record<Lang, Text>
@@ -171,6 +172,14 @@ export const NOTIFICATION_COPY: Record<NotificationKind, Partial<Record<Audience
     patient: {
       en: { title: 'Caregiver Connected', body: '{caregiver} has accepted your invitation and is now connected to your account.' },
       ar: { title: 'تم ربط المرافق بحسابك', body: 'قبل {caregiver} دعوتك، وتم ربط حسابه بحسابك بنجاح.' },
+    },
+  },
+  // DRAFT (24 Nov 2026): awaiting the founder's approval of the wording. Names the
+  // person only: no medicine, value or detail; the change itself is in the app.
+  care_update: {
+    caregiver: {
+      en: { title: 'Care Update', body: 'There is a new update for {patient}. Open Prevelet to see it.' },
+      ar: { title: 'تحديث رعاية', body: 'يوجد تحديث جديد لـ{patient}. افتح بريڤيلت لمعرفته.' },
     },
   },
   caregiver_removed: {

@@ -9,7 +9,7 @@
  * its English overview, specialties and version are persisted on the report.
  */
 import { supabase } from '../supabase'
-import { currentActor, recordActivity } from '../actor'
+import { currentActor } from '../actor'
 import type { LabReport, LabResult, LabExtractionStatus } from '../../types/database'
 import { prepare, uploadOriginal, discardUpload, RecordsError, type PickedFile } from './files'
 import { analyteByCode } from './analytes'
@@ -55,7 +55,6 @@ export async function uploadLabReport(patientId: string, file: PickedFile): Prom
     throw new RecordsError('save')
   }
   const reportId = (data as { id: string }).id
-  recordActivity(patientId, 'lab_uploaded', { report_id: reportId })
   return { reportId, duplicate: false }
 }
 

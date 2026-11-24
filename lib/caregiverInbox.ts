@@ -11,7 +11,7 @@
 import { localDateKey, addDays } from './dates'
 
 /** Care-activity kinds that are a meaningful change (lavender) rather than routine (white). */
-const MEANINGFUL = new Set(['medication_schedule_updated', 'appointment_added', 'lab_uploaded', 'task_updated', 'record_updated'])
+const MEANINGFUL = new Set(['medication_schedule_updated', 'appointment_added', 'lab_uploaded', 'task_updated', 'record_updated', 'reminder_updated', 'record_added', 'reading_entered'])
 export const isMeaningful = (kind: string) => MEANINGFUL.has(kind)
 
 export type DayBucket = { kind: 'today' } | { kind: 'yesterday' } | { kind: 'date'; date: Date }

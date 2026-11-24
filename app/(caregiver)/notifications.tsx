@@ -19,7 +19,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  View, SectionList, Pressable, Modal, Animated, PanResponder, RefreshControl, Linking, StyleSheet, Platform, Vibration,
+  View, SectionList, Pressable, Modal, Animated, PanResponder, RefreshControl, Linking, StyleSheet, Platform, Vibration, Switch,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { router, useLocalSearchParams } from 'expo-router'
@@ -40,6 +40,8 @@ import { theme } from '../../lib/theme'
 import { TOUCH, tintAlpha } from '../../constants/design'
 import type { Alert, CareActivity } from '../../types/database'
 import { anchorDirection, isolateFor } from '../../supabase/functions/_shared/notificationCopy'
+import { readDiff, repeatChoice, isSupersededNotice, type Change } from '../../lib/careChanges'
+import { taskName } from '../../lib/taskName'
 
 const LAVENDER = tintAlpha(0.1, theme.brand.tint)
 
@@ -75,6 +77,20 @@ function activityLine(a: CareActivity, names: PeopleNames): string {
     case 'daily_checkin_completed': return t('cgc.actCheckin', { patient })
     case 'appointment_added': return t('cgc.actAppointment', { patient })
     case 'lab_uploaded': return t('cgc.actLab', { patient })
+    case 'task_updated': {
+      const c = CHANGE_VERB[String(a.payload?.change)] ?? 'Edited'
+      return byPatient ? t(`cgc.actTask${c}Self`, { patient }) : t(`cgc.actTask${c}By`, { patient, caregiver: actor })
+    }
+    case 'reminder_updated': {
+      const c = CHANGE_VERB[String(a.payload?.change)] ?? 'Edited'
+      return byPatient ? t(`cgc.actReminder${c}Self`, { patient }) : t(`cgc.actReminder${c}By`, { patient, caregiver: actor })
+    }
+    case 'record_added':
+      return a.payload?.record === 'visit' ? t('cgc.actVisit', { patient }) : t('cgc.actObservation', { patient })
+    case 'reading_entered': {
+      const reading = t(READING_KEY[String(a.payload?.reading)] ?? 'cgd.readingGeneric')
+      return byPatient ? t('cgc.actReadingSelf', { patient, reading }) : t('cgc.actReadingBy', { patient, caregiver: actor, reading })
+    }
     default: return t('cgc.actGeneric', { patient })
   }
 }
@@ -85,19 +101,88 @@ const CHANGE_KEY: Record<string, string> = {
   entered_in_error: 'cgd.chgRemoved',
 }
 
+const CHANGE_VERB: Record<string, 'Added' | 'Edited' | 'Removed'> = { created: 'Added', edited: 'Edited', removed: 'Removed' }
+const READING_KEY: Record<string, string> = { glucose: 'cgd.readingGlucose', hba1c: 'cgd.readingHba1c', weight: 'cgd.readingWeight' }
+const READING_UNIT: Record<string, string> = { glucose: 'mg/dL', hba1c: '%', weight: 'kg' }
+const TASK_TYPE_KEYS: Record<string, string> = {
+  medication: 'cgc.taskMedication', food: 'cgc.taskFood', hydration: 'cgc.taskHydration', toileting: 'cgc.taskToileting',
+  symptom_check: 'cgc.taskSymptomCheck', exercise: 'cgc.taskExercise', rest: 'cgc.taskRest', personal: 'cgc.taskPersonal',
+}
+const taskTypeLabel = (type: string) => (TASK_TYPE_KEYS[type] ? t(TASK_TYPE_KEYS[type]) : type.replace('_', ' '))
+
+/** 'HH:MM' on the reader's clock. */
+function clock(hm: string): string {
+  const [h, m] = hm.split(':').map(Number)
+  if (!Number.isFinite(h)) return hm
+  const d = new Date()
+  d.setHours(h, Number.isFinite(m) ? m : 0, 0, 0)
+  return fmtTime(d)
+}
+
+/** 'YYYY-MM-DD' as a local calendar day (never shifted by the time zone). */
+function day(ymd: string): string {
+  const [y, mo, d] = ymd.slice(0, 10).split('-').map(Number)
+  return y ? fmtDate(new Date(y, (mo || 1) - 1, d || 1), { day: 'numeric', month: 'short', year: 'numeric' }) : ymd
+}
+
+/** One raw value, in the reader's words. */
+function valueText(f: string, v: string | null): string {
+  if (v === null) return '—'
+  switch (f) {
+    case 'times': return v.split(',').filter(Boolean).map(clock).join(', ') || '—'
+    case 'due_at': case 'appointment_at': return Number.isNaN(Date.parse(v)) ? v : fmtDateTime(v)
+    case 'start_date': case 'end_date': return day(v)
+    case 'repeat': { const c = repeatChoice(v); return c ? t(`med.repeat_${c}`) : v }
+    case 'booked': case 'enabled': return v === 'true' ? t('cgd.yes') : t('cgd.no')
+    case 'task_type': return taskTypeLabel(v)
+    default: return v
+  }
+}
+
+/** "Dose: 800 mg → 500 mg", or "Dose: 500 mg" for something new. */
+function changeLine(c: Change): string {
+  const label = t(`cgd.f_${c.f}`)
+  if (c.from === null) return `${label}: ${valueText(c.f, c.to)}`
+  return `${label}: ${valueText(c.f, c.from)} → ${valueText(c.f, c.to)}`
+}
+
 /** The inline details, when there is more to say than the line itself. */
 function activityDetails(a: CareActivity): string[] {
-  const p = a.payload ?? {}
+  const p = (a.payload ?? {}) as Record<string, any>
   const out: string[] = []
+  const diff = readDiff(p)
   if (a.kind === 'medication_schedule_updated') {
-    if (typeof p.name === 'string' && p.name) out.push(t('cgd.detMedicine', { name: p.name }))
-    const changes = typeof p.change === 'string' ? p.change.split(',').filter(Boolean) : []
-    const words = [...new Set(changes.map((c) => (CHANGE_KEY[c] ? t(CHANGE_KEY[c]) : null)).filter(Boolean))]
-    if (words.length) out.push(t('cgd.detChanged', { what: words.join(', ') }))
+    // A renamed medicine shows its names in the diff instead.
+    if (typeof p.name === 'string' && p.name && !diff.some((c) => c.f === 'name')) out.push(t('cgd.detMedicine', { name: p.name }))
+    if (typeof p.change === 'string' && ['stopped', 'completed', 'entered_in_error'].includes(p.change)) {
+      out.push(t('cgd.detChanged', { what: t(CHANGE_KEY[p.change]) }))
+    } else if (!Array.isArray(p.diff) && typeof p.change === 'string') {
+      // Notices written before 24 Nov: which fields changed, no values.
+      const words = [...new Set(p.change.split(',').filter(Boolean).map((c: string) => (CHANGE_KEY[c] ? t(CHANGE_KEY[c]) : null)).filter(Boolean))]
+      if (words.length) out.push(t('cgd.detChanged', { what: words.join(', ') }))
+    }
+  } else if (a.kind === 'task_updated') {
+    const type = String(p.type ?? '')
+    out.push(t('cgd.detTask', { name: taskName({ type, description: p.description ?? null }, taskTypeLabel(type)) }))
+  } else if (a.kind === 'reminder_updated') {
+    if (typeof p.title === 'string' && p.title) out.push(p.title)
   } else if (a.kind === 'appointment_added') {
     if (typeof p.title === 'string' && p.title) out.push(p.title)
     if (typeof p.appointment_at === 'string') out.push(fmtDateTime(p.appointment_at))
+  } else if (a.kind === 'lab_uploaded') {
+    if (typeof p.file_name === 'string' && p.file_name) out.push(p.file_name)
+    if (typeof p.report_date === 'string' && p.report_date) out.push(t('cgd.detReportDate', { date: day(p.report_date) }))
+  } else if (a.kind === 'record_added') {
+    // Named by the imported file when there is one (founder, 24 Nov 2026).
+    const name = (typeof p.file_name === 'string' && p.file_name) || (typeof p.title === 'string' && p.title) || ''
+    if (name) out.push(name)
+    if (typeof p.at === 'string' && !Number.isNaN(Date.parse(p.at))) out.push(fmtDateTime(p.at))
+  } else if (a.kind === 'reading_entered') {
+    const unit = READING_UNIT[String(p.reading)] ?? ''
+    if (p.value !== null && p.value !== undefined) out.push(`${Number(p.value)} ${unit}`.trim())
+    if (typeof p.at === 'string' && !Number.isNaN(Date.parse(p.at))) out.push(fmtDateTime(p.at))
   }
+  for (const c of diff) out.push(changeLine(c))
   if (out.length && a.actor_name) out.push(t('cgd.detBy', { name: a.actor_name }))
   return out
 }
@@ -175,12 +260,16 @@ export default function NotificationsScreen() {
   const [acts, setActs] = useState<CareActivity[]>([])
   const [alerts, setAlerts] = useState<Alert[]>([])
   const [team, setTeam] = useState<Record<string, string>>({})
+  // "Resolved by" only when several people care for this person (founder, 24 Nov 2026).
+  const [teamSize, setTeamSize] = useState(0)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [detail, setDetail] = useState<Alert | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
+  // Regular notices on this phone too, for this person (founder, 24 Nov 2026: off by default).
+  const [regularPush, setRegularPush] = useState<boolean | null>(null)
 
   useEffect(() => { startReading() }, [startReading])
 
@@ -212,9 +301,24 @@ export default function NotificationsScreen() {
     const tm: Record<string, string> = {}
     for (const r of ((teamRes.data as { caregiver_id: string; name: string | null }[] | null) ?? [])) if (r.name) tm[r.caregiver_id] = r.name
     setTeam(tm)
+    setTeamSize(((teamRes.data as unknown[] | null) ?? []).length)
     setLoading(false)
   }, [person])
   useEffect(() => { setLoading(true); void load() }, [load])
+
+  useEffect(() => {
+    if (!person || !user) return
+    setRegularPush(null)
+    supabase.from('caregiver_patients').select('regular_push').eq('patient_id', person).eq('caregiver_id', user.id).maybeSingle()
+      .then(({ data }) => setRegularPush(!!(data as { regular_push?: boolean } | null)?.regular_push))
+  }, [person, user])
+  const toggleRegularPush = async (on: boolean) => {
+    if (!person) return
+    const was = regularPush
+    setRegularPush(on)
+    const { error } = await supabase.rpc('set_regular_push', { p_patient_id: person, p_on: on })
+    if (error) setRegularPush(was)
+  }
 
   // New alerts and care activity arrive live.
   const watched = useMemo(() => (person ? [person] : []), [person])
@@ -230,7 +334,7 @@ export default function NotificationsScreen() {
     return () => { supabase.removeChannel(ch) }
   }, [person, load])
 
-  const regular = useMemo(() => acts.filter((a) => !hidden[actKey(a.id)]), [acts, hidden])
+  const regular = useMemo(() => acts.filter((a) => !hidden[actKey(a.id)] && !isSupersededNotice(a as any)), [acts, hidden])
   const unreadRegular = regular.some((a) => isUnread(actKey(a.id), a.created_at, read, readSince))
   const unreadAttention = alerts.some((a) => isUnread(alertKey(a.id), a.created_at, read, readSince))
 
@@ -243,6 +347,7 @@ export default function NotificationsScreen() {
   // Joined to other words by hand, so isolated like t() does (founder, 23 Nov 2026).
   const personInText = isolateFor(personName, IS_RTL)
   const resolverName = (a: Alert) => {
+    if (teamSize <= 1) return null
     const id = resolverId(a)
     return id ? team[id] ?? (id === user?.id ? t('cgd.youShort') : null) : null
   }
@@ -355,6 +460,15 @@ export default function NotificationsScreen() {
         )}
         renderItem={({ item }) => (tab === 'regular' ? renderRegular(item as CareActivity) : renderAttention(item as Alert))}
         ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
+        ListHeaderComponent={tab === 'regular' && person && regularPush !== null ? (
+          <View style={[styles.row, styles.pushRow, { backgroundColor: iOS.card }]}>
+            <View style={styles.flex}>
+              <Body color={iOS.label}>{t('cgd.regularPush')}</Body>
+              <Footnote color={iOS.secondaryLabel}>{t('cgd.regularPushSub')}</Footnote>
+            </View>
+            <Switch value={regularPush} onValueChange={toggleRegularPush} accessibilityLabel={t('cgd.regularPush')} />
+          </View>
+        ) : null}
         contentContainerStyle={{ paddingBottom: 40 }}
         refreshControl={<RefreshControl refreshing={refreshing} tintColor={iOS.secondaryLabel}
           onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false) }} />}
@@ -461,6 +575,7 @@ const styles = StyleSheet.create({
   hint: { marginTop: 2 },
   sub: { marginTop: 4, marginStart: 36 },
   detail: { marginTop: 6 },
+  pushRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
   tile: { width: 28, height: 28, borderRadius: 7, alignItems: 'center', justifyContent: 'center', marginEnd: 8 },
   swipeFace: { backgroundColor: theme.surface.solid, borderRadius: 14 },
   swipeWrap: { borderRadius: 14, overflow: 'hidden' },

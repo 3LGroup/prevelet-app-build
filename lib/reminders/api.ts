@@ -9,6 +9,7 @@
 import type { Reminder } from '../../types/database'
 import { supabase } from '../supabase'
 import { currentActor, recordActivity } from '../actor'
+import { diffFields, REMINDER_FIELDS, type Change } from '../careChanges'
 import { deviceTimeZone } from '../dates'
 import { nextCycle } from './rules'
 import { syncReminderNotifications } from './schedule'
@@ -51,13 +52,14 @@ export async function refreshReminderNotifications(patientId: string): Promise<v
   if (res.ok) await syncReminderNotifications(res.data)
 }
 
-function appointmentActivity(r: Reminder) {
-  recordActivity(r.patient_id, 'appointment_added', {
-    reminder_id: r.id,
-    kind: r.kind,
-    title: r.title,
-    specialty: r.specialty,
-    appointment_at: r.appointment_at,
+/**
+ * A notice for the caregivers' Regular tab, with what changed (founder,
+ * 24 Nov 2026). The app writes reminder notices itself: a repeating
+ * reminder's next cycle is an insert that is not a new reminder.
+ */
+function reminderActivity(r: Reminder, change: 'created' | 'edited' | 'removed', diff: Change[]) {
+  recordActivity(r.patient_id, 'reminder_updated', {
+    reminder_id: r.id, reminder_kind: r.kind, title: r.title, change, diff,
   })
 }
 
@@ -78,7 +80,7 @@ export async function createReminder(patientId: string, draft: ReminderDraft): P
     .single()
   if (error || !data) return fail('create', error?.message ?? 'no row returned')
   const row = data as Reminder
-  if (row.kind === 'appointment' && row.booked) appointmentActivity(row)
+  reminderActivity(row, 'created', diffFields({}, row as unknown as Record<string, unknown>, ['appointment_at', 'due_at']))
   void refreshReminderNotifications(patientId)
   return { ok: true, data: row }
 }
@@ -92,6 +94,8 @@ export async function updateReminder(r: Reminder, patch: Partial<ReminderDraft> 
     .single()
   if (error || !data) return fail('update', error?.message ?? 'no row returned')
   const row = data as Reminder
+  const diff = diffFields(r as unknown as Record<string, unknown>, row as unknown as Record<string, unknown>, REMINDER_FIELDS)
+  if (diff.length) reminderActivity(row, 'edited', diff)
   if (patch.due_at !== undefined && patch.due_at !== r.due_at) await clearSnooze(r.id)
   void refreshReminderNotifications(r.patient_id)
   return { ok: true, data: row }
@@ -107,10 +111,7 @@ export async function bookReminder(r: Reminder, appointmentAt: Date): Promise<Re
     booked: true, appointment_at: appointmentAt.toISOString(),
     ...(r.attendance ? { attendance: null, attendance_by: null, attendance_at: null } : {}),
   })
-  if (res.ok) {
-    await clearSnooze(r.id)
-    appointmentActivity(res.data)
-  }
+  if (res.ok) await clearSnooze(r.id)
   return res
 }
 
@@ -163,6 +164,7 @@ export async function completeReminder(r: Reminder, now: Date = new Date()): Pro
 export async function deleteReminder(r: Reminder): Promise<Result<null>> {
   const { error } = await supabase.from('reminders').delete().eq('id', r.id)
   if (error) return fail('delete', error.message)
+  reminderActivity(r, 'removed', [])
   await clearSnooze(r.id)
   void refreshReminderNotifications(r.patient_id)
   return { ok: true, data: null }

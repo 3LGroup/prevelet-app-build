@@ -11,7 +11,7 @@
 import { V1_SCOPE } from '../v1Scope'
 import * as Crypto from 'expo-crypto'
 import { supabase } from '../supabase'
-import { currentActor, recordActivity } from '../actor'
+import { currentActor } from '../actor'
 import { broadcastAlert } from '../realtime-alerts'
 import { offlineSyncService } from '../../services/offlineSync'
 import type {
@@ -320,7 +320,6 @@ export async function createMedication(patientId: string, draft: MedicationDraft
   if (error || !data) throw error ?? new Error('not saved')
   const med = data as Medication
   await writeChanges(med, [{ change_type: 'created', previous: {}, current: rowFromDraft(draft) }])
-  recordActivity(patientId, 'medication_schedule_updated', { medication_id: med.id, change: 'created', name: med.name })
   return med
 }
 
@@ -333,9 +332,6 @@ export async function updateMedication(med: Medication, next: MedicationDraft): 
   const { data, error } = await supabase.from('medications').update(patch).eq('id', med.id).select('*').single()
   if (error || !data) throw error ?? new Error('not saved')
   await writeChanges(med, rows)
-  recordActivity(med.patient_id, 'medication_schedule_updated', {
-    medication_id: med.id, change: rows.map((r) => r.change_type).join(','), name: (data as Medication).name,
-  })
   return { med: data as Medication, changed: true }
 }
 
@@ -348,7 +344,6 @@ export async function stopMedication(med: Medication, reason: string): Promise<M
     .eq('id', med.id).select('*').single()
   if (error || !data) throw error ?? new Error('not saved')
   await writeChanges(med, [{ change_type: 'stopped', previous: { status: med.status ?? 'active' }, current: { status: 'stopped', stopped_at: stoppedAt }, reason }])
-  recordActivity(med.patient_id, 'medication_schedule_updated', { medication_id: med.id, change: 'stopped', name: med.name })
   return data as Medication
 }
 
@@ -358,7 +353,6 @@ export async function markEnteredInError(med: Medication): Promise<void> {
   const { error } = await supabase.from('medications').update({ status: 'entered_in_error', updated_at: now }).eq('id', med.id)
   if (error) throw error
   await writeChanges(med, [{ change_type: 'entered_in_error', previous: { status: med.status ?? 'active' }, current: { status: 'entered_in_error' } }])
-  recordActivity(med.patient_id, 'medication_schedule_updated', { medication_id: med.id, change: 'entered_in_error', name: med.name })
 }
 
 /**
@@ -398,9 +392,6 @@ export async function applyRamadanTimes(med: Medication, times: string[], reason
     current: { times: next },
     reason,
   }])
-  recordActivity(med.patient_id, 'medication_schedule_updated', {
-    medication_id: med.id, change: reason === 'ramadan_mode' ? 'ramadan_times' : 'usual_times', name: med.name,
-  })
   return data as Medication
 }
 

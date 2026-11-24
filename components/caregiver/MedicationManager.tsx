@@ -13,7 +13,7 @@ import { tintAlpha } from '../../constants/design'
 import { theme } from '../../lib/theme'
 import type { Medication, MedicationFrequency } from '../../types/database'
 import { t as tr, fmtClock, fmtDate } from '../../lib/i18n'
-import { currentActor, recordActivity } from '../../lib/actor'
+import { currentActor } from '../../lib/actor'
 
 interface MedicationManagerProps {
   patientId: string
@@ -225,7 +225,6 @@ export function MedicationManager({ patientId, medications, onUpdate }: Medicati
           })
         }
       }
-      recordActivity(patientId, 'medication_schedule_updated', {})
 
       closeDialog()
       onUpdate()
@@ -256,8 +255,7 @@ export function MedicationManager({ patientId, medications, onUpdate }: Medicati
           medication_id: med.id, patient_id: patientId, change_type: 'stopped',
           reason: 'Stopped by caregiver', actor_id: actor.id, actor_name: actor.name,
         })
-        recordActivity(patientId, 'medication_schedule_updated', {})
-      }
+        }
       if (error) {
         console.error('Failed to delete medication:', error)
         const message = tr('cgc.deleteMedFailed')

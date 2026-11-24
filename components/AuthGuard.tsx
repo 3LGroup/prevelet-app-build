@@ -3,6 +3,7 @@ import { Linking } from 'react-native'
 import { router, useSegments, useRootNavigationState } from 'expo-router'
 import { useAuthStore } from '../stores/authStore'
 import { useSettingsStore } from '../stores/settingsStore'
+import { useInboxStore } from '../stores/inboxStore'
 import { activeRole, getActiveRole } from '../lib/role'
 import { BrandSplash } from './brand/BrandSplash'
 import { notificationService } from '../services/notifications'
@@ -125,6 +126,11 @@ export function AuthGuard({ children }: AuthGuardProps) {
         const kind: string = data.kind
         if (kind === 'help_request') {
           router.navigate('/(caregiver)/notifications?view=alerts' as any); return
+        }
+        // A Regular notice the caregiver chose to get on the phone: that person's Regular tab.
+        if (kind === 'care_update') {
+          if (typeof data.patientId === 'string') useInboxStore.getState().setPerson(data.patientId)
+          router.navigate('/(caregiver)/notifications' as any); return
         }
         if (kind === 'caregiver_removed' || kind.startsWith('help_') || kind === 'caregiver_connected') {
           router.push('/notifications' as any); return
