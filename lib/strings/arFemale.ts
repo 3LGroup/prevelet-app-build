@@ -16,17 +16,17 @@
 import { NOTIFICATION_COPY } from '../../supabase/functions/_shared/notificationCopy'
 
 const APP: Record<string, string> = {
-  'cgc.actMedConfirmedSelf': 'أكدت {patient} تناول دوائها.',
-  'cgc.actScheduleUpdatedSelf': 'تم تحديث جدول أدوية {patient} من حسابها الشخصي.',
-  'cgc.actCheckin': 'أكملت {patient} الاطمئنان اليومي.',
-  'cgc.actMedSkippedSelf': 'تخطت {patient} جرعة مجدولة.',
-  'cgc.actTaskAddedSelf': 'أضافت {patient} مهمة.',
-  'cgc.actTaskEditedSelf': 'عدلت {patient} مهمة.',
-  'cgc.actTaskRemovedSelf': 'حذفت {patient} مهمة.',
-  'cgc.actReminderAddedSelf': 'أضافت {patient} تذكيرا.',
-  'cgc.actReminderEditedSelf': 'عدلت {patient} تذكيرا.',
-  'cgc.actReminderRemovedSelf': 'حذفت {patient} تذكيرا.',
-  'cgc.actReadingSelf': 'أدخلت {patient} قراءة {reading}.',
+  'cgc.actMedConfirmedSelf': 'أكدت {patient} تناول دوائها',
+  'cgc.actScheduleUpdatedSelf': 'تم تحديث جدول أدوية {patient} من حسابها الشخصي',
+  'cgc.actCheckin': 'أكملت {patient} الاطمئنان اليومي',
+  'cgc.actMedSkippedSelf': 'تخطت {patient} جرعة مجدولة',
+  'cgc.actTaskAddedSelf': 'أضافت {patient} مهمة',
+  'cgc.actTaskEditedSelf': 'عدلت {patient} مهمة',
+  'cgc.actTaskRemovedSelf': 'حذفت {patient} مهمة',
+  'cgc.actReminderAddedSelf': 'أضافت {patient} تذكيرا',
+  'cgc.actReminderEditedSelf': 'عدلت {patient} تذكيرا',
+  'cgc.actReminderRemovedSelf': 'حذفت {patient} تذكيرا',
+  'cgc.actReadingSelf': 'أدخلت {patient} قراءة {reading}',
   'cgd.helpRowRequested': 'طلبت {name} المساعدة',
   'safety.checkInBody': 'قد تحتاج {name} إلى انتباهك. يرجى التحقق من حالتها.',
 }
