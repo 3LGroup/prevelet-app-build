@@ -48,9 +48,11 @@ if command -v xcrun >/dev/null 2>&1; then
     bin="$fw/$name"
     [ -f "$bin" ] || continue
     if lipo -info "$bin" 2>/dev/null | grep -q "Architectures in the fat file"; then
-      lipo "$bin" -thin arm64 -output "$bin.arm64" && mv "$bin.arm64" "$bin"
+      lipo "$bin" -thin arm64 -output "$bin.arm64"
+      mv "$bin.arm64" "$bin"
     fi
-    xcrun bitcode_strip -r "$bin" -o "$bin"
+    # bitcode_strip fails on a binary with no bitcode in it (DFUnits, JL_BLEKit): nothing to strip.
+    if xcrun bitcode_strip -r "$bin" -o "$bin.nobc" 2>/dev/null; then mv "$bin.nobc" "$bin"; else rm -f "$bin.nobc"; fi
     /usr/libexec/PlistBuddy -c "Set :MinimumOSVersion 15.1" "$fw/Info.plist" 2>/dev/null       || /usr/libexec/PlistBuddy -c "Add :MinimumOSVersion string 15.1" "$fw/Info.plist"
     rm -rf "$fw/_CodeSignature"
     echo "[veepoo-sdk] $name: $(lipo -archs "$bin" 2>/dev/null || echo static), min iOS 15.1, no bitcode"
