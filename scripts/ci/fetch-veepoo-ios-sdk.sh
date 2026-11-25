@@ -36,13 +36,24 @@ git clone --depth 1 "$SDK_REPO" "$TMP/veepoo"
 echo "[veepoo-sdk] copying frameworks → $DEST"
 cp -R "$TMP/veepoo/$SRC_SUBDIR"/*.framework "$DEST"/
 
-# Apple refuses any binary that still carries bitcode (ITMS-90482; GRDFUSDK ships with it),
-# so strip it from every framework binary. A binary without bitcode is left as it is.
+# Make the vendor binaries acceptable to App Store processing (build 261 uploaded but was
+# never processed):
+#   - bitcode out (ITMS-90482; GRDFUSDK ships with it);
+#   - only the arm64 slice: five frameworks still carry 32-bit armv7/armv7s and DFUnits an
+#     arm64e slice, which App Store processing refuses;
+#   - MinimumOSVersion raised to the app's own (15.1); some say 6.0 or 8.0.
 if command -v xcrun >/dev/null 2>&1; then
   for fw in "$DEST"/*.framework; do
-    bin="$fw/$(basename "$fw" .framework)"
+    name="$(basename "$fw" .framework)"
+    bin="$fw/$name"
     [ -f "$bin" ] || continue
-    xcrun bitcode_strip -r "$bin" -o "$bin" && echo "[veepoo-sdk] bitcode stripped: $(basename "$fw")"
+    if lipo -info "$bin" 2>/dev/null | grep -q "Architectures in the fat file"; then
+      lipo "$bin" -thin arm64 -output "$bin.arm64" && mv "$bin.arm64" "$bin"
+    fi
+    xcrun bitcode_strip -r "$bin" -o "$bin"
+    /usr/libexec/PlistBuddy -c "Set :MinimumOSVersion 15.1" "$fw/Info.plist" 2>/dev/null       || /usr/libexec/PlistBuddy -c "Add :MinimumOSVersion string 15.1" "$fw/Info.plist"
+    rm -rf "$fw/_CodeSignature"
+    echo "[veepoo-sdk] $name: $(lipo -archs "$bin" 2>/dev/null || echo static), min iOS 15.1, no bitcode"
   done
 fi
 
