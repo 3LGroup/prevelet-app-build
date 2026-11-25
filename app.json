@@ -28,6 +28,7 @@
         "NSCameraUsageDescription": "Prevelet needs camera access for health documentation",
         "NSLocationWhenInUseUsageDescription": "Prevelet captures your location when a fall is detected so caregivers can reach you quickly.",
         "NSAlarmKitUsageDescription": "Prevelet rings the wake-up alarm you set on the Sleep screen.",
+        "NSAppleMusicUsageDescription": "Prevelet does not read your music library. The health band's software includes music controls, which Prevelet does not use.",
         "ITSAppUsesNonExemptEncryption": false
       },
       "entitlements": {
