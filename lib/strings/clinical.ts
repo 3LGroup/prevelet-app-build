@@ -67,7 +67,7 @@ export const ar: Record<string, string> = {
   'clinical.title_adherence_nudge': 'هل أخذت دواءك؟',
   'clinical.title_adherence_physician': 'تكرار عدم أخذ الأدوية',
   'clinical.title_adherence_reminder': 'تذكير الدواء',
-  'clinical.title_anticoag_fall': 'سقوط أثناء تناول مميع الدم',
+  'clinical.title_anticoag_fall': 'سقوط أثناء تناول مسيل الدم',
   'clinical.title_bp_crisis': 'أزمة ارتفاع ضغط الدم',
   'clinical.title_bp_elevated': 'ضغط الدم مرتفع قليلا',
   'clinical.title_bp_morning_surge_pattern': 'ارتفاعات صباحية متكررة في ضغط الدم',

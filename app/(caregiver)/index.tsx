@@ -19,6 +19,7 @@ import { displayName } from '../../lib/actor'
 import { theme } from '../../lib/theme'
 import type { PatientWithLatestReading, Alert, Profile, MonitoringTier, Medication, MedicationLog } from '../../types/database'
 import { hasLateDose } from '../../lib/meds/doses'
+import { cardNotice, noticeClass, CARD_URGENT_WINDOW_MS } from '../../lib/caregiverInbox'
 import { t } from '../../lib/i18n'
 import { PreveletWordmark } from '../../components/brand/PreveletMark'
 import { stepsToday } from '../../components/home/ActivitySleep'
@@ -183,19 +184,23 @@ export default function CaregiverDashboard() {
                 .eq('patient_id', rpcPatient.id).eq('status', 'taken').gte('created_at', today.toISOString()),
               supabase.from('tasks').select('status').eq('patient_id', rpcPatient.id)
                 .gte('due_at', today.toISOString()).lt('due_at', tomorrow.toISOString()),
-              // An open help request nobody has answered: the red dot on the card's avatar.
-              // Only the last hour, like the pop-up (HELP_REPEAT_FOR_MS): a months-old
-              // test alert left open must not keep the dot on (founder, 23 Nov 2026).
-              supabase.from('alerts').select('id').eq('patient_id', rpcPatient.id)
-                .in('category', ['assistance', 'critical']).in('state', ['open', 'escalated'])
-                .is('responder_id', null).gte('created_at', new Date(Date.now() - 60 * 60_000).toISOString())
-                .order('created_at', { ascending: false }).limit(1),
-              // A dose 30 min late with no answer: the red dot too (founder, 24 Nov 2026).
+              // Open alerts for the card's dot (V1 backend spec 4: urgent red, attention
+              // amber), over the Notifications tab's 30 days; an urgent one counts only
+              // within the hour, so an old test alert left open can't keep it red.
+              supabase.from('alerts').select('id, category, severity, state, acknowledged, responder_id, push, created_at')
+                .eq('patient_id', rpcPatient.id).in('state', ['open', 'escalated']).is('responder_id', null)
+                .eq('acknowledged', false).gte('created_at', new Date(Date.now() - 30 * 864e5).toISOString())
+                .order('created_at', { ascending: false }).limit(50),
+              // A dose 30 min late with no answer: the Regular (purple) dot.
               supabase.from('medications').select('*').eq('patient_id', rpcPatient.id).eq('status', 'active'),
               supabase.from('medication_logs').select('*').eq('patient_id', rpcPatient.id)
                 .gte('scheduled_time', new Date(Date.now() - 2 * 864e5).toISOString()),
             ])
             const choice = choices.get(rpcPatient.id)
+            const openAlerts = (help as (Pick<Alert, 'id' | 'category' | 'severity' | 'state' | 'acknowledged' | 'responder_id' | 'push' | 'created_at'>)[] | null) ?? []
+            const openHelp = openAlerts.find((a) => noticeClass(a) === 'urgent' && (a.category === 'assistance' || a.category === 'critical')
+              && Date.now() - Date.parse(a.created_at) <= CARD_URGENT_WINDOW_MS)
+            const lateDose = hasLateDose((doseMeds as Medication[] | null) ?? [], (doseLogs as MedicationLog[] | null) ?? [], new Date(), choice?.timezone ?? undefined)
             const taskList = (todayTasks as { status: string }[] | null) ?? []
             const reading = coalesceReadings(readingRows as any)
 
@@ -256,8 +261,9 @@ export default function CaregiverDashboard() {
               step_goal: choice?.step_goal ?? null,
               hidden_vitals: choice?.hidden_vitals ?? [],
               glucose_on_home: choice?.glucose_on_home ?? null,
-              active_help_id: ((help as { id: string }[] | null) ?? [])[0]?.id ?? null,
-              late_dose: hasLateDose((doseMeds as Medication[] | null) ?? [], (doseLogs as MedicationLog[] | null) ?? [], new Date(), choice?.timezone ?? undefined),
+              active_help_id: openHelp?.id ?? null,
+              late_dose: lateDose,
+              notice_level: cardNotice(openAlerts, lateDose),
             }
 
             return patient

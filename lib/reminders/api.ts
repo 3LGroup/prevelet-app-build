@@ -58,6 +58,8 @@ export async function refreshReminderNotifications(patientId: string): Promise<v
  * reminder's next cycle is an insert that is not a new reminder.
  */
 function reminderActivity(r: Reminder, change: 'created' | 'edited' | 'removed', diff: Change[]) {
+  // No notices for changes to personal reminders (V1 backend spec 4.5).
+  if (r.kind === 'personal') return
   recordActivity(r.patient_id, 'reminder_updated', {
     reminder_id: r.id, reminder_kind: r.kind, title: r.title, change, diff,
   })
@@ -85,7 +87,11 @@ export async function createReminder(patientId: string, draft: ReminderDraft): P
   return { ok: true, data: row }
 }
 
-export async function updateReminder(r: Reminder, patch: Partial<ReminderDraft> & Partial<Pick<Reminder, 'enabled' | 'status' | 'completed_at' | 'attendance' | 'attendance_by' | 'attendance_at'>>): Promise<Result<Reminder>> {
+export async function updateReminder(
+  r: Reminder,
+  patch: Partial<ReminderDraft> & Partial<Pick<Reminder, 'enabled' | 'status' | 'completed_at' | 'attendance' | 'attendance_by' | 'attendance_at'>>,
+  opts: { activity?: boolean } = {},
+): Promise<Result<Reminder>> {
   const { data, error } = await supabase
     .from('reminders')
     .update({ ...patch, timezone: deviceTimeZone(), updated_at: new Date().toISOString() })
@@ -95,7 +101,7 @@ export async function updateReminder(r: Reminder, patch: Partial<ReminderDraft> 
   if (error || !data) return fail('update', error?.message ?? 'no row returned')
   const row = data as Reminder
   const diff = diffFields(r as unknown as Record<string, unknown>, row as unknown as Record<string, unknown>, REMINDER_FIELDS)
-  if (diff.length) reminderActivity(row, 'edited', diff)
+  if (diff.length && opts.activity !== false) reminderActivity(row, 'edited', diff)
   if (patch.due_at !== undefined && patch.due_at !== r.due_at) await clearSnooze(r.id)
   void refreshReminderNotifications(r.patient_id)
   return { ok: true, data: row }
@@ -110,8 +116,13 @@ export async function bookReminder(r: Reminder, appointmentAt: Date): Promise<Re
   const res = await updateReminder(r, {
     booked: true, appointment_at: appointmentAt.toISOString(),
     ...(r.attendance ? { attendance: null, attendance_by: null, attendance_at: null } : {}),
-  })
-  if (res.ok) await clearSnooze(r.id)
+  }, { activity: false })
+  if (res.ok) {
+    await clearSnooze(r.id)
+    // One caregiver update, "Booking Update" (V1 backend spec 4.4); it pushes only
+    // to caregivers who chose phone notices (trigger care_activity_regular_push).
+    recordActivity(r.patient_id, 'appointment_booked', { reminder_id: r.id, reminder_kind: r.kind, title: r.title })
+  }
   return res
 }
 

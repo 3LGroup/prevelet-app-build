@@ -142,13 +142,14 @@ export function patternWindowStart(today: Date = new Date()): string {
 }
 
 /**
- * A repeated low-energy / low-wellbeing pattern in recent daily check-ins
- * (PROVISIONAL rule in config.ts). Each local day counts once.
+ * Daily Check in Review (V1 backend spec 3.3): the distinct local days in the
+ * last seven (today included) with a Not Great or Low Energy answer. Missing
+ * days never count.
  */
-export function hasLowWellbeingPattern(
+export function lowWellbeingDays(
   rows: Pick<DailyCheckin, 'local_date' | 'feeling' | 'energy'>[],
   today: Date = new Date(),
-): boolean {
+): number {
   const from = patternWindowStart(today)
   const to = localDateKey(today)
   const lowDays = new Set<string>()
@@ -157,5 +158,13 @@ export function hasLowWellbeingPattern(
     if (day < from || day > to) continue
     if (r.feeling === 'not_great' || r.energy === 'low') lowDays.add(day)
   }
-  return lowDays.size >= LOW_WELLBEING_PATTERN.minDays
+  return lowDays.size
+}
+
+/** Whether the review shows: at least four of those days (spec 3.3). */
+export function hasLowWellbeingPattern(
+  rows: Pick<DailyCheckin, 'local_date' | 'feeling' | 'energy'>[],
+  today: Date = new Date(),
+): boolean {
+  return lowWellbeingDays(rows, today) >= LOW_WELLBEING_PATTERN.minDays
 }

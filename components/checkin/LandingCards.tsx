@@ -10,11 +10,13 @@ import { Ionicons } from '@expo/vector-icons'
 import { Body, Button, Callout, Card, Headline, iOS } from '../ui'
 import { tintAlpha } from '../../constants/design'
 import { theme } from '../../lib/theme'
-import { fmtClock, t } from '../../lib/i18n'
+import { fmtClock, t, tg } from '../../lib/i18n'
+import { useAuthStore } from '../../stores/authStore'
 import { REMINDERS } from '../../lib/checkin/config'
 import { useCheckinPrefs } from '../../lib/checkin/prefs'
 import { useSettingsStore } from '../../stores/settingsStore'
 import type { MonthlyStatus } from '../../lib/checkin/schedule'
+import type { ReviewStatus } from '../../lib/review/api'
 import { fmtDueDate } from './format'
 
 type IconName = keyof typeof Ionicons.glyphMap
@@ -97,6 +99,42 @@ export function MonthlyCard({ monthly, loading, onStart }: { monthly: MonthlySta
   )
 }
 
+/**
+ * Monthly Health Review V1.0 (docs/v1-spec, master spec 06, 13): open this month until submitted,
+ * then the stored result; the history once there is one. Shown only where the server offers the
+ * review (release-blocked: test accounts), in place of MonthlyCard. The spec's own strings only.
+ */
+export function ReviewCard({ status, onStart, onResult, onHistory }: {
+  status: ReviewStatus
+  onStart: () => void
+  onResult: (id: string) => void
+  onHistory: () => void
+}) {
+  if (status.status === 'OFF') return null
+  return (
+    <Card>
+      <CardHead icon="calendar-outline" title={t('rev.SCREEN_REVIEW_TITLE')} />
+      {status.status === 'OPEN' ? (
+        <>
+          <Body color={iOS.label}>{t('rev.SCREEN_REVIEW_INTRO')}</Body>
+          <View style={styles.cta}>
+            <Button onPress={onStart} fullWidth>{t('rev.UI_START')}</Button>
+          </View>
+        </>
+      ) : (
+        <View style={styles.cta}>
+          <Button onPress={() => onResult(status.review.id)} fullWidth>{t('rev.SCREEN_RESULTS')}</Button>
+        </View>
+      )}
+      {status.hasHistory ? (
+        <View style={styles.historyLink}>
+          <Button variant="gray" onPress={onHistory} fullWidth>{t('rev.SCREEN_HISTORY')}</Button>
+        </View>
+      ) : null}
+    </Card>
+  )
+}
+
 /** Her bilingual sheet: the Monthly Check-in Summary, counts of this month's daily answers. */
 export function SummaryCard({ onOpen }: { onOpen: () => void }) {
   return (
@@ -110,17 +148,18 @@ export function SummaryCard({ onOpen }: { onOpen: () => void }) {
   )
 }
 
-/** File 04 §09: a repeated low-energy / low-wellbeing pattern → calm family-medicine suggestion. */
-export function InsightCard() {
+/**
+ * Daily Check in Review (V1 backend spec 3.3): on four or more of the last
+ * seven days a Not Great or Low Energy answer. Descriptive only: no referral,
+ * no caregiver alert, no escalation.
+ */
+export function InsightCard({ days }: { days: number }) {
+  const gender = useAuthStore((s) => s.patient?.gender)
+  const n = Math.min(7, Math.max(4, days))
   return (
     <Card>
-      <View style={styles.status}>
-        <View style={styles.iconTile} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Ionicons name="leaf-outline" size={20} color={iOS.tint} />
-        </View>
-        <View style={styles.gap12} />
-        <Body color={iOS.label} style={styles.flex}>{t('ci.lowPattern')}</Body>
-      </View>
+      <CardHead icon="leaf-outline" title={t('ci.reviewTitle')} />
+      <Body color={iOS.label}>{tg(`ci.lowPattern${n}`, undefined, gender)}</Body>
     </Card>
   )
 }
@@ -165,6 +204,7 @@ const styles = StyleSheet.create({
   line: { marginTop: 6 },
   meta: { marginTop: 8 },
   cta: { marginTop: 16 },
+  historyLink: { marginTop: 8 },
   toggleRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
   toggleHint: { marginTop: 2 },
   flex: { flex: 1 },

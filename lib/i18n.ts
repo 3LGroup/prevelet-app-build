@@ -30,6 +30,8 @@ import * as S_notifications from './strings/notifications'
 import * as S_admin from './strings/admin'
 import * as S_switching from './strings/switching'
 import * as S_plans from './strings/plans'
+import * as S_membership from './strings/membership'
+import * as S_review from './strings/review'
 
 type Dict = Record<string, string>
 
@@ -293,7 +295,7 @@ const ar: Dict = {
 const AREAS = [
   S_auth, S_patientHome, S_patientMore, S_caregiverScreens, S_caregiverComponents, S_common, S_clinical,
   S_records, S_reminders, S_checkin, S_meds, S_individual, S_account, S_clinicalV1, S_safety, S_careTeam,
-  S_caregiverDashboard, S_alertReasons, S_notifications, S_admin, S_switching, S_plans,
+  S_caregiverDashboard, S_alertReasons, S_notifications, S_admin, S_switching, S_plans, S_membership, S_review,
 ]
 for (const a of AREAS) { Object.assign(en, a.en); Object.assign(ar, a.ar) }
 
@@ -357,6 +359,13 @@ export function tCount(base: string, n: number, params?: Record<string, string |
   const m = Math.abs(n) % 100
   const form = n === 1 ? 'One' : n === 2 ? 'Two' : m >= 3 && m <= 10 ? 'Few' : 'Many'
   return t(`${base}${form}`, { n, count: n, ...params })
+}
+
+/** tCount with the Arabic female line when the person is a woman (see tg). */
+export function tgCount(base: string, n: number, gender: string | null | undefined, params?: Record<string, string | number>): string {
+  const m = Math.abs(n) % 100
+  const form = n === 1 ? 'One' : n === 2 ? 'Two' : m >= 3 && m <= 10 ? 'Few' : 'Many'
+  return tg(`${base}${form}`, { n, count: n, ...params }, gender)
 }
 
 /** Hook form, for call sites that already use it. The language is fixed per

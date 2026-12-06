@@ -3,7 +3,7 @@ import { View, StyleSheet, Platform, Alert, Share, Pressable } from 'react-nativ
 import { Ionicons } from '@expo/vector-icons'
 import { Card, Badge, Button, iOS, Headline, Body, Footnote, SecondaryText, Title1 } from '../ui'
 import { supabase } from '../../lib/supabase'
-import { createInvitation, removeCaregiver, type Invitation } from '../../lib/care-team'
+import { createInvitation, removeCaregiver, setCaregiverRole, type Invitation } from '../../lib/care-team'
 import { useAuthStore } from '../../stores/authStore'
 import type { CareTeamMember } from '../../types/database'
 import { useT, fmtDate, fmtDateTime } from '../../lib/i18n'
@@ -17,6 +17,11 @@ import { theme } from '../../lib/theme'
  * invitation code (expires in 48 h) and share it; whoever redeems it is linked.
  * They can remove any caregiver at any time. The base plan has one caregiver
  * place (patients.caregiver_slots).
+ *
+ * The person chooses which caregiver is the Care Admin (founder, 24 Nov 2026: "Ensure the
+ * Individual can select and assign which caregiver will be the Caregiver Admin through the
+ * Caregivers & Sharing section"). One Care Admin at a time: the new one is set first, then
+ * the previous one becomes a caregiver (set_caregiver_role keeps at least one admin).
  */
 export function CareTeamCard({ className }: { className?: string }) {
   const tr = useT()
@@ -77,6 +82,28 @@ export function CareTeamCard({ className }: { className?: string }) {
     ])
   }
 
+  const makeAdmin = (m: CareTeamMember) => {
+    if (!patient) return
+    const name = m.name || tr('team.caregiverFallback')
+    const go = async () => {
+      setMessage(null)
+      const res = await setCaregiverRole(patient.id, m.caregiver_id, 'care_admin')
+      if (!res.ok) { setMessage(tr('team.makeAdminFailed')); return }
+      for (const other of members) {
+        if (other.caregiver_id !== m.caregiver_id && other.role === 'care_admin') {
+          await setCaregiverRole(patient.id, other.caregiver_id, 'caregiver')
+        }
+      }
+      load()
+    }
+    const msg = tr('team.makeAdminConfirm', { name })
+    if (Platform.OS === 'web') { if (window.confirm(msg)) go() }
+    else Alert.alert(tr('team.makeAdmin'), msg, [
+      { text: tr('cancel'), style: 'cancel' },
+      { text: tr('team.makeAdmin'), onPress: go },
+    ])
+  }
+
   return (
     <Card className={className}>
       <View className="flex-row items-center justify-between mb-3">
@@ -112,6 +139,12 @@ export function CareTeamCard({ className }: { className?: string }) {
                 ].filter(Boolean).join(' · ')}
               </Footnote>
             </View>
+            {m.role !== 'care_admin' ? (
+              <Pressable onPress={() => makeAdmin(m)} hitSlop={8} accessibilityRole="button"
+                accessibilityLabel={`${tr('team.makeAdmin')} ${m.name ?? ''}`} style={[styles.removeBtn, { marginEnd: 16 }]}>
+                <Footnote color={theme.brand.tintText} weight="600">{tr('team.makeAdmin')}</Footnote>
+              </Pressable>
+            ) : null}
             <Pressable onPress={() => remove(m)} hitSlop={8} accessibilityRole="button"
               accessibilityLabel={`${tr('team.remove')} ${m.name ?? ''}`} style={styles.removeBtn}>
               <Footnote color={theme.brand.tintText} weight="600">{tr('team.remove')}</Footnote>
@@ -119,6 +152,11 @@ export function CareTeamCard({ className }: { className?: string }) {
           </View>
         ))
       )}
+
+      {/* Who is Care Admin (founder, 25 Nov 2026: "Where can I decide who's admin?"). */}
+      {!loading && members.length < 2 ? (
+        <Footnote color={iOS.secondaryLabel} style={{ marginTop: 12 }}>{tr('team.adminHint')}</Footnote>
+      ) : null}
 
       {invite ? (
         <View style={[styles.codeBox, { backgroundColor: iOS.fill }]}>

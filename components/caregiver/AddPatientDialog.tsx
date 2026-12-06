@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { View, Modal, Pressable, ScrollView, StyleSheet } from 'react-native'
+import { View, Modal, Pressable, StyleSheet, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { Button } from '../ui/button'
 import { iOS, radius } from '../ui/ios'
@@ -23,8 +23,15 @@ interface AddPatientDialogProps {
  * is the consent. The old "search by email" path linked without consent and
  * is gone, with the policies that allowed it
  * (migration 20261025000000_close_consent_bypass).
+ *
+ * Arabic (Dr. Lama, 25 Nov 2026: "moved to the right a bit, I can't read"): the sheet was a
+ * percentage width around a ScrollView, which iOS lays out offset in right-to-left and clips
+ * on one edge. It now has a width in points and no scroll view (the form is short); the
+ * keyboard pushes it up instead.
  */
 export function AddPatientDialog({ open, onClose, onPatientAdded, onConnected }: AddPatientDialogProps) {
+  const { width } = useWindowDimensions()
+  const sheetWidth = Math.min(width - 32, 420)
   const [code, setCode] = useState('')
   const [relationship, setRelationship] = useState('')
   const [connecting, setConnecting] = useState(false)
@@ -59,8 +66,9 @@ export function AddPatientDialog({ open, onClose, onPatientAdded, onConnected }:
 
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={handleClose}>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Pressable style={styles.scrim} onPress={handleClose}>
-        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
+        <Pressable style={[styles.sheet, { width: sheetWidth }]} onPress={(e) => e.stopPropagation()}>
           {/* Header */}
           <View style={styles.header}>
             <Title2 color={iOS.label} style={{ flex: 1 }}>{t('team.connectTitle')}</Title2>
@@ -78,7 +86,7 @@ export function AddPatientDialog({ open, onClose, onPatientAdded, onConnected }:
               <Button onPress={handleClose}>{t('cgc.ok')}</Button>
             </View>
           ) : (
-            <ScrollView style={styles.content} contentContainerStyle={{ paddingBottom: 20 }} keyboardShouldPersistTaps="handled">
+            <View style={styles.content}>
               <AppText variant="callout" color={iOS.secondaryLabel} style={{ marginBottom: 16 }}>{t('team.connectIntro')}</AppText>
 
               <AppText variant="subhead" weight="600" color={iOS.label} style={{ marginBottom: 8 }}>
@@ -114,7 +122,7 @@ export function AddPatientDialog({ open, onClose, onPatientAdded, onConnected }:
 
               <View style={{ height: 20 }} />
               <Button onPress={connectWithCode} loading={connecting} disabled={connecting}>{t('team.connect')}</Button>
-            </ScrollView>
+            </View>
           )}
 
           <View style={styles.footer}>
@@ -122,16 +130,18 @@ export function AddPatientDialog({ open, onClose, onPatientAdded, onConnected }:
           </View>
         </Pressable>
       </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   )
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   scrim: { flex: 1, backgroundColor: theme.surface.scrim, justifyContent: 'center', alignItems: 'center', padding: 16 },
-  sheet: { backgroundColor: iOS.sheet, borderRadius: radius.sheet, width: '100%', maxWidth: 420, maxHeight: '85%', overflow: 'hidden' },
+  sheet: { backgroundColor: iOS.sheet, borderRadius: radius.sheet, overflow: 'hidden' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: iOS.separator },
   closeBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  content: { paddingHorizontal: 20, paddingTop: 16 },
+  content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20 },
   input: { backgroundColor: iOS.fill, borderRadius: radius.card, paddingHorizontal: 14, minHeight: 48, fontSize: 17, color: iOS.label },
   codeInput: { fontSize: 24, letterSpacing: 6, textAlign: 'center', fontWeight: '600' },
   done: { padding: 24, alignItems: 'stretch' },

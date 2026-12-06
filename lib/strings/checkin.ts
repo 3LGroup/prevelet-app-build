@@ -10,8 +10,9 @@
  *
  * Approved copy-library strings (docs/individual-experience-v1.md §11) are
  * verbatim: dailyTitle, monthlyTitle, q_feeling, q_energy, q_unusual, saved,
- * monthlyReady, monthlyIntro, outcome_no_concerns, lowPattern, and the
- * English of outcome_consult.
+ * monthlyReady, monthlyIntro, outcome_no_concerns, and the English of
+ * outcome_consult. reviewTitle and lowPattern4 to 7 are the V1 backend spec's
+ * (3.3, 5 Dec 2026).
  *
  * ⚠️ The monthly question bank (mq_*) and its answers, outcome_watch and the
  * Arabic of outcome_consult are PROVISIONAL Arabic — final wording is pending
@@ -37,7 +38,12 @@ export const en: Record<string, string> = {
   'ci.monthlyLockedBody': 'It opens on this date. There is nothing you need to do until then.',
   'ci.locked': 'Locked',
   'ci.completed': 'Completed',
-  'ci.lowPattern': 'You have reported lower energy and wellbeing over recent days. If this continues or affects daily life, consider a family medicine review.',
+  // Daily Check in Review, V1 backend spec 3.3 (the spec's four-day sentence; five to seven the same).
+  'ci.reviewTitle': 'Daily Check in Review',
+  'ci.lowPattern4': 'On four days this week, you reported not feeling your best or having low energy.',
+  'ci.lowPattern5': 'On five days this week, you reported not feeling your best or having low energy.',
+  'ci.lowPattern6': 'On six days this week, you reported not feeling your best or having low energy.',
+  'ci.lowPattern7': 'On seven days this week, you reported not feeling your best or having low energy.',
   'ci.reminderToggle': 'Daily Check-in Reminder',
   'ci.reminderToggleHint': "One gentle reminder at {time} if you haven't checked in that day.",
   'ci.reminderPushOff': 'Notifications are turned off in your settings.',
@@ -179,7 +185,11 @@ export const ar: Record<string, string> = {
   'ci.monthlyLockedBody': 'تتاح المراجعة في هذا التاريخ، ولا يلزمك فعل شيء حتى ذلك الحين.',
   'ci.locked': 'مقفلة',
   'ci.completed': 'مكتملة',
-  'ci.lowPattern': 'لاحظنا أنك سجلت انخفاضا في مستوى نشاطك وشعورك العام خلال الأيام الماضية. إذا استمر هذا الشعور أو بدأ يؤثر على حياتك اليومية، ننصحك بمراجعة طبيب الأسرة لتقييم الأسباب وتحديد ما إذا كنت بحاجة إلى دعم إضافي.',
+  'ci.reviewTitle': 'المتابعة اليومية',
+  'ci.lowPattern4': 'أشرت خلال أربعة أيام من هذا الأسبوع إلى أنك لم تكن بأفضل حال أو أن مستوى طاقتك كان منخفضا.',
+  'ci.lowPattern5': 'أشرت خلال خمسة أيام من هذا الأسبوع إلى أنك لم تكن بأفضل حال أو أن مستوى طاقتك كان منخفضا.',
+  'ci.lowPattern6': 'أشرت خلال ستة أيام من هذا الأسبوع إلى أنك لم تكن بأفضل حال أو أن مستوى طاقتك كان منخفضا.',
+  'ci.lowPattern7': 'أشرت خلال سبعة أيام من هذا الأسبوع إلى أنك لم تكن بأفضل حال أو أن مستوى طاقتك كان منخفضا.',
   'ci.reminderToggle': 'تذكير الاطمئنان اليومي',
   'ci.reminderToggleHint': 'تذكير لطيف واحد الساعة {time} إذا لم تكمل الاطمئنان في ذلك اليوم.',
   'ci.reminderPushOff': 'الإشعارات متوقفة في إعداداتك.',

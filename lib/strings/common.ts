@@ -6,6 +6,7 @@
 export const en: Record<string, string> = {
   // Screen-reader labels for the shared close and back controls.
   close: 'Close',
+  search: 'Search',
   back: 'Back',
   // ---- AccessibilityCard ----
   'common.rtlLayoutNote': 'Changing the language restarts the app so every screen switches with it.',
@@ -294,6 +295,7 @@ export const en: Record<string, string> = {
 
 export const ar: Record<string, string> = {
   close: 'إغلاق',
+  search: 'بحث',
   back: 'رجوع',
   // ---- AccessibilityCard ----
   'common.rtlLayoutNote': 'عند تغيير اللغة يعاد تشغيل التطبيق لتتحول جميع الشاشات معها.',
@@ -373,7 +375,7 @@ export const ar: Record<string, string> = {
   'common.predUsesWheelchair': 'يستخدم كرسيا متحركا',
   'common.predAge80': 'العمر 80 عاما أو أكثر',
   'common.predRecentFalls': 'حالات سقوط حديثة: {n}',
-  'common.predBloodThinners': 'يتناول مميعات الدم (خطر الإصابة)',
+  'common.predBloodThinners': 'يتناول مسيلات الدم (خطر الإصابة)',
   'common.predDecliningMobility': 'تراجع في الحركة',
   'common.predActiveAtNight': 'نشاط أثناء الليل (خطر التجول)',
   'common.predLowBpEpisodes': 'نوبات انخفاض في ضغط الدم (خطر الدوخة)',

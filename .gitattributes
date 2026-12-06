@@ -1,2 +1,5 @@
 # Never convert line endings in binary documents (a PDF breaks).
 *.pdf binary
+
+# IWOWN SDK binary (vendor/iwown): never touch it.
+vendor/** -text

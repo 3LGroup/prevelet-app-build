@@ -13,10 +13,11 @@
 export const DAILY_QUESTION_SET_VERSION = 'daily-v1'
 
 /**
- * The calm "lower energy and wellbeing" insight on the Check-in landing.
- * PROVISIONAL rule: at least `minDays` of the last `windowDays` local days
- * (today included) have a check-in with feeling = not_great OR energy = low.
- * Missing days count as nothing — never as a low day.
+ * The Daily Check in Review on the Check-in landing (V1 backend spec 3.3):
+ * at least `minDays` of the last `windowDays` local days (today included) have
+ * a check-in with feeling = not_great OR energy = low. Missing days count as
+ * nothing, never as a low day. Descriptive only: no referral, no caregiver
+ * alert, no escalation.
  */
 export const LOW_WELLBEING_PATTERN = {
   windowDays: 7,

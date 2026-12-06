@@ -27,7 +27,7 @@ import { mapsLink } from '../../services/location'
 import { formatGlucose } from '../../lib/glucose'
 import { isDailyCheckinDone, fetchLastReview } from '../../lib/checkin/data'
 import { monthlyStatus } from '../../lib/checkin/schedule'
-import { removeCaregiver, setCaregiverEditAccess, setCaregiverOrder, setCaregiverRole } from '../../lib/care-team'
+import { removeCaregiver, setCaregiverEditAccess, setCaregiverRole } from '../../lib/care-team'
 import { STATUS_ICON, STATUS_TONE, type MonitoringStatus } from '../../lib/monitoring-status'
 import { statusLabel, lastUpdatedText, locationLabel } from '../../lib/monitoring-labels'
 import type { Alert, BraceletReading, CareTeamMember, Reminder } from '../../types/database'
@@ -179,7 +179,9 @@ export function OverviewCard({
       <View style={styles.section}>
         {/* No "Clinical detail" (founder, 24 Nov 2026): its scores and risk are off in V1.
             app/clinical/[id] is kept, unlinked, for when they come back. */}
-        <LinkRow icon="options-outline" label={t('cg.alertSettings')} onPress={() => router.push(`/thresholds/${patientId}` as any)} />
+        {/* No "Alert settings" either (founder, 25 Nov 2026: "very confusing… it talks about AI"):
+            the AI review is off in V1 and the vital thresholds are paused for SFDA.
+            app/thresholds/[id] is kept, unlinked. */}
         {alerts.length > 0 ? (
           <LinkRow
             icon="time-outline"
@@ -529,23 +531,6 @@ export function CareTeamPanel({ patientId, patientName, refreshKey }: {
     load()
   }
 
-  // Help asks caregivers in this order, the primary first (founder, 24 Nov 2026).
-  const move = async (index: number, by: -1 | 1) => {
-    if (!members) return
-    const rest = members.filter((x) => !x.is_primary)
-    const from = rest.findIndex((x) => x.caregiver_id === members[index].caregiver_id)
-    const to = from + by
-    if (from < 0 || to < 0 || to >= rest.length) return
-    const next = [...rest]
-    ;[next[from], next[to]] = [next[to], next[from]]
-    setMembers([...members.filter((x) => x.is_primary), ...next])
-    setBusy(true)
-    const res = await setCaregiverOrder(patientId, next.map((x) => x.caregiver_id))
-    setBusy(false)
-    setMessage(res.ok ? null : t('cgd.orderFailed'))
-    load()
-  }
-
   const toggleRole = async (m: CareTeamMember) => {
     setBusy(true)
     const res = await setCaregiverRole(patientId, m.caregiver_id, m.role === 'care_admin' ? 'caregiver' : 'care_admin')
@@ -573,7 +558,7 @@ export function CareTeamPanel({ patientId, patientName, refreshKey }: {
                 {m.caregiver_id === me ? t('cgd.you', { name: m.name || t('team.caregiverFallback') }) : m.name || t('team.caregiverFallback')}
               </Body>
               <Footnote color={iOS.secondaryLabel} numberOfLines={1}>
-                {[members.length > 1 ? t('cgd.helpOrderN', { n: String(i + 1) }) : null, m.relationship, m.linked_at ? t('team.since', { date: fmtDate(m.linked_at, { month: 'short', day: 'numeric', year: 'numeric' }) }) : null,
+                {[m.relationship, m.linked_at ? t('team.since', { date: fmtDate(m.linked_at, { month: 'short', day: 'numeric', year: 'numeric' }) }) : null,
                   m.role !== 'care_admin' && m.can_edit_care ? t('cgd.canEditShort') : null]
                   .filter(Boolean).join(' · ')}
               </Footnote>
@@ -594,18 +579,6 @@ export function CareTeamPanel({ patientId, patientName, refreshKey }: {
                   </Pressable>
                 </View>
               ) : null}
-              {iAmAdmin && !m.is_primary && members.filter((x) => !x.is_primary).length > 1 ? (
-                <View style={{ flexDirection: 'row' }}>
-                  <Pressable onPress={() => { void move(i, -1) }} disabled={busy || i <= members.filter((x) => x.is_primary).length}
-                    accessibilityRole="button" accessibilityLabel={`${t('cgd.moveUp')} ${m.name ?? ''}`} style={styles.orderBtn}>
-                    <Ionicons name="chevron-up" size={18} color={theme.brand.tintText} />
-                  </Pressable>
-                  <Pressable onPress={() => { void move(i, 1) }} disabled={busy || i >= members.length - 1}
-                    accessibilityRole="button" accessibilityLabel={`${t('cgd.moveDown')} ${m.name ?? ''}`} style={styles.orderBtn}>
-                    <Ionicons name="chevron-down" size={18} color={theme.brand.tintText} />
-                  </Pressable>
-                </View>
-              ) : null}
               {iAmAdmin && m.caregiver_id !== me && m.role !== 'care_admin' ? (
                 <View style={styles.editAccess}>
                   <Footnote color={iOS.secondaryLabel}>{t('cgd.canEdit')}</Footnote>
@@ -623,7 +596,6 @@ export function CareTeamPanel({ patientId, patientName, refreshKey }: {
           </View>
         ))
       )}
-      {members && members.length > 1 ? <Footnote color={iOS.secondaryLabel} style={{ marginTop: 8 }}>{t('cgd.helpOrderHint')}</Footnote> : null}
       {message ? <Footnote color={theme.status.redText} style={{ marginTop: 8 }}>{message}</Footnote> : null}
       <View style={styles.section}>
         <PrimaryCaregiverToggle patientId={patientId} />
@@ -651,6 +623,5 @@ const styles = StyleSheet.create({
   sep: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: iOS.separator },
   memberRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, gap: 12 },
   memberAction: { minHeight: TOUCH.min, justifyContent: 'center' },
-  orderBtn: { minWidth: TOUCH.min, minHeight: TOUCH.min, alignItems: 'center', justifyContent: 'center' },
   avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: tintAlpha(0.12) },
 })

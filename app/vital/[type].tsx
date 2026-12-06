@@ -26,16 +26,15 @@ type Cfg = {
   inline: string
   unit: string
   field: 'heart_rate' | 'systolic' | 'spo2' | 'body_temperature'
-  normal: (v: number) => boolean
-  normalText: string
   format: (r: any) => string
 }
 
 const CONFIG: Record<string, Cfg> = {
-  heart_rate: { label: 'patient.heartRate', inline: 'patient.vitalHeartRateInline', unit: 'bpm', field: 'heart_rate', normal: (v) => v >= 60 && v <= 100, normalText: '60–100 bpm', format: (r) => `${r.heart_rate}` },
-  blood_pressure: { label: 'patient.bloodPressure', inline: 'patient.vitalBloodPressureInline', unit: 'mmHg', field: 'systolic', normal: (v) => v < 140, normalText: 'patient.vitalNormalBelow140', format: (r) => `${r.systolic}/${r.diastolic}` },
-  spo2: { label: 'patient.vitalOxygen', inline: 'patient.vitalOxygenInline', unit: '%', field: 'spo2', normal: (v) => v >= 95, normalText: 'patient.vitalNormalAtOrAbove95', format: (r) => `${r.spo2}` },
-  temperature: { label: 'patient.temperature', inline: 'patient.vitalTemperatureInline', unit: '°C', field: 'body_temperature', normal: (v) => v >= 36.1 && v <= 37.5, normalText: '36.1–37.5°C', format: (r) => `${r.body_temperature}` },
+  // V1 backend spec 2 and 3: wearable readings are never classed as normal or outside a range.
+  heart_rate: { label: 'patient.heartRate', inline: 'patient.vitalHeartRateInline', unit: 'bpm', field: 'heart_rate', format: (r) => `${r.heart_rate}` },
+  blood_pressure: { label: 'patient.bloodPressure', inline: 'patient.vitalBloodPressureInline', unit: 'mmHg', field: 'systolic', format: (r) => `${r.systolic}/${r.diastolic}` },
+  spo2: { label: 'patient.vitalOxygen', inline: 'patient.vitalOxygenInline', unit: '%', field: 'spo2', format: (r) => `${r.spo2}` },
+  temperature: { label: 'patient.temperature', inline: 'patient.vitalTemperatureInline', unit: '°C', field: 'body_temperature', format: (r) => `${r.body_temperature}` },
 }
 
 export default function VitalDetail() {
@@ -80,7 +79,6 @@ export default function VitalDetail() {
   const latest = rows[rows.length - 1] ?? lastEver
   const fromToday = rows.length > 0
   const currentVal = latest ? (latest[cfg.field] as number) : null
-  const isNormal = currentVal != null ? cfg.normal(currentVal) : true
 
   // Downsample to ~12 points; label a few time ticks along the day.
   const series = rows.map((r) => r[cfg.field] as number)
@@ -104,17 +102,6 @@ export default function VitalDetail() {
 
   const label = t(cfg.label)
   const inline = t(cfg.inline)
-  const normalText = cfg.normalText.startsWith('patient.') ? t(cfg.normalText) : cfg.normalText
-  const rangeText = !forCaregiver
-    ? t(isNormal ? 'patient.vitalInRange' : 'patient.vitalOutOfRange', { vital: inline })
-    : displayName
-      ? t(isNormal ? 'patient.vitalInRangeFor' : 'patient.vitalOutOfRangeFor', { vital: inline, name: displayName })
-      : t(isNormal ? 'patient.vitalInRangeOther' : 'patient.vitalOutOfRangeOther', { vital: inline })
-  // An older reading is shown for reference only: no verdict on it (File 06 —
-  // stale data is never "normal"), and the page says nothing new came in.
-  const insight = currentVal == null || !fromToday ? t('patient.vitalNoReadings24h') : rangeText
-
-  const statusColor = !fromToday ? MUTE : isNormal ? iOS.tint : iOS.amber
 
   // Stable identity — see components/ui/Screen.tsx.
   const barOptions = useMemo(() => ({
@@ -146,9 +133,6 @@ export default function VitalDetail() {
             </AppText>
             <Subhead color={MUTE} style={{ marginBottom: 8, marginStart: 8 }}>{cfg.unit}</Subhead>
           </View>
-          <Body weight="600" color={statusColor} style={{ marginTop: 2 }}>
-            {currentVal == null ? '--' : !fromToday ? t('patient.vitalNotCurrent') : isNormal ? t('patient.statusNormal') : t('patient.statusOutOfRange')}
-          </Body>
           {/* The band measures heart rate; the rest are its estimates (File 06 §1). */}
           {currentVal != null && cfg.field !== 'heart_rate' ? (
             <Subhead color={MUTE} style={{ marginTop: 2 }}>{t('ind.estimated')}</Subhead>
@@ -187,17 +171,6 @@ export default function VitalDetail() {
           )}
         </View>
 
-        {/* Insights */}
-        <View style={styles.insightsWrap}>
-          <Title2 color={theme.text.primary}>{t('patient.insightsTitle')}</Title2>
-          <View style={styles.insightRow}>
-            <Body color={INSIGHT_TEXT} style={{ flex: 1, paddingEnd: 16, lineHeight: 23 }}>{insight}</Body>
-            <View style={styles.insightIconTile}>
-              <Ionicons name={!fromToday ? 'time-outline' : isNormal ? 'heart-outline' : 'alert-outline'} size={24} color={theme.brand.tint} />
-            </View>
-          </View>
-          <Footnote color={MUTE} style={{ marginTop: 16 }}>{t('patient.vitalNormalRange', { range: normalText })}</Footnote>
-        </View>
       </ScrollView>
     </View>
   )

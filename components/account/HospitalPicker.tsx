@@ -1,8 +1,8 @@
 /**
- * Hospitals the person follows with — searchable list (by city) plus manual
- * entry. Saves names into `patients.preferred_hospitals`, exactly as the
- * previous onboarding did (the English name from `hospital_options`, or the
- * text typed for one not on the list).
+ * Hospitals the person follows with — cities that open on a tap (Dr. Lama, 25 Nov 2026: the
+ * full list made the screen too long), a search that opens the matching cities, plus manual
+ * entry. Saves names into `patients.preferred_hospitals`, exactly as the previous onboarding
+ * did (the English name from `hospital_options`, or the text typed for one not on the list).
  */
 import React, { useMemo, useState } from 'react'
 import { View, Pressable, ActivityIndicator, StyleSheet } from 'react-native'
@@ -11,6 +11,14 @@ import { ListSection, Input, Button, AppText, iOS } from '../ui'
 import { RemovableChip } from './ConditionPicker'
 import { useHospitalOptions } from '../../lib/account/refData'
 import { normalizeSearch } from '../../lib/account/conditions'
+import { groupByCity, cityKey } from '../../lib/account/hospitals'
+
+/** The city in the app language ("Riyadh" → "الرياض"); unknown cities stay as saved. */
+function cityLabel(city: string): string {
+  const key = `acct.city_${cityKey(city)}`
+  const s = t(key)
+  return s === key ? city : s
+}
 import { LAYOUT, TOUCH } from '../../constants/design'
 import { IS_RTL, t } from '../../lib/i18n'
 import type { HospitalOption } from '../../types/database'
@@ -26,18 +34,13 @@ export function HospitalPicker({ selected, onChange }: { selected: string[]; onC
   const [query, setQuery] = useState('')
   const [manual, setManual] = useState('')
 
+  const [open, setOpen] = useState<string[]>([])
+
   const byName = useMemo(() => new Map(items.map((h) => [h.name, h])), [items])
-  const filtered = useMemo(() => {
-    const q = normalizeSearch(query)
-    if (!q) return items
-    return items.filter((h) =>
-      [h.name, h.name_ar ?? '', h.city, h.region ?? ''].some((s) => normalizeSearch(s).includes(q)))
-  }, [items, query])
-  const byCity = useMemo(() => {
-    const m = new Map<string, HospitalOption[]>()
-    for (const h of filtered) m.set(h.city, [...(m.get(h.city) ?? []), h])
-    return [...m.entries()]
-  }, [filtered])
+  const byCity = useMemo(() => groupByCity(items, query, selected, cityLabel), [items, query, selected])
+  const searching = !!normalizeSearch(query)
+  const toggleCity = (city: string) =>
+    setOpen((o) => (o.includes(city) ? o.filter((c) => c !== city) : [...o, city]))
 
   const toggle = (name: string) =>
     onChange(selected.includes(name) ? selected.filter((s) => s !== name) : [...selected, name])
@@ -92,9 +95,30 @@ export function HospitalPicker({ selected, onChange }: { selected: string[]; onC
           <AppText variant="callout" color={iOS.secondaryLabel} center>{t('acct.hospitalsNoMatch')}</AppText>
         </View>
       ) : (
-        byCity.map(([city, list]) => (
-          <ListSection key={city} header={city} style={styles.block}>
-            {list.map((h) => {
+        <ListSection style={styles.block}>
+          {byCity.map(({ city, label, hospitals, chosen }) => {
+            const expanded = searching || open.includes(city)
+            return (
+              <View key={city}>
+                <Pressable
+                  onPress={() => toggleCity(city)}
+                  disabled={searching}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded }}
+                  accessibilityLabel={chosen ? `${label}, ${t('acct.hospitalsCityChosen', { count: chosen })}` : label}
+                  style={styles.row}
+                >
+                  <View style={styles.flex}>
+                    <AppText variant="body" weight="600">{label}</AppText>
+                    <AppText variant="callout" color={chosen ? iOS.link : iOS.secondaryLabel}>
+                      {chosen ? t('acct.hospitalsCityChosen', { count: chosen }) : t('acct.hospitalsCityCount', { count: hospitals.length })}
+                    </AppText>
+                  </View>
+                  {searching ? null : (
+                    <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={20} color={iOS.tertiaryLabel} />
+                  )}
+                </Pressable>
+                {expanded ? hospitals.map((h) => {
               const on = selected.includes(h.name)
               const d = hospitalDisplay(h)
               return (
@@ -104,7 +128,7 @@ export function HospitalPicker({ selected, onChange }: { selected: string[]; onC
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: on }}
                   accessibilityLabel={d.title}
-                  style={styles.row}
+                  style={[styles.row, styles.nested]}
                 >
                   <View style={styles.flex}>
                     <AppText variant="body" weight={on ? '600' : '400'}>{d.title}</AppText>
@@ -114,9 +138,11 @@ export function HospitalPicker({ selected, onChange }: { selected: string[]; onC
                   <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={on ? iOS.tint : iOS.tertiaryLabel} />
                 </Pressable>
               )
-            })}
-          </ListSection>
-        ))
+                }) : null}
+              </View>
+            )
+          })}
+        </ListSection>
       )}
 
       <View style={styles.block}>
@@ -152,6 +178,7 @@ const styles = StyleSheet.create({
     minHeight: TOUCH.min + 4, flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: LAYOUT.margin, paddingVertical: 10,
   },
+  nested: { paddingStart: LAYOUT.margin + 16 },
   flex: { flex: 1 },
   gap8: { width: 8 },
   gap12: { width: 12 },

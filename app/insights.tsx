@@ -26,15 +26,15 @@ import { useInsights, renderInsight } from '../components/home/InsightsCardV1'
 import { WeeklyTrendCard } from '../components/patient'
 import { PatientOutlook } from '../components/common'
 import { useHealthOutlook } from '../hooks'
-import { adherenceSummary, missedDoses } from '../lib/meds/doses'
+import { weeklyAdherence, withScheduleHistory, type WeeklyAdherence } from '../lib/meds/doses'
 import { medTitle } from '../lib/meds/format'
-import type { Medication, MedicationLog } from '../types/database'
+import type { Medication, MedicationChange, MedicationLog } from '../types/database'
 import { ListSection, Row as ListRow, Body } from '../components/ui'
 import { supabase } from '../lib/supabase'
 import { BRAND, PLAIN, SHADOW, SYSTEM } from '../constants/design'
 import { theme } from '../lib/theme'
 // `t` is a local timestamp name below, so the translator is `tr` here.
-import { t as tr, fmtDateTime } from '../lib/i18n'
+import { t as tr, tg, tCount, tgCount } from '../lib/i18n'
 import { useVitalsHistory } from '../hooks/useVitalsHistory'
 import { WeeklySummary } from '../components/insights/WeeklySummary'
 import { RANGE_LABEL_KEY, VITAL_RANGES } from '../lib/vitalsHistory'
@@ -45,9 +45,8 @@ export default function InsightsScreen() {
   const { patient, profile } = useAuthStore()
   const [range, setRange] = useState(1)          // Week, as on the board
   const [refreshing, setRefreshing] = useState(false)
-  const [adherence, setAdherence] = useState<{ taken: number; scheduled: number; missed: number } | null>(null)
-  // Doses with no answer 24 h after their time, this week (16 Nov 2026 review).
-  const [missed, setMissed] = useState<{ key: string; title: string; at: Date }[]>([])
+  // V1 backend spec 3.2: confirmed ÷ eligible doses this week, missed per medicine.
+  const [adherence, setAdherence] = useState<WeeklyAdherence | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
   const insight = useInsights(patient?.id, refreshKey)
   const outlook = useHealthOutlook(patient)
@@ -56,16 +55,17 @@ export default function InsightsScreen() {
     if (!patient) return
     // Documented medication adherence over the last 7 days.
     const weekAgo = new Date(Date.now() - 7 * 86400e3)
-    const [{ data: meds }, { data: logs }] = await Promise.all([
+    const [{ data: meds }, { data: logs }, { data: changes }] = await Promise.all([
       supabase.from('medications').select('*').eq('patient_id', patient.id),
-      supabase.from('medication_logs').select('*').eq('patient_id', patient.id).gte('scheduled_time', weekAgo.toISOString()),
+      supabase.from('medication_logs').select('*').eq('patient_id', patient.id).gte('scheduled_time', new Date(weekAgo.getTime() - 864e5).toISOString()),
+      // Schedule edits this week: past days keep the times in force then.
+      supabase.from('medication_changes').select('*').eq('patient_id', patient.id)
+        .eq('change_type', 'schedule_changed').gte('effective_at', weekAgo.toISOString()),
     ])
     const now = new Date()
     const tz = patient.timezone ?? undefined
-    const sum = adherenceSummary((meds as Medication[]) || [], (logs as MedicationLog[]) || [], weekAgo, now, now, tz)
-    setAdherence(sum.scheduled > 0 ? { taken: sum.taken, scheduled: sum.scheduled, missed: sum.missed } : null)
-    setMissed(missedDoses((meds as Medication[]) || [], (logs as MedicationLog[]) || [], weekAgo, now, now, tz)
-      .map((d) => ({ key: d.key, title: medTitle(d.medication), at: d.scheduled })))
+    const history = withScheduleHistory((meds as Medication[]) || [], (changes as MedicationChange[]) || [])
+    setAdherence(weeklyAdherence(history, (logs as MedicationLog[]) || [], weekAgo, now, now, tz))
   }, [patient])
 
   useEffect(() => { load() }, [load])
@@ -146,24 +146,33 @@ export default function InsightsScreen() {
         data={steps} type="bar"
       />
 
-      {/* Documented medication adherence — confirmations, not proof of intake. */}
-      <ListSection header={tr('ind.insightsMedsHeader')} footer={tr('ind.insightsMedsFooter')}>
-        <ListRow
-          label={adherence ? tr('ind.insightsMedsLine', { taken: adherence.taken, scheduled: adherence.scheduled, missed: adherence.missed }) : tr('ind.insightsMedsNone')}
-          icon="medical-outline"
-          onPress={() => router.push('/medical/medications' as any)}
-        />
-      </ListSection>
-
-      {/* Missed this week: each dose with no answer within 24 hours, newest first. */}
-      {missed.length ? (
-        <ListSection header={tr('ind.insightsMissedHeader')}>
-          {missed.slice(0, 14).map((d) => (
-            <ListRow key={d.key} label={d.title} subtitle={`${fmtDateTime(d.at, { weekday: 'short', hour: 'numeric', minute: '2-digit' })} · ${tr('med.histMissed')}`}
-              icon="close-circle-outline" />
-          ))}
+      {/* Weekly adherence (V1 backend spec 3.2): confirmations, not proof of intake.
+          Not shown when no dose is eligible yet. */}
+      {adherence ? (
+        <ListSection header={tr('ind.adhTitle')}>
+          <Pressable onPress={() => router.push('/medical/medications' as any)} accessibilityRole="button"
+            accessibilityLabel={`${tr('ind.adhTitle')} ${adherence.pct}%`} style={styles.adhHead}>
+            <AppText weight="600" style={styles.adhPct} color={theme.brand.tintText}>{adherence.pct}%</AppText>
+          </Pressable>
+          <ListRow label={tr('ind.adhScheduled')} value={String(adherence.eligible)} />
+          <ListRow label={tr('ind.adhConfirmed')} value={String(adherence.confirmed)} />
+          <ListRow label={tr('ind.adhMissed')} value={String(adherence.missed)} />
+          <View style={styles.adhFoot}>
+            {adherence.byMedicine.map((m) => (
+              <Body key={m.medication.id}>{tCount('ind.adhMedMissed', m.missed, { name: medTitle(m.medication) })}</Body>
+            ))}
+            <Body color={iOS.secondaryLabel} style={{ marginTop: adherence.byMedicine.length ? 8 : 0 }}>
+              {adherence.missed === 0
+                ? tg('ind.adhAllConfirmed', undefined, patient?.gender)
+                : tgCount('ind.adhNotConfirmed', adherence.missed, patient?.gender)}
+            </Body>
+          </View>
         </ListSection>
-      ) : null}
+      ) : (
+        <ListSection header={tr('ind.adhTitle')}>
+          <ListRow label={tr('ind.insightsMedsNone')} icon="medical-outline" onPress={() => router.push('/medical/medications' as any)} />
+        </ListSection>
+      )}
 
       {/* Moved here from Home: the week's trend and the gentle outlook. */}
       <View style={{ marginTop: 20, gap: 20 }}>
@@ -171,11 +180,7 @@ export default function InsightsScreen() {
         {V1_SCOPE.predictiveInsights ? <PatientOutlook forecast={outlook.forecast} loading={outlook.loading} /> : null}
       </View>
 
-      <View style={{ marginTop: 20 }}>
-        <ListSection>
-          <ListRow label={tr('home.care')} subtitle={tr('home.careSubtitle')} icon="heart-outline" onPress={() => router.push('/care')} />
-        </ListSection>
-      </View>
+      {/* No "Care" row: it only led to screens reachable elsewhere (founder, 25 Nov 2026). */}
     </Screen>
   )
 }
@@ -225,6 +230,10 @@ function MetricCard({
 }
 
 const styles = StyleSheet.create({
+  // V1 spec 3.2: the large percentage, then the three counts and the sentence.
+  adhHead: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, minHeight: 44 },
+  adhPct: { fontSize: 36, lineHeight: 44 },
+  adhFoot: { paddingHorizontal: 16, paddingVertical: 12, gap: 2 },
   avatar: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   card: { marginBottom: 14 },
   head: { flexDirection: 'row', alignItems: 'center' },

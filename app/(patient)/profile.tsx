@@ -25,6 +25,7 @@ import { Screen, ListSection, Row, Input, AppText, Title2, iOS } from '../../com
 import { Avatar } from '../../components/account/Avatar'
 import { LanguageToggle } from '../../components/account/LanguageSwitch'
 import { EditDialog } from '../../components/account/EditDialog'
+import { FeedbackCard } from '../../components/common'
 import { ACCOUNT_SECTIONS, type AccountSectionMeta } from '../../components/account/sections'
 import { useAuthStore } from '../../stores/authStore'
 import { PHONE_VERIFY_ENABLED } from '../../lib/phone'
@@ -175,6 +176,11 @@ export default function ProfileScreen() {
       <ListSection header={t('acct.groupConnections')} style={styles.gap}>{rows('connections')}</ListSection>
       <ListSection header={t('acct.groupSettings')} style={styles.gap}>{rows('settings')}</ListSection>
       <ListSection style={styles.gap}>{rows('help')}</ListSection>
+
+      {/* "How are we doing?", as on the caregiver Profile (Dr. Lama, 25 Nov 2026). */}
+      <View style={styles.gap}>
+        <FeedbackCard />
+      </View>
 
       {profile?.role === 'caregiver' ? (
         <ListSection style={styles.gap} footer={t('acct.switchToCaringFooter')}>

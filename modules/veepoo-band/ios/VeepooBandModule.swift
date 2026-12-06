@@ -14,7 +14,8 @@ import VeepooBleSDK
  *   - Scan:     veepooSDKStartScanDeviceAndReceiveScanningDevice { (m: VPPeripheralModel) in }
  *   - Connect:  veepooSDKConnectDevice(model) { state in }   default password "0000" sent by the SDK;
  *               success == .BleVerifyPasswordSuccess
- *   - HR / SpO2 / temperature: one-shot tests (~60 s), re-armed here every 3 min
+ *   - HR / SpO2 / temperature / blood pressure: one-shot tests, ONE at a time (the band runs
+ *     one test at a time), in sequence every 4 min
  *   - History:  peripheralManage.veepooSdkStartReadDeviceAllData { state, ... in .complete }
  *               then VPDataBaseOperation.veepooSDKGetStepData(withDate:andTableID:changeUserStature:)
  *               ("Step" / "Dis" / "Cal", as strings) and veepooSDKGetSleepData /
@@ -28,29 +29,96 @@ public class VeepooBandModule: Module {
   // every REARM_INTERVAL stop the tests, let the stop's BLE write settle, restart.
   // (Re-arming from JS proved fragile: reloads and screen locks kill JS timers.)
   private var rearmTimer: Timer?
-  private let REARM_INTERVAL: TimeInterval = 180
+  private let REARM_INTERVAL: TimeInterval = 240
   private let SETTLE: TimeInterval = 2
   // A sync in progress (history read). The band answers one read at a time.
   private var syncing = false
+  // The band's own automatic measuring (2 Dec 2026, Wonlex: "it supports, please check SDK"): switched
+  // on at every connect for heart rate, BP, SpO2 and temperature, every AUTO_MINUTES (raised to the
+  // band's own minimum step), all day, so the band measures and stores them while Prevelet is
+  // closed. autoStatus says what the band accepted; it travels with the sync result.
+  private let AUTO_MINUTES = 5
+  private var autoStatus: String?
+
+  private func enableAutoMeasure() {
+    DispatchQueue.main.asyncAfter(deadline: .now() + SETTLE) { [weak self] in
+      self?.autoStatus = "auto: asked"
+      VBAutoMeasure.enableEveryMinutes(self?.AUTO_MINUTES ?? 5) { status in
+        DispatchQueue.main.async { self?.autoStatus = status }
+      }
+    }
+  }
+
+  // The band runs ONE manual test at a time: started together, the last one (temperature)
+  // won and heart rate / SpO2 never arrived (first VB10 test, 25 Nov 2026). So each cycle
+  // runs them one after another: heart rate, SpO2, temperature, then blood pressure (about
+  // 3 min 15 s, inside the 4-minute re-arm). cycleId cancels the steps of a cycle that was stopped.
+  private var cycleId = 0
+  private let HR_SECONDS: TimeInterval = 45
+  private let SPO2_SECONDS: TimeInterval = 45
+  private let TEMP_SECONDS: TimeInterval = 40
+  // The SDK: a blood pressure test takes about 50-55 s and answers once, at the end.
+  private let BP_SECONDS: TimeInterval = 58
+
+  /// Run `step` after `delay` on the main queue, unless the cycle was stopped meanwhile.
+  private func later(_ delay: TimeInterval, _ id: Int, _ step: @escaping () -> Void) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+      guard let self = self, self.cycleId == id else { return }
+      step()
+    }
+  }
 
   private func startTests() {
-    let pm = VPBleCentralManage.sharedBleManager()?.peripheralManage
-    pm?.veepooSDKTestHeartStart(true) { [weak self] (_, bpm) in
-      self?.sendEvent("onVitals", ["heartRate": Int(bpm)])
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self else { return }
+      self.cycleId += 1
+      let id = self.cycleId
+      let pm = VPBleCentralManage.sharedBleManager()?.peripheralManage
+      pm?.veepooSDKTestHeartStart(true) { [weak self] (_, bpm) in
+        if bpm > 0 { self?.sendEvent("onVitals", ["heartRate": Int(bpm)]) }
+      }
+      self.later(self.HR_SECONDS, id) {
+        pm?.veepooSDKTestHeartStart(false, testResult: nil)
+        self.later(self.SETTLE, id) {
+          pm?.veepooSDKTestOxygenStart(true) { [weak self] (_, spo2) in
+            if spo2 > 0 { self?.sendEvent("onVitals", ["spo2": Int(spo2)]) }
+          }
+          self.later(self.SPO2_SECONDS, id) {
+            pm?.veepooSDKTestOxygenStart(false, testResult: nil)
+            self.later(self.SETTLE, id) {
+              pm?.veepooSDK_temperatureTestStart(true, result: { [weak self] (_, _, _, tempValue, _) in
+                if tempValue > 0 { self?.sendEvent("onVitals", ["temperature": Double(tempValue) / 10.0]) }
+              })
+              self.later(self.TEMP_SECONDS, id) {
+                pm?.veepooSDK_temperatureTestStart(false, result: nil)
+                self.later(self.SETTLE, id) {
+                  // VPTestBloodState: 4 complete, 5 the band has no blood pressure function.
+                  pm?.veepooSDKTestBloodStart(true, testMode: 0) { [weak self] (state, _, high, low) in
+                    if state.rawValue == 4, high > 0, low > 0 {
+                      self?.sendEvent("onVitals", ["systolic": Int(max(high, low)), "diastolic": Int(min(high, low))])
+                    }
+                  }
+                  self.later(self.BP_SECONDS, id) {
+                    pm?.veepooSDKTestBloodStart(false, testMode: 0, testResult: nil)
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
-    pm?.veepooSDKTestOxygenStart(true) { [weak self] (_, spo2) in
-      self?.sendEvent("onVitals", ["spo2": Int(spo2)])
-    }
-    pm?.veepooSDK_temperatureTestStart(true, result: { [weak self] (_, _, _, tempValue, _) in
-      self?.sendEvent("onVitals", ["temperature": Double(tempValue) / 10.0])
-    })
   }
 
   private func stopTests() {
+    DispatchQueue.main.async { [weak self] in
+      self?.cycleId += 1  // cancels the steps still queued
+    }
     let pm = VPBleCentralManage.sharedBleManager()?.peripheralManage
     pm?.veepooSDKTestHeartStart(false, testResult: nil)
     pm?.veepooSDKTestOxygenStart(false, testResult: nil)
     pm?.veepooSDK_temperatureTestStart(false, result: nil)
+    pm?.veepooSDKTestBloodStart(false, testMode: 0, testResult: nil)
   }
 
   private func startRearmLoop() {
@@ -106,6 +174,42 @@ public class VeepooBandModule: Module {
     return Int(total.rounded())
   }
 
+  /// "HH:MM" from the SDK's time strings ("07:05", "07:05:00" or "2026-12-02 07:05"), or nil.
+  private func hhmm(_ raw: Any?) -> String? {
+    guard let s = raw as? String,
+          let r = s.range(of: "\\d{1,2}:\\d{2}", options: .regularExpression) else { return nil }
+    let parts = s[r].split(separator: ":")
+    guard parts.count == 2, let h = Int(parts[0]), let m = Int(parts[1]), h < 24, m < 60 else { return nil }
+    return String(format: "%02d:%02d", h, m)
+  }
+
+  /// The SpO2 the band stored on `date` (per minute, "Time" / "OxygenValue"), one value per
+  /// 5-minute slot, oldest first.
+  private func storedOxygen(date: String, mac: String) -> [(time: String, value: Int)] {
+    let rows = (VPDataBaseOperation.veepooSDKGetDeviceOxygenData(withDate: date, andTableID: mac) as? [[String: Any]]) ?? []
+    var bySlot: [String: (time: String, value: Int)] = [:]
+    for row in rows {
+      guard let t = hhmm(row["Time"]), let v = number(row["OxygenValue"]), v >= 70, v <= 100 else { continue }
+      let p = t.split(separator: ":")
+      let slot = String(p[0]) + ":" + String(format: "%02d", (Int(p[1]) ?? 0) / 5 * 5)
+      if bySlot[slot] == nil { bySlot[slot] = (t, Int(v.rounded())) }
+    }
+    return bySlot.values.sorted { $0.time < $1.time }
+  }
+
+  /// The body temperature the band stored on `date` (every 5 min: "hour" / "minute" / "value", °C).
+  private func storedTemperature(date: String, mac: String) -> [(time: String, value: Double)] {
+    let rows = (VPDataBaseOperation.veepooSDKGetDeviceTemperatureData(withDate: date, andTableID: mac) as? [[String: Any]]) ?? []
+    var out: [(time: String, value: Double)] = []
+    for row in rows {
+      guard let h = number(row["hour"]), let m = number(row["minute"]), var v = number(row["value"]) else { continue }
+      if v > 100 { v /= 10 }  // some firmware sends tenths
+      guard v >= 30, v <= 43, h >= 0, h < 24, m >= 0, m < 60 else { continue }
+      out.append((String(format: "%02d:%02d", Int(h), Int(m)), (v * 10).rounded() / 10))
+    }
+    return out.sorted { $0.time < $1.time }
+  }
+
   /// Today's steps / distance / calories and last night's sleep, from the SDK database.
   private func dayTotals(promise: Promise) {
     guard let mgr = VPBleCentralManage.sharedBleManager(), let model = mgr.peripheralModel,
@@ -121,6 +225,73 @@ public class VeepooBandModule: Module {
     let stature = model.deviceStature > 0 ? model.deviceStature : 170
     VPDataBaseOperation.veepooSDKGetStepData(withDate: dayString(0), andTableID: mac, changeUserStature: stature) { [weak self] stepDict in
       var out: [String: Any] = ["sleepMinutes": sleep]
+      // The band's own record ("original data", 5-minute slots keyed "HH:MM"): the latest slot
+      // with a heart rate. Used when the live test gives none, and while Prevelet was closed.
+      if let orig = VPDataBaseOperation.veepooSDKGetOriginalData(withDate: self?.dayString(0) ?? "", andTableID: mac) as? [String: Any] {
+        for k in orig.keys.sorted().reversed() {
+          guard let slot = orig[k] as? [String: Any] else { continue }
+          var hr = self?.number(slot["heartValue"]) ?? 0
+          if hr <= 0 {
+            let ppg = ((slot["ppgs"] as? [Any]) ?? []).compactMap { self?.number($0) }.filter { $0 > 0 }
+            if !ppg.isEmpty { hr = ppg.reduce(0, +) / Double(ppg.count) }
+          }
+          if hr > 0 {
+            out["lastHeartRate"] = Int(hr.rounded())
+            out["lastHeartTime"] = k
+            break
+          }
+        }
+      }
+      // The band's own blood pressure record today: the latest entry ("Time" = "HH:MM").
+      let blood = (VPDataBaseOperation.veepooSDKGetBloodData(withDate: self?.dayString(0) ?? "", andTableID: mac) as? [[String: Any]]) ?? []
+      for row in blood.sorted(by: { ($0["Time"] as? String ?? "") > ($1["Time"] as? String ?? "") }) {
+        let a = self?.number(row["systolic"]) ?? 0, b = self?.number(row["diastolic"]) ?? 0
+        if a > 0, b > 0, let t = row["Time"] as? String {
+          out["lastSystolic"] = Int(max(a, b)); out["lastDiastolic"] = Int(min(a, b)); out["lastBpTime"] = t
+          break
+        }
+      }
+      // Everything the band stored by itself yesterday and today (1 Dec 2026: the app saved only the
+      // newest value): every 5-minute heart-rate slot and every blood pressure entry. The app saves
+      // what isn't saved yet (lib/bands/history.ts); times are the band's "HH:MM" on that date.
+      var history: [[String: Any]] = []
+      for back in [1, 0] {
+        guard let date = self?.dayString(back) else { continue }
+        if let slots = VPDataBaseOperation.veepooSDKGetOriginalData(withDate: date, andTableID: mac) as? [String: Any] {
+          for (time, value) in slots {
+            guard let slot = value as? [String: Any] else { continue }
+            var hr = self?.number(slot["heartValue"]) ?? 0
+            if hr <= 0 {
+              let ppg = ((slot["ppgs"] as? [Any]) ?? []).compactMap { self?.number($0) }.filter { $0 > 0 }
+              if !ppg.isEmpty { hr = ppg.reduce(0, +) / Double(ppg.count) }
+            }
+            if hr > 0 { history.append(["date": date, "time": time, "heartRate": Int(hr.rounded())]) }
+          }
+        }
+        let bloodRows = (VPDataBaseOperation.veepooSDKGetBloodData(withDate: date, andTableID: mac) as? [[String: Any]]) ?? []
+        for row in bloodRows {
+          let a = self?.number(row["systolic"]) ?? 0, b = self?.number(row["diastolic"]) ?? 0
+          if a > 0, b > 0, let t = row["Time"] as? String {
+            history.append(["date": date, "time": t, "systolic": Int(max(a, b)), "diastolic": Int(min(a, b))])
+          }
+        }
+      }
+      // SpO2 and temperature the band measured by itself (automatic measuring, switched on at
+      // connect by VBAutoMeasure). SpO2 comes per minute; one value per 5-minute slot is kept.
+      for back in [1, 0] {
+        guard let self = self else { break }
+        let date = self.dayString(back)
+        for p in self.storedOxygen(date: date, mac: mac) {
+          history.append(["date": date, "time": p.time, "spo2": p.value])
+          if back == 0 { out["lastSpo2"] = p.value; out["lastSpo2Time"] = p.time }
+        }
+        for p in self.storedTemperature(date: date, mac: mac) {
+          history.append(["date": date, "time": p.time, "temperature": p.value])
+          if back == 0 { out["lastTemperature"] = p.value; out["lastTemperatureTime"] = p.time }
+        }
+      }
+      out["history"] = history
+      if let s = self?.autoStatus { out["autoMeasure"] = s }
       if let d = stepDict {
         if let s = self?.number(d["Step"]) { out["steps"] = Int(s) }
         if let k = self?.number(d["Dis"]) { out["distanceKm"] = k }
@@ -187,6 +358,7 @@ public class VeepooBandModule: Module {
         case 4:
           settled = true
           promise.resolve(true)
+          self?.enableAutoMeasure()
         case 0, 3, 5, 6, 7:
           settled = true
           promise.reject("connect_failed", "Connection/verification failed (state \(state.rawValue)).")
@@ -232,10 +404,22 @@ public class VeepooBandModule: Module {
           if self?.rearmTimer != nil { self?.startTests() }
         }
       }
+      // The all-data read covers steps, sleep, heart rate, BP and SpO2, and temperature only when
+      // temperatureType is 5; any other temperature band keeps its record in a separate read.
+      let tempType = VPBleCentralManage.sharedBleManager()?.peripheralModel?.temperatureType ?? 0
       pm.veepooSdkStartReadDeviceAllData { (state, _, _, _) in
         switch state {
         case .complete, .invalid:
-          DispatchQueue.main.async { finish() }
+          if tempType != 0 && tempType != 5 {
+            pm.veepooSdkStartReadDeviceTemperatureData { (tState, _, _, _) in
+              switch tState {
+              case .complete, .invalid: DispatchQueue.main.async { finish() }
+              default: break
+              }
+            }
+          } else {
+            DispatchQueue.main.async { finish() }
+          }
         default:
           break
         }

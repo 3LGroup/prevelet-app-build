@@ -23,6 +23,8 @@ import {
 import { notificationService } from '../services/notifications'
 import { t } from './i18n'
 import { requestAlertDelivery } from './alert-delivery'
+import { enqueueReadings, flushReadingQueue } from './readingQueue'
+import { isTransientError, newHistoryPoints, HISTORY_VITALS, type HistoryPoint, type SavedRow } from './bands/history'
 import type { Patient, Activity, Location } from '../types/database'
 
 const isFallAlert = (reason: string) => /fall/i.test(reason)
@@ -43,6 +45,8 @@ export interface DeviceReadingInput {
   calories?: number | null
   /** The band's battery when the reading was taken (Profile › My Bracelet shows the latest). */
   battery_pct?: number | null
+  /** Bluetooth name of the band that sent it (e.g. "MF91 PRO"), so bands under test never mix. */
+  device_name?: string | null
   timestamp?: string
 }
 
@@ -95,6 +99,7 @@ export async function processBraceletReading(patient: Patient, input: DeviceRead
     distance_m: input.distance_m ?? null,
     calories: input.calories ?? null,
     battery_pct: input.battery_pct ?? null,
+    device_name: input.device_name ?? null,
     timestamp: input.timestamp ?? new Date().toISOString(),
   }
 
@@ -128,9 +133,18 @@ export async function processBraceletReading(patient: Patient, input: DeviceRead
     .select()
     .single()
   if (error) {
-    console.error('[BraceletDevice] insert failed:', error)
+    // The server is away (1 Dec 2026: the office tunnel was down): keep the reading on the phone
+    // and send it later. It is history by then, so nothing below runs for it.
+    if (isTransientError(error)) {
+      await enqueueReadings([{ ...reading, quality }])
+      console.warn('[BraceletDevice] server unreachable, reading queued:', error.message)
+    } else {
+      console.error('[BraceletDevice] insert failed:', error)
+    }
     throw error
   }
+  // A save that works: send anything queued while the server was away.
+  flushReadingQueue().catch(() => {})
   if (confirmedIds.length) {
     await supabase.from('bracelet_readings').update({ quality: 'reliable' }).in('id', confirmedIds)
   }
@@ -188,9 +202,11 @@ export async function processBraceletReading(patient: Patient, input: DeviceRead
   if (quality === 'reliable' && isCurrent) {
     for (const x of responses) {
       const r = x.response
-      // ONE ordinary informational caregiver update — heart rate and blood
-      // pressure only; never a Level 3 siren from a vital.
-      if (r.caregiverFyi && (x.metric === 'hr' || x.metric === 'sys')) {
+      // V1 backend spec 2: heart rate, SpO2 and skin temperature never notify. The
+      // only wearable notice is the BP verification (BP_ALERT_01), off until the
+      // sensor is validated (V1_SCOPE.bpVerificationAlert).
+      const bpVerify = V1_SCOPE.bpVerificationAlert && x.metric === 'sys' && r.caregiverFyi
+      if (bpVerify) {
         const reason = fyiReason(x.metric, reading, r.band)
         if (!(await hasOpenSimilarAlert(patient.id, reason))) {
           const { error: aErr } = await supabase.from('alerts').insert({
@@ -209,9 +225,8 @@ export async function processBraceletReading(patient: Patient, input: DeviceRead
           }
         }
       }
-      // The wearer's own check-in / guidance. Temperature and SpO₂ never
-      // leave the app — Home explains them next to the number.
-      if (r.wearerPush && r.wearerKey && (x.metric === 'hr' || x.metric === 'sys')) {
+      // The wearer's own verification notice, under the same switch.
+      if (bpVerify && r.wearerPush && r.wearerKey) {
         notificationService.notify({
           identifier: `vital:${r.band}`,
           title: t('ind.vitalCheckTitle'),
@@ -221,8 +236,9 @@ export async function processBraceletReading(patient: Patient, input: DeviceRead
       }
     }
 
-    // Meaningful vitals feed the monitoring-tier engine as a symptom event.
-    const meaningful = responses.find((x) => x.response.response !== 'record')
+    // Meaningful vitals feed the monitoring-tier engine (off in V1: no reading is
+    // classed as normal or abnormal) as a symptom event.
+    const meaningful = V1_SCOPE.riskScoring ? responses.find((x) => x.response.response !== 'record') : undefined
     if (meaningful) {
       await createPatientEvent(patient.id, 'moderate_symptom', {
         notes: `Band reading: ${meaningful.response.band}`,
@@ -236,4 +252,61 @@ export async function processBraceletReading(patient: Patient, input: DeviceRead
   await runClinicalAssessment(patient).catch((e) => console.warn('[bracelet-ingest] clinical assessment failed:', e))
 
   return { reading: inserted, alerts: riskResult.alerts, quality, responses }
+}
+
+/**
+ * Save the readings a band kept by itself (its stored record), all of them, skipping what is
+ * already saved for this band (lib/bands/history.ts). They are history: stored and charted, never
+ * alerting as if happening now. An extreme value is "unverified" unless a reading of the same
+ * vital within 30 minutes agrees, as for live readings. Resolves to the number of new rows; when
+ * the server is away the rows wait in the queue (lib/readingQueue.ts).
+ */
+export async function storeBandHistory(
+  patient: Patient, deviceName: string, points: HistoryPoint[], batteryPct: number | null = null,
+): Promise<number> {
+  if (!points.length) return 0
+  const times = points.map((p) => Date.parse(p.at)).filter(Number.isFinite)
+  if (!times.length) return 0
+  const from = new Date(Math.min(...times)).toISOString()
+  const to = new Date(Math.max(...times)).toISOString()
+  const { data: saved, error: readErr } = await supabase.from('bracelet_readings')
+    .select('timestamp, heart_rate, systolic, spo2, body_temperature')
+    .eq('patient_id', patient.id).eq('device_name', deviceName)
+    .gte('timestamp', from).lte('timestamp', to)
+    .limit(1000)
+  if (readErr && !isTransientError(readErr)) throw readErr
+  const fresh = newHistoryPoints(points, (saved ?? []) as SavedRow[])
+  if (!fresh.length) return 0
+
+  const near = (p: HistoryPoint, k: (typeof HISTORY_VITALS)[number]) => fresh
+    .filter((q) => q !== p && q[k] != null && Math.abs(Date.parse(q.at) - Date.parse(p.at)) <= RECHECK_WINDOW_MIN * 60_000)
+    .map((q) => Number(q[k]))
+  const rows = fresh.map((p) => {
+    const r = {
+      heart_rate: p.heart_rate ?? null, systolic: p.systolic ?? null, diastolic: p.diastolic ?? null,
+      body_temperature: p.body_temperature ?? null, spo2: p.spo2 ?? null,
+    }
+    let quality: 'reliable' | 'unverified' = 'reliable'
+    for (const x of v1Responses(r)) {
+      if (readingQuality(x.value, x.response, near(p, COLUMN[x.metric])) === 'unverified') quality = 'unverified'
+    }
+    return {
+      patient_id: patient.id, ...r, activity: null, fall_detected: false, location: null, sleep_minutes: null,
+      steps: null, distance_m: null, calories: null, battery_pct: batteryPct, device_name: deviceName,
+      timestamp: p.at, quality,
+    }
+  })
+
+  // Already offline: everything waits in the queue.
+  if (readErr) { await enqueueReadings(rows); return 0 }
+  let stored = 0
+  for (let i = 0; i < rows.length; i += 200) {
+    const chunk = rows.slice(i, i + 200)
+    const { error } = await supabase.from('bracelet_readings').insert(chunk)
+    if (error && isTransientError(error)) { await enqueueReadings(rows.slice(i)); break }
+    if (error) { console.warn('[bracelet-ingest] history rows refused:', error.message); continue }
+    stored += chunk.length
+  }
+  if (stored) flushReadingQueue().catch(() => {})
+  return stored
 }

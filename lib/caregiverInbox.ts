@@ -61,11 +61,36 @@ export interface AttentionLike {
   acknowledged_by?: string | null
   category?: string | null
   severity?: string | null
+  /** false = shown in the app only, never pushed. */
+  push?: boolean | null
 }
 
 export const isResolved = (a: AttentionLike) => a.acknowledged || !!a.responder_id || a.state === 'resolved'
 /** Who resolved it: the caregiver who said "I'm responding", else who acknowledged. */
 export const resolverId = (a: AttentionLike) => a.responder_id ?? a.acknowledged_by ?? null
+/**
+ * The notice class of an Attention row (V1 backend spec 4): Urgent for a help request,
+ * a fall or a high alert, Attention otherwise. Always shown with words.
+ */
+export const noticeClass = (a: AttentionLike): 'urgent' | 'attention' => (attentionTone(a) === 'red' ? 'urgent' : 'attention')
+
+export type CardNotice = 'urgent' | 'attention' | 'regular'
+/** An open help request older than this no longer lights the card (founder, 23 Nov 2026: old test alerts). */
+export const CARD_URGENT_WINDOW_MS = 60 * 60_000
+/**
+ * The dot on a caregiver Home card: the highest pending class, urgent red, attention
+ * amber, regular purple, none no dot (V1 backend spec 4). An unconfirmed dose is
+ * Regular, never red. Resolved alerts don't count; urgent ones only within the hour.
+ */
+export function cardNotice(alerts: (AttentionLike & { created_at: string })[], lateDose: boolean, now = Date.now()): CardNotice | null {
+  const open = alerts.filter((a) => !isResolved(a) && a.state !== 'pending')
+  if (open.some((a) => noticeClass(a) === 'urgent' && now - Date.parse(a.created_at) <= CARD_URGENT_WINDOW_MS)) return 'urgent'
+  // Attention is a notice that reaches the phone (spec 4 class table); an in-app-only
+  // alert (push = false) never lights the card amber.
+  if (open.some((a) => noticeClass(a) === 'attention' && a.push !== false)) return 'attention'
+  return lateDose ? 'regular' : null
+}
+
 /** Red for a help request or a high alert, amber otherwise. Always shown with words. */
 export const attentionTone = (a: AttentionLike): 'red' | 'amber' =>
   a.category === 'assistance' || a.category === 'critical' || a.severity === 'high' ? 'red' : 'amber'

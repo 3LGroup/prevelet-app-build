@@ -6,15 +6,18 @@
  * that the bracelet can support it. They live in ONE table (V1_RULES) so the
  * clinical/regulatory review can change them without touching call sites.
  *
- * The notification contract this enforces:
- *   - three response types: record (no push), inform, urgent;
- *   - the automatic Level 3 caregiver emergency workflow is for qualifying
- *     FALLS only — no vital reading ever produces it;
- *   - heart rate and blood pressure are the only vitals that may leave the
- *     app as a push; temperature and SpO₂ are explained in-app only;
- *   - glucose has its own dedicated alerts;
- *   - a manually entered reading for an EARLIER time never alerts as if it
- *     were happening now.
+ * The notification contract (V1 Backend & Functional Specification, 5 Dec 2026,
+ * section 2, replacing File 06's):
+ *   - heart rate, SpO₂, skin temperature and HRV never notify anyone (trends only);
+ *   - estimated BP notifies only at ≥180 systolic or ≥120 diastolic (BP_ALERT_01,
+ *     a verification notice), and only once V1_SCOPE.bpVerificationAlert is on
+ *     after sensor validation;
+ *   - glucose: urgent on the first reading <54 or ≥300 mg/dL, no repeat needed
+ *     and no 250 band; manual entries are stored only (glucose-ingest);
+ *   - no vital reading ever runs the Level 3 workflow (falls only);
+ *   - a reading entered for an EARLIER time never alerts as if happening now.
+ * The bands below still sort readings for the quality check (an extreme
+ * estimate waits for a re-check); they are never shown as normal / abnormal.
  */
 
 export const V1_RULES_VERSION = 'file06-v1-2026-10-11'
@@ -23,6 +26,8 @@ export const V1_RULES = {
   hrResting: { trendHigh: 101, inform: 130, urgent: 150, extreme: 190, lowTrend: 59, concerningLow: 49, urgentLow: 40 },
   hrExercise: { trend: 170, inform: 190, urgent: 200 },
   bp: {
+    /** BP_ALERT_01 (spec 2.1): either number, inclusive. */
+    verifySys: 180, verifyDia: 120,
     elevatedSys: 130, elevatedDia: 80,
     informSys: 160, informDia: 100,
     urgentSys: 180, urgentDia: 120,
@@ -30,7 +35,8 @@ export const V1_RULES = {
   },
   temperature: { informC: 38, strongC: 39.4, lowC: 35 },
   spo2: { slightlyLow: 94, low: 92, veryLow: 88 },
-  glucose: { urgentLow: 54, low: 70, high: 180, alertHigh: 250, veryHigh: 300 },
+  /** Spec 2.4: <54 urgent low, 54 to <70 low, 70 to 180 in range, >180 to <300 high, ≥300 urgent high. */
+  glucose: { urgentLow: 54, low: 70, high: 180, veryHigh: 300 },
 } as const
 
 export type ResponseType = 'record' | 'inform' | 'urgent'
@@ -72,12 +78,13 @@ function res(
 /** Resting (or unknown-activity) heart rate. Unknown activity is never assumed to be exercise. */
 export function classifyRestingHr(bpm: number): VitalResponse {
   const h = R.hrResting
-  if (bpm >= h.extreme) return res('hr', 'hr_190_plus', 'urgent', { wearerKey: 'cv1.hr_190', wearerPush: true, caregiverFyi: true, needsValidation: true })
-  if (bpm >= h.urgent) return res('hr', 'hr_150_189', 'urgent', { wearerKey: 'cv1.hr_150_189', wearerPush: true, caregiverFyi: true, needsValidation: true })
-  if (bpm >= h.inform) return res('hr', 'hr_130_149', 'inform', { wearerKey: 'cv1.hr_130_149', wearerPush: true, caregiverFyi: true })
+  // Spec 2.2: no heart-rate notification or guidance; the bands only drive the quality check.
+  if (bpm >= h.extreme) return res('hr', 'hr_190_plus', 'urgent', { needsValidation: true })
+  if (bpm >= h.urgent) return res('hr', 'hr_150_189', 'urgent', { needsValidation: true })
+  if (bpm >= h.inform) return res('hr', 'hr_130_149', 'inform')
   if (bpm >= h.trendHigh) return res('hr', 'hr_101_129', 'record')
-  if (bpm < h.urgentLow) return res('hr', 'hr_below_40', 'urgent', { wearerKey: 'cv1.hr_below_40', wearerPush: true, needsValidation: true })
-  if (bpm <= h.concerningLow) return res('hr', 'hr_40_49', 'inform', { wearerKey: 'cv1.hr_40_49' })
+  if (bpm < h.urgentLow) return res('hr', 'hr_below_40', 'urgent', { needsValidation: true })
+  if (bpm <= h.concerningLow) return res('hr', 'hr_40_49', 'inform')
   if (bpm <= h.lowTrend) return res('hr', 'hr_50_59', 'record')
   return res('hr', 'hr_60_100', 'record')
 }
@@ -85,8 +92,8 @@ export function classifyRestingHr(bpm: number): VitalResponse {
 /** Heart rate while activity is KNOWN to be exercise. */
 export function classifyExerciseHr(bpm: number): VitalResponse {
   const h = R.hrExercise
-  if (bpm >= h.urgent) return res('hr_exercise', 'hrex_200_plus', 'urgent', { wearerKey: 'cv1.hrex_200', wearerPush: true, caregiverFyi: true, needsValidation: true })
-  if (bpm >= h.inform) return res('hr_exercise', 'hrex_190_199', 'inform', { wearerKey: 'cv1.hrex_190_199', wearerPush: true })
+  if (bpm >= h.urgent) return res('hr_exercise', 'hrex_200_plus', 'urgent', { needsValidation: true })
+  if (bpm >= h.inform) return res('hr_exercise', 'hrex_190_199', 'inform')
   if (bpm >= h.trend) return res('hr_exercise', 'hrex_170_189', 'record')
   return res('hr_exercise', 'hrex_below_170', 'record')
 }
@@ -98,15 +105,13 @@ export function classifyExerciseHr(bpm: number): VitalResponse {
  */
 export function classifyBp(sys: number, dia: number, _opts: { hypertension?: boolean } = {}): VitalResponse {
   const b = R.bp
-  if (sys > b.urgentSys || dia > b.urgentDia) {
+  // BP_ALERT_01 (spec 2.1): the only BP notice, sent only while V1_SCOPE.bpVerificationAlert is on.
+  if (sys >= b.verifySys || dia >= b.verifyDia) {
     return res('bp', 'bp_above_180_120', 'urgent', { wearerKey: 'cv1.bp_180', wearerPush: true, caregiverFyi: true, needsValidation: true })
   }
-  if (sys < b.lowSys || dia < b.lowDia) {
-    return res('bp', 'bp_below_90_60', 'inform', { wearerKey: 'cv1.bp_low', wearerPush: true, caregiverFyi: true })
-  }
-  if (sys >= b.informSys || dia >= b.informDia) {
-    return res('bp', 'bp_160_180', 'inform', { wearerKey: 'cv1.bp_160', wearerPush: true, caregiverFyi: true, needsValidation: true })
-  }
+  // The 160 and low-BP notices were removed by the V1 spec (2.1).
+  if (sys < b.lowSys || dia < b.lowDia) return res('bp', 'bp_below_90_60', 'inform')
+  if (sys >= b.informSys || dia >= b.informDia) return res('bp', 'bp_160_180', 'inform', { needsValidation: true })
   if (sys >= b.elevatedSys || dia >= b.elevatedDia) return res('bp', 'bp_130_159', 'record')
   return res('bp', 'bp_below_130_80', 'record')
 }
@@ -124,38 +129,40 @@ export function classifyBp(sys: number, dia: number, _opts: { hypertension?: boo
  */
 export function classifyTemperature(c: number, opts: { skin?: boolean } = {}): VitalResponse {
   const t = R.temperature
-  if (c < t.lowC && !opts.skin) return res('temperature', 'temp_below_35', 'urgent', { wearerKey: 'cv1.temp_below35' })
-  if (c >= t.strongC) return res('temperature', 'temp_39_4_plus', 'inform', { wearerKey: 'cv1.temp_394' })
-  if (c >= t.informC) return res('temperature', 'temp_38_39_3', 'inform', { wearerKey: 'cv1.temp_38' })
+  // Spec 2.3: no fixed normal range, no guidance, no notifications.
+  if (c < t.lowC && !opts.skin) return res('temperature', 'temp_below_35', 'urgent')
+  if (c >= t.strongC) return res('temperature', 'temp_39_4_plus', 'inform')
+  if (c >= t.informC) return res('temperature', 'temp_38_39_3', 'inform')
   return res('temperature', 'temp_35_37_9', 'record')
 }
 
 /** Estimated SpO₂. In-app explanation only — no automated oxygen push in V1. */
 export function classifySpo2(pct: number): VitalResponse {
   const s = R.spo2
-  if (pct <= s.veryLow) return res('spo2', 'spo2_88_below', 'urgent', { wearerKey: 'cv1.spo2_88' })
-  if (pct <= s.low) return res('spo2', 'spo2_89_92', 'inform', { wearerKey: 'cv1.spo2_89' })
-  if (pct <= s.slightlyLow) return res('spo2', 'spo2_93_94', 'inform', { wearerKey: 'cv1.spo2_93' })
+  // Spec 2.2: no SpO₂ notification or guidance.
+  if (pct <= s.veryLow) return res('spo2', 'spo2_88_below', 'urgent')
+  if (pct <= s.low) return res('spo2', 'spo2_89_92', 'inform')
+  if (pct <= s.slightlyLow) return res('spo2', 'spo2_93_94', 'inform')
   return res('spo2', 'spo2_95_100', 'record')
 }
 
 /**
- * Blood glucose (dedicated sensor or manual).
+ * Blood glucose (V1 backend spec 2.4). Urgent on the FIRST reading <54 or ≥300:
+ * no repeat reading, no delay and no 250 band. The low and high regular notices
+ * on a range change wait for approved debounce rules
+ * (V1_SCOPE.glucoseRangeTransitions), so only urgent readings push today.
  *
  * `historical`: the reading was taken at an earlier time than now (entered
- * late) — it is interpreted on screen but never alerts as happening now.
- * `persistent`: a high reading confirmed by a repeat (≥300 needs it to be urgent).
+ * late): it is interpreted on screen but never alerts as happening now.
  */
-export function classifyGlucose(mgdl: number, opts: { historical?: boolean; persistent?: boolean } = {}): VitalResponse {
+export function classifyGlucose(mgdl: number, opts: { historical?: boolean } = {}): VitalResponse {
   const g = R.glucose
   let r: VitalResponse
   if (mgdl < g.urgentLow) r = res('glucose', 'glucose_below_54', 'urgent', { wearerKey: 'cv1.glucose_below54', wearerPush: true, caregiverFyi: true })
-  else if (mgdl < g.low) r = res('glucose', 'glucose_54_69', 'inform', { wearerKey: 'cv1.glucose_54_69', wearerPush: true })
+  else if (mgdl < g.low) r = res('glucose', 'glucose_54_69', 'inform', { wearerKey: 'cv1.glucose_54_69' })
   else if (mgdl <= g.high) r = res('glucose', 'glucose_70_180', 'record', { wearerKey: 'cv1.glucose_70_180' })
-  else if (mgdl < g.alertHigh) r = res('glucose', 'glucose_181_249', 'record', { wearerKey: 'cv1.glucose_181_249' })
-  else if (mgdl < g.veryHigh) r = res('glucose', 'glucose_250_299', 'inform', { wearerKey: 'cv1.glucose_250', wearerPush: true })
-  else if (opts.persistent) r = res('glucose', 'glucose_300_plus', 'urgent', { wearerKey: 'cv1.glucose_300', wearerPush: true, caregiverFyi: true })
-  else r = res('glucose', 'glucose_300_recheck', 'inform', { wearerKey: 'cv1.glucose_300_recheck', wearerPush: true })
+  else if (mgdl < g.veryHigh) r = res('glucose', 'glucose_181_299', 'inform', { wearerKey: 'cv1.glucose_181_249' })
+  else r = res('glucose', 'glucose_300_plus', 'urgent', { wearerKey: 'cv1.glucose_300', wearerPush: true, caregiverFyi: true })
 
   if (opts.historical) {
     // Interpreted on screen, never pushed or escalated as current.

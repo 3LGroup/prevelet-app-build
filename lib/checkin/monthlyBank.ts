@@ -14,6 +14,7 @@
  *
  * Pure module: no React Native, no Supabase.
  */
+import { conditionOption } from '../../supabase/functions/_shared/review/conditions'
 import { MAX_CONDITION_ITEMS } from './config'
 
 export const MONTHLY_BANK_VERSION = 'monthly-bank-v1'
@@ -133,7 +134,7 @@ const GROUP_PATTERNS: readonly [ConditionGroup, RegExp][] = [
   ['cancer', /cancer|oncolog|tumou?r|lymphoma|leuk[a]?emia|carcinoma|سرطان|أورام|ورم/i],
   ['ckd', /kidney|renal|\bckd\b|dialysis|الكلى|كلوي/i],
   ['asthma_copd', /asthma|copd|chronic obstructive|emphysema|chronic bronchitis|ربو|انسداد رئوي/i],
-  ['thyroid', /thyroid|hashimoto|graves|درق/i],
+  ['thyroid', /(?<!para)thyroid|hashimoto|graves|(?<!جارات ال)درق/i],
 ]
 
 /** The patient's registered conditions as bank groups, in bank order. */
@@ -144,6 +145,10 @@ export function conditionGroupsFor(p: {
 }): ConditionGroup[] {
   const names = [...(p.chronic_illnesses ?? []), ...(p.other_conditions ?? [])]
     .filter((s): s is string => typeof s === 'string')
+    // Only the 30 pathways are followed (founder, 6 Dec 2026): a list option with no pathway
+    // (Prediabetes, Pulmonary Hypertension, Hyperparathyroidism…) or a history item is recorded only.
+    // Older generic names and free text still match loosely, as before.
+    .filter((s) => { const o = conditionOption(s); return !o || !!o.module })
     .map((s) => s.replace(/_/g, ' '))
   const found = new Set<ConditionGroup>()
   for (const n of names) for (const [g, re] of GROUP_PATTERNS) if (re.test(n)) found.add(g)

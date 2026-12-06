@@ -262,9 +262,7 @@ export function ReminderDetail({ id }: { id: string | undefined }) {
           <View style={styles.actions}>
             <Button onPress={() => { void answer('attended') }} loading={busy === 'attend-attended'} fullWidth>{t('notif.action.attended')}</Button>
             <Button variant="gray" onPress={() => { void answer('missed') }} loading={busy === 'attend-missed'} fullWidth>{t('notif.action.missed')}</Button>
-            <Button variant="plain" onPress={() => { void answer('rescheduled') }} loading={busy === 'attend-rescheduled'} fullWidth>{t('notif.action.rescheduled')}</Button>
           </View>
-          <Hint style={{ marginTop: 8 }}>{t('rem.attend.rescheduleHint')}</Hint>
         </Card>
       ) : null}
 

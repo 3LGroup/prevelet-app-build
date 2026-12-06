@@ -24,7 +24,7 @@ export default function PlanScreen() {
   const [busy, setBusy] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
-  const next = role === 'patient' ? '/bracelet/connect' : '/(caregiver)'
+  const next = role === 'patient' ? '/bracelet/connect?onboarding=1' : '/(caregiver)'
   const goOn = () => router.replace(next as never)
 
   useEffect(() => {

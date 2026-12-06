@@ -77,11 +77,15 @@ export interface Profile {
 }
 
 // Patient - patient-specific medical data
+export type MenstrualStatus = 'MENSTRUATING' | 'MENOPAUSE' | 'OTHER_NO_MENSES'
+
 export interface Patient {
   id: string
   profile_id: string
   date_of_birth: string | null
   gender: string | null
+  /** OB_WH01, women only; null = not recorded (never menopause). Monthly Health Review 04.04. */
+  menstrual_status?: MenstrualStatus | null
   chronic_illnesses: string[]
   medications: string[] // Legacy field - use medications table instead
   blood_thinner: boolean
@@ -418,7 +422,8 @@ export interface CheckInResponse {
 // ============================================
 
 export type GlucoseTrend = 'rising_fast' | 'rising' | 'stable' | 'falling' | 'falling_fast'
-export type GlucoseReadingType = 'cgm' | 'fingerstick' | 'manual'
+/** The reading's source (lib/glucose/sources.ts): typed in, a Bluetooth meter, or a CGM. */
+export type GlucoseReadingType = 'manual' | 'bgm' | 'cgm'
 export type GlucoseContext = 'fasting' | 'pre_meal' | 'post_meal' | 'bedtime' | 'exercise' | 'random'
 // Status derived from value vs. the patient's thresholds
 export type GlucoseStatus = 'urgent_low' | 'low' | 'in_range' | 'high' | 'urgent_high'
@@ -564,10 +569,12 @@ export interface PatientWithLatestReading extends Patient {
   /** The person's own Home choice (patients.hidden_vitals / glucose_on_home). */
   hidden_vitals?: string[]
   glucose_on_home?: boolean | null
-  /** An open help request nobody has answered yet: the red dot on the avatar. */
+  /** An open help request or fall nobody has answered, from the last hour. */
   active_help_id?: string | null
-  /** A dose 30 min late with no answer (founder, 24 Nov 2026): the red dot too. */
+  /** A dose 30 min late with no answer (founder, 24 Nov 2026): Regular, never red (V1 spec 4). */
   late_dose?: boolean
+  /** The card's dot: the highest pending notice class (lib/caregiverInbox cardNotice). */
+  notice_level?: 'urgent' | 'attention' | 'regular' | null
 }
 
 export interface AlertWithPatient extends Alert {

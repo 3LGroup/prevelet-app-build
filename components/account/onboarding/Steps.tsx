@@ -7,13 +7,14 @@ import { V1_SCOPE } from '../../../lib/v1Scope'
 import React, { useState } from 'react'
 import { View, StyleSheet } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { Input, DateWheel, NumberWheel, OptionalNumberWheel, MenuPicker, ListSection, Row, Card, AppText, iOS } from '../../ui'
+import { Input, DateWheel, NumberWheel, OptionalNumberWheel, MenuPicker, ListSection, Row, Card, AppText, Button, iOS } from '../../ui'
 import { InsurancePicker } from '../../common'
 import { Field } from './Field'
-import { MedicationQuickAdd } from './MedicationQuickAdd'
+import { AddMedicationSheet, draftSchedule } from '../../meds/AddMedicationSheet'
 import { ChoiceList } from '../ChoiceList'
 import { SwitchRow } from '../SwitchRow'
 import { ConditionPicker } from '../ConditionPicker'
+import { DIALYSIS, withDialysis } from '../../../supabase/functions/_shared/review/conditions'
 import { HospitalPicker } from '../HospitalPicker'
 import {
   genderChoices, mobilityChoices, cognitiveChoices, activityChoices, sharingChoices,
@@ -22,7 +23,8 @@ import {
 import { insuranceLabel } from '../../../constants/insurance'
 import { t } from '../../../lib/i18n'
 import type { OnboardingDraft } from '../../../lib/account/onboarding'
-import type { MobilityStatus, CognitiveStatus } from '../../../types/database'
+import type { MobilityStatus, CognitiveStatus, MenstrualStatus } from '../../../types/database'
+import { asksMenstrualStatus, menstrualChoices, menstrualQuestion } from '../../../lib/account/menstrual'
 import { theme } from '../../../lib/theme'
 
 export interface StepProps {
@@ -73,6 +75,18 @@ export function AboutYouStep({ draft, set, errors }: StepProps) {
           placeholder={t('acct.genderPlaceholder')}
         />
       </Field>
+
+      {/* OB_WH01 (Monthly Health Review 04.04): women only, optional; not answered is never menopause. */}
+      {asksMenstrualStatus(draft.gender) ? (
+        <Field label={menstrualQuestion()} optional={t('acct.optional')}>
+          <MenuPicker
+            options={menstrualChoices()}
+            value={draft.menstrualStatus || undefined}
+            onChange={(v) => set({ menstrualStatus: v as MenstrualStatus })}
+            placeholder={t('acct.genderPlaceholder')}
+          />
+        </Field>
+      ) : null}
 
       {/* Opt-in: a wheel always shows a value, so an always-visible height
           wheel would silently record 165 cm for someone who never answered. */}
@@ -127,7 +141,7 @@ export function ReasonStep({ draft, set, errors }: StepProps) {
           <AppText variant="callout" color={iOS.secondaryLabel} style={styles.sectionSub}>{t('acct.whichConditionsSub')}</AppText>
           <ConditionPicker
             selected={draft.illnesses}
-            onChange={(v) => set({ illnesses: v })}
+            onChange={(v) => set({ illnesses: v, dialysis: v.includes(DIALYSIS) })}
             other={draft.otherConditions}
             onOtherChange={(v) => set({ otherConditions: v })}
           />
@@ -138,7 +152,7 @@ export function ReasonStep({ draft, set, errors }: StepProps) {
       {draft.purpose ? (
         <ListSection header={t('acct.quickQuestions')} footer={t('acct.quickQuestionsFooter')} style={styles.section}>
           <SwitchRow label={t('acct.bloodThinnerQ')} value={draft.bloodThinner} onChange={(v) => set({ bloodThinner: v })} />
-          <SwitchRow label={t('acct.dialysisQ')} value={draft.dialysis} onChange={(v) => set({ dialysis: v })} />
+          <SwitchRow label={t('acct.dialysisQ')} value={draft.dialysis} onChange={(v) => set({ dialysis: v, illnesses: withDialysis(draft.illnesses, v) })} />
           <SwitchRow label={t('acct.recentAdmissionQ')} value={draft.recentAdmission} onChange={(v) => set({ recentAdmission: v })} />
           <SwitchRow label={t('acct.recentEdQ')} value={draft.recentED} onChange={(v) => set({ recentED: v })} />
           <SwitchRow
@@ -163,6 +177,8 @@ export function MedicationsStep({ draft, set, errors, onPendingChange }: StepPro
     { value: 'yes', label: t('acct.medsYes') },
   ]
   const value = draft.takesMeds == null ? null : draft.takesMeds ? 'yes' : 'no'
+  // The account's own Add Medication screen (founder, 25 Nov 2026).
+  const [adding, setAdding] = useState(false)
   return (
     <View>
       <ChoiceList<'no' | 'yes'>
@@ -172,7 +188,24 @@ export function MedicationsStep({ draft, set, errors, onPendingChange }: StepPro
       />
       {draft.takesMeds ? (
         <View style={styles.section}>
-          <MedicationQuickAdd meds={draft.meds} onChange={(meds) => set({ meds })} onPendingChange={onPendingChange} />
+          {draft.meds.length ? (
+            <ListSection>
+              {draft.meds.map((m) => (
+                <Row key={m.key} label={m.draft.name} subtitle={draftSchedule(m.draft)} icon="medkit-outline"
+                  value={t('team.remove')} onPress={() => set({ meds: draft.meds.filter((x) => x.key !== m.key) })} accessory="none" />
+              ))}
+            </ListSection>
+          ) : null}
+          <Button variant="tinted" icon="plus" onPress={() => setAdding(true)} fullWidth className="mt-3">{t('med.addMedication')}</Button>
+          <AddMedicationSheet
+            open={adding}
+            onClose={() => setAdding(false)}
+            onCollect={(d, source) => {
+              set({ meds: [...draft.meds, { key: `${Date.now()}-${draft.meds.length}`, draft: d, source }] })
+              onPendingChange(false)
+              setAdding(false)
+            }}
+          />
         </View>
       ) : null}
       {errors.meds ? <ErrorLine text={errors.meds} /> : null}
@@ -233,6 +266,14 @@ export function CoverageStep({ draft, set }: StepProps) {
   const [insuranceOpen, setInsuranceOpen] = useState(false)
   return (
     <View>
+      {/* Dr. Lama, 25 Nov 2026: make it plain that this step isn't required. */}
+      <Card style={styles.optionalCard}>
+        <View style={styles.noteRow}>
+          <Ionicons name="information-circle-outline" size={22} color={iOS.link} />
+          <View style={styles.gap12} />
+          <AppText variant="callout" weight="600" style={styles.flex}>{t('acct.optionalBanner')}</AppText>
+        </View>
+      </Card>
       <ListSection header={t('acct.insurance')}>
         <Row
           label={t('acct.healthInsurance')}
@@ -298,6 +339,7 @@ const styles = StyleSheet.create({
   sectionSub: { marginBottom: 16, marginStart: 4 },
   error: { marginTop: 8, marginStart: 4 },
   noteRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  optionalCard: { marginBottom: 20 },
   gap12: { width: 12 },
   flex: { flex: 1 },
 })

@@ -10,7 +10,7 @@ import { useAuthStore } from '../../stores/authStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { shouldSkipCheckin } from '../checkin-questions'
 import { localDateKey } from '../dates'
-import { hasLowWellbeingPattern } from './daily'
+import { hasLowWellbeingPattern, lowWellbeingDays } from './daily'
 import { loadCheckinOverview, type CheckinOverview } from './data'
 import { monthlyStatus, type MonthlyStatus } from './schedule'
 import { syncCheckinNotifications } from './notifications'
@@ -24,7 +24,8 @@ export interface CheckinOverviewState {
   error: boolean
   dailyDone: boolean
   monthly: MonthlyStatus | null
-  lowPattern: boolean
+  /** Days in the last seven with a low answer, when the review shows (≥ 4); else 0. */
+  lowPattern: number
   reload: () => Promise<void>
   refresh: () => Promise<void>
 }
@@ -90,7 +91,8 @@ export function useCheckinOverview(): CheckinOverviewState {
   }, [patient, skip, overview, loadedFor])
 
   const dailyDone = !!overview?.todayDone && loadedFor === localDateKey()
-  const lowPattern = !!overview && hasLowWellbeingPattern(overview.recent)
+  const lowDays = overview ? lowWellbeingDays(overview.recent) : 0
+  const lowPattern = overview && hasLowWellbeingPattern(overview.recent) ? lowDays : 0
 
   // Keep the device's check-in notifications in line with what we know.
   const patientRef = useRef(patient)

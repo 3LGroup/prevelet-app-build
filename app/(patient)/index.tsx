@@ -94,16 +94,23 @@ export default function PatientDashboard() {
     onReadingGenerated: async () => { await fetchPatient(); await fetchData() },
   })
 
-  // A band paired on the Connect screen: reconnect to it on our own, once per
-  // visit. The hook keeps retrying in the background if it's out of range.
+  // A band paired on the Connect screen: connect to it on our own, and again whenever another
+  // band is paired (Home stays mounted under Connect; once per visit missed a band paired after
+  // Home opened: the B9, 29 Nov 2026). The hook keeps retrying in the background if it's out of range.
   const pairedBand = useSettingsStore((s) => s.pairedBand)
-  const autoConnectTried = useRef(false)
+  // Includes when it was paired: pairing the SAME band again (after a failed connection) must
+  // reconnect too (1 Dec 2026: the VB10 re-paired, Home stayed "not connected").
+  const pairedKey = useSettingsStore((s) => (s.pairedBand ? `${s.pairedBandKind ?? ''}:${s.pairedBandId ?? s.pairedBand}:${s.pairedAt ?? ''}` : null))
+  const connectedKey = useRef<string | null>(null)
   useEffect(() => {
-    if (Platform.OS === 'web' || !pairedBand || !patient || autoConnectTried.current) return
-    if (device.state !== 'idle') return
-    autoConnectTried.current = true
-    device.connect()
-  }, [pairedBand, patient, device.state, device.connect])
+    if (Platform.OS === 'web' || !pairedKey || !patient) return
+    if (connectedKey.current === pairedKey) return
+    const first = connectedKey.current === null
+    connectedKey.current = pairedKey
+    // A first look that finds a failed earlier attempt ('error') retries as well.
+    if (first) { if (device.state === 'idle' || device.state === 'error') device.connect(); return }
+    void device.disconnect().then(() => device.connect())
+  }, [pairedKey, patient, device.state, device.connect, device.disconnect])
 
   const glucoseSim = useGlucoseSimulator({
     patient,
@@ -226,7 +233,13 @@ export default function PatientDashboard() {
       && (x.heart_rate != null || x.systolic != null || x.spo2 != null || x.body_temperature != null))
     return r?.timestamp ?? null
   }, [rows])
-  const battery = rows.find((r) => r.battery_pct != null)?.battery_pct ?? null
+  // The live band's battery first; otherwise the paired band's own stored level from the last day.
+  // (1 Dec 2026: an old band's "1%" from another device showed "Band Battery Low".)
+  const battery = device.state === 'connected' && device.battery
+    ? (device.battery.charging ? null : device.battery.levelPct)
+    : rows.find((r: any) => r.battery_pct != null
+        && (!pairedBand || r.device_name === pairedBand)
+        && Date.now() - Date.parse(r.timestamp) < 24 * 3600e3)?.battery_pct ?? null
   const hasDevice = !!pairedBand || device.state === 'connected'
     || WATCH_ACCESS.includes(patient?.access_method || '') || rows.length > 0
 

@@ -5,7 +5,7 @@
 import type { Ionicons } from '@expo/vector-icons'
 
 export type AccountSection =
-  | 'personal' | 'health' | 'healthcare' | 'bracelet' | 'caregivers'
+  | 'personal' | 'health' | 'healthcare' | 'bracelet' | 'caregivers' | 'subscription'
   | 'notifications' | 'accessibility' | 'privacy' | 'help'
 
 export interface AccountSectionMeta {
@@ -23,6 +23,7 @@ export const ACCOUNT_SECTIONS: AccountSectionMeta[] = [
   { id: 'healthcare', titleKey: 'acct.secHealthcare', subtitleKey: 'acct.secHealthcareSub', icon: 'business-outline', group: 'you' },
   { id: 'bracelet', titleKey: 'acct.secBracelet', subtitleKey: 'acct.secBraceletSub', icon: 'watch-outline', group: 'connections' },
   { id: 'caregivers', titleKey: 'acct.secCaregivers', subtitleKey: 'acct.secCaregiversSub', icon: 'people-outline', group: 'connections' },
+  { id: 'subscription', titleKey: 'mem.mySubscription', subtitleKey: 'mem.mySubscriptionSub', icon: 'card-outline', group: 'connections' },
   { id: 'notifications', titleKey: 'acct.secNotifications', subtitleKey: 'acct.secNotificationsSub', icon: 'notifications-outline', group: 'settings' },
   { id: 'accessibility', titleKey: 'acct.secAccessibility', subtitleKey: 'acct.secAccessibilitySub', icon: 'accessibility-outline', group: 'settings' },
   { id: 'privacy', titleKey: 'acct.secPrivacy', subtitleKey: 'acct.secPrivacySub', icon: 'lock-closed-outline', group: 'settings' },

@@ -5,11 +5,12 @@
  * bracelet nearby.", "Searching for your bracelet…"). No location is asked
  * for here — pairing doesn't need it.
  *
- * The search is real. On an iPhone it looks first for the VB10 band through
- * Veepoo's SDK (lib/ble/veepoo), connecting once to check it answers, then for
- * the older H59 (lib/ble/H59Device; on web, the browser's own Bluetooth
- * chooser, which needs a tap to open). When a band answers we remember which
- * one it is (its name, kind and, for the VB10, its address) and let go of the link — the home
+ * The search is real. It goes through every band family in lib/ble/drivers, in
+ * order (the VB10 through Veepoo's SDK first, then the H59; on web, the browser's
+ * own Bluetooth chooser, which needs a tap to open): the first family with a band
+ * in range wins, and with two or more the person chooses. A found band is
+ * connected once to check it answers; we remember which one it is (its name,
+ * family and, where it has one, its address) and let go of the link — the home
  * screen owns the live connection and reconnects to the remembered band on
  * its own. If nothing answers in ~12s the screen says so plainly and offers
  * Try again / Skip for now; it never pretends a band was found.
@@ -17,7 +18,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { View, Pressable, Animated, Easing, StyleSheet, Platform } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { LinearGradient } from 'expo-linear-gradient'
 import * as Haptics from 'expo-haptics'
@@ -25,19 +26,18 @@ import { ScreenGround } from '../../components/ui/Aura'
 import { Button, AppText } from '../../components/ui'
 import { iOS } from '../../components/ui/ios'
 import { BRAND, GRADIENT, dyn, BRAND_EXT, tintAlpha, FONT } from '../../constants/design'
-import { H59Device } from '../../lib/ble/H59Device'
-import { VeepooBand } from '../../lib/ble/veepoo/VeepooBand'
+import { anyBandAvailable, searchBands, verifyBand, type FoundBand } from '../../lib/ble/drivers'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
 import { IS_RTL } from '../../lib/locale'
-import { goBack } from '../../lib/nav'
+import { afterBracelet } from '../../lib/membership'
 
-type Phase = 'ready' | 'searching' | 'notfound'
+type Phase = 'ready' | 'searching' | 'notfound' | 'choose'
 
 const SEARCH_MS = 12000
-/** The VB10 goes first; the H59 then gets a shorter look. */
-const H59_AFTER_VB10_MS = 8000
+/** The first family gets the full search; each later one a shorter look. */
+const LATER_FAMILY_MS = 8000
 const RING = 250
 
 /** Three rings breathing outward from the band, staggered — the radar. */
@@ -75,14 +75,43 @@ function Radar({ active }: { active: boolean }) {
 }
 
 export default function ConnectBracelet() {
+  // On the onboarding path the next step is membership activation, whether the band connects or
+  // the person taps Not Now (founder, 24 Nov 2026). The screen itself is unchanged.
+  const { onboarding } = useLocalSearchParams<{ onboarding?: string }>()
+  const fromOnboarding = onboarding === '1'
   const setPairedBand = useSettingsStore((s) => s.setPairedBand)
-  const veepoo = VeepooBand.available()
-  const available = veepoo || H59Device.available()
+  const available = anyBandAvailable()
   // Web Bluetooth's chooser can only open from a tap, so web waits for one.
   const [phase, setPhase] = useState<Phase>(Platform.OS === 'web' ? 'ready' : 'searching')
   const [detail, setDetail] = useState<string | null>(null)
+  // Bands found when more than one answers, kept for the choice buttons.
+  const [choices, setChoices] = useState<FoundBand[]>([])
   const alive = useRef(true)
   useEffect(() => () => { alive.current = false }, [])
+
+  const found = useCallback((name: string) => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
+    router.replace({ pathname: '/bracelet/connected', params: fromOnboarding ? { name, onboarding: '1' } : { name } })
+  }, [fromOnboarding])
+
+  /** Check a found band answers, then remember it. */
+  const pair = useCallback(async (band: FoundBand) => {
+    await verifyBand(band)
+    if (!alive.current) return
+    setPairedBand(band.name, band.kind, band.id)
+    found(band.name)
+  }, [setPairedBand, found])
+
+  /** Nothing paired: say why, plainly (a band of another make answers no password: not_veepoo). */
+  const notFound = useCallback((e: unknown) => {
+    const msg = e instanceof Error ? e.message : ''
+    setDetail(/permission|unauthor/i.test(msg)
+      ? t('auth.blePermission')
+      : /cancel/i.test(msg) ? null
+      : /not_(veepoo|iwown)/.test(msg) ? t('auth.braceletNotSupported')
+      : t('auth.braceletTips'))
+    setPhase('notfound')
+  }, [])
 
   const search = useCallback(async () => {
     setPhase('searching')
@@ -97,50 +126,24 @@ export default function ConnectBracelet() {
       setPhase('notfound')
       return
     }
-    const found = (name: string) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
-      router.replace({ pathname: '/bracelet/connected', params: { name } })
-    }
-    if (veepoo) {
-      try {
-        const band = await VeepooBand.find({ timeoutMs: SEARCH_MS })
-        await VeepooBand.connect(band.mac)
-        await VeepooBand.disconnect()
-        if (!alive.current) return
-        const name = band.name || 'VB10'
-        setPairedBand(name, 'veepoo', band.mac)
-        found(name)
-        return
-      } catch {
-        await VeepooBand.disconnect()
-        if (!alive.current) return
-        if (!H59Device.available()) { setDetail(t('auth.braceletTips')); setPhase('notfound'); return }
-      }
-    }
-    const device = new H59Device()
+    // Every band in range of the first family that answers; with two or more the person
+    // chooses (25 Nov 2026).
+    const { bands, error } = await searchBands({ firstMs: SEARCH_MS, laterMs: LATER_FAMILY_MS })
+    if (!alive.current) return
+    if (bands.length > 1) { setChoices(bands); setPhase('choose'); return }
+    if (!bands.length) { notFound(error); return }
     try {
-      const name = await device.connect('', veepoo ? H59_AFTER_VB10_MS : SEARCH_MS)
-      await device.disconnect().catch(() => {})
-      if (!alive.current) return
-      setPairedBand(name, 'h59')
-      found(name)
+      await pair(bands[0])
     } catch (e) {
-      await device.disconnect().catch(() => {})
-      if (!alive.current) return
-      const msg = e instanceof Error ? e.message : ''
-      setDetail(/permission|unauthor/i.test(msg)
-        ? t('auth.blePermission')
-        : /cancel/i.test(msg) ? null
-        : t('auth.braceletTips'))
-      setPhase('notfound')
+      if (alive.current) notFound(e)
     }
-  }, [available, veepoo, setPairedBand])
+  }, [available, pair, notFound])
 
   // Native starts looking straight away, as the brand board shows.
   useEffect(() => { if (Platform.OS !== 'web') search() }, [search])
 
   // Back to where the bracelet flow was opened (Profile), or Home after onboarding.
-  const skip = () => goBack('/(patient)')
+  const skip = () => { afterBracelet(fromOnboarding) }
   const searching = phase === 'searching'
 
   return (
@@ -190,6 +193,20 @@ export default function ConnectBracelet() {
           )}
           {phase === 'notfound' && (
             <Button onPress={search} fullWidth>{t('auth.tryAgain')}</Button>
+          )}
+          {phase === 'choose' && (
+            <>
+              <AppText style={styles.hint}>{t('acct.chooseBand')}</AppText>
+              {choices.map((b) => (
+                <Button key={`${b.kind}:${b.id ?? b.name}`} variant="tinted" icon="applewatch" fullWidth
+                  onPress={async () => {
+                    setPhase('searching')
+                    try { await pair(b) } catch (e) { if (alive.current) notFound(e) }
+                  }}>
+                  {b.name}
+                </Button>
+              ))}
+            </>
           )}
           {phase !== 'searching' && (
             <Button onPress={skip} variant="plain" fullWidth>{t('auth.skipForNow')}</Button>

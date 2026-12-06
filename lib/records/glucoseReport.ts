@@ -5,11 +5,17 @@
  * (documentHtml): the person, a summary by meal context, the daily-average
  * trend, and the readings. Pure: it receives loaded rows and returns HTML.
  *
+ * Each source stands alone (founder, 6 Dec 2026): manual entries, the Bluetooth
+ * meter and the CGM each get their own summary rows and their own trend, and no
+ * figure is ever computed across sources. CGM time in range and the 14 day insights
+ * belong to the separate Glucose Trends Report (spec 5.5, BUILD_PLAN item 28, off).
+ *
  * Like the physician export it states what was recorded and nothing more: no
  * diagnosis, advice, ranges, targets, or normal / abnormal / high / low labels,
  * and no direction words. Values are mg/dL as saved.
  */
 import type { GlucoseContext, GlucoseReadingType } from '../../types/database'
+import { GLUCOSE_SOURCES, glucoseSourceKind, ofSource, type GlucoseSourceKind } from '../glucose/sources'
 import { ageFrom, addDays, localDateKey, startOfDay } from '../dates'
 import {
   NOT_RECORDED, REPORT_COLORS, documentHead, documentHtml, esc, fmtPeriod, fmtShortDate, type Period,
@@ -17,7 +23,7 @@ import {
 
 export const GLUCOSE_TEMPLATE_VERSION = 'glucose-export-v1.0-2026-11'
 export const GLUCOSE_NOTE = 'Values are blood glucose readings in mg/dL as recorded in Prevelet during the selected period. No interpretation.'
-export const TREND_NOTE = 'Each point is the arithmetic average of the readings recorded on that day. Days without readings are left out.'
+export const TREND_NOTE = 'Each point is the arithmetic average of the readings from one source recorded on that day. Days without readings are left out. Sources are never combined.'
 export const GLUCOSE_DISCLAIMER = 'Prevelet records and shares entered information, which may be incomplete or inaccurate. Meter and sensor readings have limitations. Prevelet does not provide medical care, diagnosis or treatment or replace qualified healthcare professionals.'
 /** The readings table lists at most this many (the latest); the summary and trend use every reading. */
 export const LIST_MAX = 300
@@ -55,10 +61,12 @@ const CONTEXT_EN: Record<GlucoseContext, string> = {
   bedtime: 'Bedtime', exercise: 'Exercise', random: 'Other',
 }
 const CONTEXT_ORDER: (GlucoseContext | null)[] = ['fasting', 'pre_meal', 'post_meal', 'bedtime', 'exercise', 'random', null]
-const SOURCE_EN: Record<GlucoseReadingType, string> = { cgm: 'Sensor', fingerstick: 'Meter', manual: 'Entered manually' }
+export const SOURCE_EN: Record<GlucoseSourceKind, string> = {
+  manual: 'Entered manually', bgm: 'Blood glucose meter', cgm: 'Continuous glucose monitor (CGM)',
+}
 
 export const contextLabel = (c: GlucoseContext | null) => (c ? CONTEXT_EN[c] ?? NOT_RECORDED : NOT_RECORDED)
-const sourceLabel = (s: GlucoseReadingType | null) => (s ? SOURCE_EN[s] ?? NOT_RECORDED : NOT_RECORDED)
+const sourceLabel = (s: GlucoseReadingType | string | null) => SOURCE_EN[glucoseSourceKind(s)]
 
 export interface SummaryRow { label: string; count: number; lowest: string; average: string; highest: string }
 
@@ -70,7 +78,7 @@ function stats(label: string, values: number[]): SummaryRow {
   return { label, count: values.length, lowest: round(Math.min(...values)), average: round(sum / values.length), highest: round(Math.max(...values)) }
 }
 
-/** All readings first, then one row per meal context that has readings. */
+/** For ONE source's readings: all of them first, then one row per meal context that has readings. */
 export function summaryRows(readings: GlucoseRow[]): SummaryRow[] {
   const valid = readings.filter((r) => Number.isFinite(Number(r.value_mgdl)))
   const rows = [stats('All readings', valid.map((r) => Number(r.value_mgdl)))]
@@ -79,6 +87,16 @@ export function summaryRows(readings: GlucoseRow[]): SummaryRow[] {
     if (vals.length) rows.push(stats(contextLabel(c), vals))
   }
   return rows
+}
+
+export interface SourceSummary { kind: GlucoseSourceKind; label: string; rows: SummaryRow[]; days: DayAverage[] }
+
+/** One block per source that has readings, in the order manual, meter, CGM. */
+export function sourceSummaries(readings: GlucoseRow[]): SourceSummary[] {
+  return GLUCOSE_SOURCES.map((kind) => {
+    const mine = ofSource(readings, kind)
+    return { kind, label: SOURCE_EN[kind], rows: mine.length ? summaryRows(mine) : [], days: dailyAverages(mine) }
+  }).filter((b) => b.rows.length > 0)
 }
 
 export interface DayAverage { day: string; average: number; count: number }
@@ -172,14 +190,19 @@ export function buildGlucoseHtml(src: GlucoseSource): string {
   if (readings.length === 0) {
     blocks.push(`<p class="empty">No blood glucose readings recorded during selected period</p>`)
   } else {
-    const days = dailyAverages(readings)
-    blocks.push(table(['Meal context', 'Readings', 'Lowest', 'Average', 'Highest'],
-      summaryRows(readings).map((r) => [esc(r.label), esc(r.count), esc(r.lowest), esc(r.average), esc(r.highest)]), 'numbers'))
-    blocks.push(`<p class="line">Days with readings: ${days.length} of ${Math.round((src.period.end.getTime() - src.period.start.getTime()) / 864e5) + 1}</p>`)
+    const bySource = sourceSummaries(readings)
+    const periodDays = Math.round((src.period.end.getTime() - src.period.start.getTime()) / 864e5) + 1
+    blocks.push(table(['Source', 'Meal context', 'Readings', 'Lowest', 'Average', 'Highest'],
+      bySource.flatMap((b) => b.rows.map((r, i) => [i === 0 ? esc(b.label) : '', esc(r.label), esc(r.count), esc(r.lowest), esc(r.average), esc(r.highest)])),
+      'numbers'))
+    for (const b of bySource) blocks.push(`<p class="line">${esc(b.label)}: days with readings ${b.days.length} of ${periodDays}</p>`)
     blocks.push(note(GLUCOSE_NOTE))
 
     blocks.push(h2('Daily average trend'))
-    blocks.push(`<div class="chart">${trendSvg(days, src.period)}</div>`)
+    for (const b of bySource) {
+      blocks.push(`<p class="line" data-keep>${esc(b.label)}</p>`)
+      blocks.push(`<div class="chart">${trendSvg(b.days, src.period)}</div>`)
+    }
     blocks.push(note(TREND_NOTE))
 
     blocks.push(h2('Recorded readings'))

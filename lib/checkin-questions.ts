@@ -122,8 +122,10 @@ export function shouldSkipCheckin(context: {
   chronicIllnesses: string[]
   cognitiveStatus?: string | null
 }): boolean {
+  // Only significant difficulty or dementia skips the check-in (founder, 25 Nov 2026: a new
+  // account that answered "Some difficulty" had no Check-in tab, unlike the demo).
   return (
-    hasMemoryDifficulty(context.cognitiveStatus) ||
+    context.cognitiveStatus === 'severe' ||
     // Stored condition names vary in case ("Dementia" from the options table).
     (context.chronicIllnesses ?? []).some((c) => /dementia|alzheimer/i.test(c))
   )

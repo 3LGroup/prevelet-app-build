@@ -81,6 +81,9 @@ jobs:
       - name: Fetch Veepoo SDK (VB10 band frameworks, not kept in git)
         run: bash scripts/ci/fetch-veepoo-ios-sdk.sh
 
+      - name: Copy IWOWN SDK (B9 band; absent from the public copy, the B9 is then off)
+        run: bash scripts/ci/fetch-iwown-ios-sdk.sh
+
       - name: Install CocoaPods
         run: |
           cd ios
@@ -88,7 +91,7 @@ jobs:
 
       - name: Set build number
         run: |
-          BUILD_NUM=$((230 + ${{ github.run_number }}))  # public build copy: above the 3LGroup/vitala-mobile numbers (up to 225)
+          BUILD_NUM=$((400 + ${{ github.run_number }}))  # public build copy: above every earlier build (GitHub up to 264, Codemagic 301 and up)
           echo "BUILD_NUM=$BUILD_NUM" >> "$GITHUB_ENV"
           echo "Build number: $BUILD_NUM"
           # Prebuild writes app.json's buildNumber into Info.plist as a literal, so

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { View, RefreshControl, StyleSheet } from 'react-native'
+import { View, Pressable, RefreshControl, StyleSheet } from 'react-native'
+import { router } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { Screen, AppText, SecondaryText, iOS, ListSection } from '../components/ui'
 import { useAuthStore } from '../stores/authStore'
@@ -7,6 +8,8 @@ import { useNotificationHistory, notificationText } from '../lib/notifications/h
 import { loadPeopleNames, type PeopleNames } from '../components/caregiver/ActivityFeed'
 import { theme } from '../lib/theme'
 import { t, fmtWhen } from '../lib/i18n'
+import { REVIEW_COMPLETION_KINDS, reviewResultHref } from '../lib/review/links'
+import { ATTENTION_KINDS } from '../supabase/functions/_shared/notificationCopy'
 
 /**
  * Notifications — every notice the server sent this person (V1 push copy),
@@ -49,10 +52,21 @@ export default function NotificationsScreen() {
           {rows.map((n) => {
             const { title, body } = notificationText(n, n.patient_id ? names[n.patient_id]?.name : null, n.patient_id ? names[n.patient_id]?.gender : null)
             const help = n.category === 'assistance'
+            const attention = ATTENTION_KINDS.has(n.kind)
+            // The monthly review's completion notice opens the stored result (13.05).
+            const reviewId = REVIEW_COMPLETION_KINDS.has(n.kind) && typeof n.params?.reviewId === 'string' ? n.params.reviewId : null
+            const Row = reviewId ? Pressable : View
             return (
-              <View key={n.id} style={styles.row} accessible accessibilityLabel={`${title}. ${body}. ${fmtWhen(n.created_at)}`}>
-                {/* Her notice colours (23 Nov 2026): help is Assistance Needed amber, the rest Regular periwinkle. */}
-                <View style={[styles.icon, { backgroundColor: help ? theme.notice.assistance : theme.notice.regular }]}>
+              <Row
+                key={n.id}
+                style={styles.row}
+                accessible
+                accessibilityRole={reviewId ? 'button' : undefined}
+                accessibilityLabel={`${title}. ${body}. ${fmtWhen(n.created_at)}`}
+                {...(reviewId ? { onPress: () => router.push(reviewResultHref(reviewId, n.audience === 'caregiver' ? n.patient_id : null) as any) } : {})}
+              >
+                {/* V1 spec notice classes: help is Urgent red, the review's completion Attention amber, the rest Regular periwinkle. */}
+                <View style={[styles.icon, { backgroundColor: help ? theme.notice.urgent : attention ? theme.notice.attention : theme.notice.regular }]}>
                   <Ionicons name={ICON[n.kind] ?? 'notifications-outline'} size={18} color={theme.text.onTint} />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -60,7 +74,7 @@ export default function NotificationsScreen() {
                   <AppText variant="body" color={iOS.secondaryLabel} style={{ marginTop: 2 }}>{body}</AppText>
                   <AppText variant="footnote" color={iOS.secondaryLabel} style={{ marginTop: 4 }}>{fmtWhen(n.created_at)}</AppText>
                 </View>
-              </View>
+              </Row>
             )
           })}
         </ListSection>
@@ -80,6 +94,9 @@ const ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
   appt_attendance: 'calendar-outline',
   task_due: 'checkbox-outline',
   monthly_review: 'clipboard-outline',
+  review_open: 'calendar-outline',
+  review_completed: 'clipboard-outline',
+  review_completed_by_admin: 'clipboard-outline',
   help_request: 'hand-left-outline',
   help_acknowledged: 'hand-left-outline',
   help_not_acknowledged: 'hand-left-outline',

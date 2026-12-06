@@ -23,7 +23,8 @@ import type { ReminderDraft } from '../../lib/reminders/api'
 import { t } from '../../lib/i18n'
 import { addDays, addMonths, startOfDay } from '../../lib/dates'
 import { LAB_CATALOG, labTest, isGuidanceInterval } from '../../lib/reminders/labCatalog'
-import { SPECIALTIES, specialty, specialtyKey } from '../../lib/reminders/specialties'
+import { SPECIALTIES, QUICK_SPECIALTY_COUNT, specialty, specialtyKey } from '../../lib/reminders/specialties'
+import { PickerSheet } from '../ui/PickerSheet'
 import { REMINDER_RULES, atHour, initialLabDue, appointmentAt } from '../../lib/reminders/rules'
 import { intervalLabel, monthsLabel, repeatLabel, fullDate, fullWhen, libraryIntervalText } from '../../lib/reminders/format'
 import { DateTimeField } from './DateTimeField'
@@ -124,6 +125,7 @@ function AppointmentForm({ initial, actorRole, submitLabel, onSubmit }: Reminder
   const [booked, setBooked] = useState(initial ? !!initAppt : true)
   const [text, setText] = useState(initSpec ? t(specialtyKey(initSpec.code)) : initial?.title ?? '')
   const [spec, setSpec] = useState<string | null>(initSpec?.code ?? null)
+  const [specList, setSpecList] = useState(false)
   const [when, setWhen] = useState<Date>(() => initAppt ?? atHour(addDays(new Date(), 1), 10))
   const [bookOn, setBookOn] = useState<Date>(() =>
     initial && !initAppt && initial.due_at ? new Date(initial.due_at) : atHour(addMonths(new Date(), 1), REMINDER_RULES.promptHour))
@@ -191,10 +193,23 @@ function AppointmentForm({ initial, actorRole, submitLabel, onSubmit }: Reminder
         />
         <FieldLabel style={{ marginTop: 16 }}>{t('rem.appt.specialtyHint')}</FieldLabel>
         <View style={styles.chips}>
-          {SPECIALTIES.map((s) => (
+          {SPECIALTIES.slice(0, QUICK_SPECIALTY_COUNT).map((s) => (
             <Chip key={s.code} label={t(specialtyKey(s.code))} selected={spec === s.code} onPress={() => pickSpec(s.code)} />
           ))}
+          {/* A specialty chosen from the full list shows as a chip too. */}
+          {spec && !SPECIALTIES.slice(0, QUICK_SPECIALTY_COUNT).some((s) => s.code === spec) ? (
+            <Chip label={t(specialtyKey(spec))} selected onPress={() => setSpecList(true)} />
+          ) : null}
+          <Chip label={t('rem.spec.more')} selected={false} onPress={() => setSpecList(true)} />
         </View>
+        <PickerSheet
+          visible={specList}
+          title={t('rem.spec.listTitle')}
+          items={SPECIALTIES.map((s) => ({ key: s.code, label: t(specialtyKey(s.code)) }))
+            .sort((a, b) => a.label.localeCompare(b.label))}
+          onClose={() => setSpecList(false)}
+          onPick={(item) => { pickSpec(item.key); setSpecList(false) }}
+        />
       </Card>
 
       <Card style={styles.card}>

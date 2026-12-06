@@ -19,13 +19,23 @@ import { medFmt } from '../../lib/meds/fmt'
 import { createMedication } from '../../lib/meds/api'
 import type { Medication, MedicationInstructions } from '../../types/database'
 import { MedicationForm, emptyDraft } from './MedicationForm'
+import { PickerSheet, type PickerItem } from '../ui/PickerSheet'
+import { MEDICINE_NAMES } from '../../lib/meds/catalog'
+
+// The long list (founder, 25 Nov 2026), A to Z, once.
+const MEDICINE_ITEMS: PickerItem[] = [...MEDICINE_NAMES]
+  .sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }))
+  .map((name) => ({ key: name, label: name }))
 
 export interface AddMedicationSheetProps {
   open: boolean
-  patientId: string
+  /** Not needed when onCollect is given (onboarding: saved at the end). */
+  patientId?: string
   onClose: () => void
   /** After "Confirm & save" succeeded. */
-  onSaved: (med: Medication) => void
+  onSaved?: (med: Medication) => void
+  /** Onboarding: hand the checked draft back instead of saving it now. */
+  onCollect?: (draft: MedicationDraft, source: 'manual' | 'search' | 'scan') => void
 }
 
 /** A review line: the schedule in 12-hour times, or "As needed". */
@@ -45,7 +55,7 @@ export function draftDuration(d: MedicationDraft): string {
   return t('med.durationOngoing')
 }
 
-export function AddMedicationSheet({ open, patientId, onClose, onSaved }: AddMedicationSheetProps) {
+export function AddMedicationSheet({ open, patientId, onClose, onSaved, onCollect }: AddMedicationSheetProps) {
   const [step, setStep] = useState<'entry' | 'review'>('entry')
   const [draft, setDraft] = useState<MedicationDraft>(emptyDraft)
   const [source, setSource] = useState<'manual' | 'search' | 'scan'>('manual')
@@ -55,6 +65,7 @@ export function AddMedicationSheet({ open, patientId, onClose, onSaved }: AddMed
   const [scanNote, setScanNote] = useState('')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
+  const [listOpen, setListOpen] = useState(false)
 
   const suggestions: Suggestion[] = useMemo(
     () => (picked === draft.name ? [] : suggestMedications(draft.name)),
@@ -108,12 +119,14 @@ export function AddMedicationSheet({ open, patientId, onClose, onSaved }: AddMed
   }
 
   const save = async () => {
+    if (onCollect) { onCollect(draft, source); reset(); return }
+    if (!patientId) return
     setSaving(true)
     setSaveError('')
     try {
       const med = await createMedication(patientId, draft, source)
       reset()
-      onSaved(med)
+      onSaved?.(med)
     } catch (err) {
       console.warn('[meds] add failed:', (err as Error)?.message)
       setSaveError(t('med.saveFailed'))
@@ -154,6 +167,20 @@ export function AddMedicationSheet({ open, patientId, onClose, onSaved }: AddMed
                 ))}
               </View>
             ) : null}
+            <Button variant="plain" size="sm" icon="list.bullet" onPress={() => setListOpen(true)} className="self-start mt-2">
+              {t('med.chooseFromList')}
+            </Button>
+            <PickerSheet
+              visible={listOpen}
+              title={t('med.listTitle')}
+              items={MEDICINE_ITEMS}
+              searchPlaceholder={t('med.searchLabel')}
+              onClose={() => setListOpen(false)}
+              onPick={(item) => {
+                setDraft((d) => ({ ...d, name: item.label })); setPicked(item.label); setSource('search')
+                setErrors((x) => ({ ...x, name: undefined })); setListOpen(false)
+              }}
+            />
             <Footnote color={iOS.secondaryLabel} style={{ marginTop: 6 }}>{t('med.manualHelp')}</Footnote>
             {uncertain ? (
               <View style={styles.note} accessibilityLiveRegion="polite">

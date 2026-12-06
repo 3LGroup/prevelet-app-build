@@ -49,7 +49,7 @@ export function useGlucoseMeter({ patient, onReadingGenerated }: Options) {
         try {
           await processGlucoseReading(p, {
             value_mgdl: sample.value_mgdl,
-            reading_type: 'fingerstick',
+            reading_type: 'bgm',
             source: name,
           })
           onGenRef.current?.()

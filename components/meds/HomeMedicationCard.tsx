@@ -31,7 +31,7 @@ import { reassessPatient } from '../../lib/clinical-data'
 import { useAuthStore } from '../../stores/authStore'
 import {
   activeDoses, actualTime, allScheduledTaken, cardDoses, doseState, isCurrent, isPrn, logsOnDay, nextDose,
-  recentPrnLog, type ScheduledDose,
+  type ScheduledDose,
 } from '../../lib/meds/doses'
 import { actorLine, doseStatusLine, instructionLabel, medTitle, nextDoseLine } from '../../lib/meds/format'
 import { medFmt } from '../../lib/meds/fmt'
@@ -224,13 +224,8 @@ export function HomeMedicationCard({
     setAction({ type: 'prn', med })
   }
   const savePrn = (med: Medication) => {
-    const takenAt = earlier ? intakeAt : new Date()
-    const recent = recentPrnLog(logs, med.id, new Date())
-    if (recent) {
-      setAction({ type: 'duplicate', med, existing: recent, additional: () => writePrn(med, takenAt, true) })
-      return
-    }
-    writePrn(med, takenAt)
+    // An as-needed dose is recorded as it is: no four-hour warning (V1 backend spec 3.1).
+    writePrn(med, earlier ? intakeAt : new Date())
   }
 
   // ─── Render ───────────────────────────────────────────────────────────────

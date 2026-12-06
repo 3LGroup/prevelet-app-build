@@ -13,8 +13,8 @@ import { supabase } from './supabase'
 const FLAG_NAMES: [string, string][] = [
   ['has_diabetes', 'Diabetes'],
   ['has_hypertension', 'Hypertension'],
-  ['has_heart_failure', 'Heart Disease'],
-  ['has_ckd', 'Kidney Disease'],
+  ['has_heart_failure', 'Heart Failure'],
+  ['has_ckd', 'Chronic Kidney Disease'],
   ['has_dementia', 'Dementia'],
 ]
 

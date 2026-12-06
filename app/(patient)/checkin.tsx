@@ -1,28 +1,40 @@
 /**
  * Check-in tab (File 04 §09–§10, File 01 §07): two cards — Daily Check-in and
- * Monthly Health Review — plus, only when a repeated low-energy / low-
- * wellbeing pattern is present, one calm insight. Optional self-reflection:
+ * Monthly Health Review (the V1.0 review where the server offers it, else the old card) — plus, only when four or more of the last seven days
+ * had a low answer, the Daily Check in Review (V1 backend spec 3.3). Optional self-reflection:
  * skipping either has no penalty and no guilt copy.
  *
  * The check-ins themselves are pushed screens: app/checkins/daily.tsx and
  * app/checkins/monthly.tsx. Logic lives in lib/checkin.
  */
-import React from 'react'
+import React, { useCallback } from 'react'
 import { RefreshControl, StyleSheet, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { router, type Href } from 'expo-router'
+import { router, useFocusEffect, type Href } from 'expo-router'
 import { Body, Button, Card, Screen, iOS } from '../../components/ui'
-import { DailyCard, InsightCard, MonthlyCard, ReminderToggle, SummaryCard } from '../../components/checkin/LandingCards'
+import { DailyCard, InsightCard, MonthlyCard, ReminderToggle, ReviewCard, SummaryCard } from '../../components/checkin/LandingCards'
 import { StatusView } from '../../components/checkin/StatusView'
 import { useCheckinOverview } from '../../lib/checkin/useCheckinOverview'
 import { t } from '../../lib/i18n'
+import { useAuthStore } from '../../stores/authStore'
+import { useReviewStatusStore } from '../../stores/reviewStatusStore'
 
 const DAILY = '/checkins/daily' as Href
 const MONTHLY = '/checkins/monthly' as Href
 const SUMMARY = '/checkins/summary' as Href
+const REVIEW = '/checkins/review' as Href
+const REVIEWS = '/checkins/reviews' as Href
 
 export default function CheckinScreen() {
   const s = useCheckinOverview()
+  // Monthly Health Review V1.0: asked again each time Check-in opens (the dot and this card, 06.03).
+  const patientId = useAuthStore((x) => x.patient?.id ?? null)
+  const review = useReviewStatusStore((x) => (patientId ? x.byPatient[patientId] : undefined))
+  const refreshReview = useReviewStatusStore((x) => x.refresh)
+  useFocusEffect(useCallback(() => {
+    if (patientId) refreshReview(patientId).catch(() => {})
+  }, [patientId, refreshReview]))
+  const v1 = review && review.status !== 'OFF' ? review : null
 
   // Dementia / cognitive impairment: we rely on vitals and the caregiver
   // instead of asking (lib/checkin-questions.ts → shouldSkipCheckin).
@@ -55,9 +67,18 @@ export default function CheckinScreen() {
         ) : null}
 
         <DailyCard done={s.dailyDone} loading={s.loading} onStart={() => router.push(DAILY)} />
-        <MonthlyCard monthly={s.monthly} loading={s.loading} onStart={() => router.push(MONTHLY)} />
+        {v1 ? (
+          <ReviewCard
+            status={v1}
+            onStart={() => router.push(REVIEW)}
+            onResult={(id) => router.push({ pathname: '/checkins/review-result', params: { id } } as unknown as Href)}
+            onHistory={() => router.push(REVIEWS)}
+          />
+        ) : (
+          <MonthlyCard monthly={s.monthly} loading={s.loading} onStart={() => router.push(MONTHLY)} />
+        )}
         <SummaryCard onOpen={() => router.push(SUMMARY)} />
-        {s.lowPattern ? <InsightCard /> : null}
+        {s.lowPattern ? <InsightCard days={s.lowPattern} /> : null}
         <ReminderToggle />
       </View>
     </Screen>

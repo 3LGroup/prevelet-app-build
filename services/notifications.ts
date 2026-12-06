@@ -204,8 +204,8 @@ class NotificationService {
       ])
       await Notifications.setNotificationCategoryAsync('attendance', [
         { identifier: 'ATTENDED', buttonTitle: t('notif.action.attended'), options: open },
+        // Yes / No only (V1 backend spec 4.3); a new date is added with "I've booked it".
         { identifier: 'MISSED', buttonTitle: t('notif.action.missed'), options: open },
-        { identifier: 'RESCHEDULED', buttonTitle: t('notif.action.rescheduled'), options: open },
       ])
     } catch (e) {
       console.warn('[Notifications] Failed to set push categories:', e)

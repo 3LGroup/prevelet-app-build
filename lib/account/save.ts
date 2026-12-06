@@ -8,6 +8,7 @@ import { useAuthStore } from '../../stores/authStore'
 import { recalculatePatientTier } from '../event-manager'
 import { t } from '../i18n'
 import { notifySaveFailed } from './notify'
+import { DIALYSIS, withDialysis } from '../../supabase/functions/_shared/review/conditions'
 import type { Patient, Profile } from '../../types/database'
 
 type PatientPatch = Partial<Omit<Patient, 'id' | 'profile_id' | 'created_at'>>
@@ -23,6 +24,12 @@ export async function savePatient(patch: PatientPatch, opts: { recalcTier?: bool
   if (!patient) {
     if (!opts.quiet) notifySaveFailed(t('acct.noRecordBody'))
     return false
+  }
+  // Dialysis is on the condition list and is also the dialysis switch: one fact, kept in step.
+  if (patch.chronic_illnesses && patch.dialysis === undefined) {
+    patch = { ...patch, dialysis: patch.chronic_illnesses.includes(DIALYSIS) }
+  } else if (patch.dialysis !== undefined && !patch.chronic_illnesses) {
+    patch = { ...patch, chronic_illnesses: withDialysis(patient.chronic_illnesses, !!patch.dialysis) }
   }
   const { error } = await supabase.from('patients').update(patch).eq('id', patient.id)
   if (error) {

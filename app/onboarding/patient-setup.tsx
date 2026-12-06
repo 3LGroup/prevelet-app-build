@@ -204,7 +204,7 @@ export default function PatientSetupScreen() {
       notify(t('acct.saveFailedTitle'), t('acct.saveFailedBody'))
       return
     }
-    setTimeout(() => { if (mounted.current) leaveOnboarding('/bracelet/connect') }, 1500)
+    setTimeout(() => { if (mounted.current) leaveOnboarding('/bracelet/connect?onboarding=1') }, 1500)
   }
 
   // A caregiver starting My Health isn't signing out — they go back to caregiving.
@@ -274,8 +274,9 @@ export default function PatientSetupScreen() {
         nextLabel={t('acct.continue')}
         nextLoading={leaving}
       >
-        <View style={styles.hero} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <View style={styles.heroCircle}><Ionicons name="checkmark" size={56} color={iOS.tint} /></View>
+        {/* Lower and a bit bigger (founder, 25 Nov 2026). */}
+        <View style={styles.readyHero} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <View style={styles.readyCircle}><Ionicons name="checkmark" size={80} color={iOS.tint} /></View>
         </View>
         {warnings.length > 0 ? (
           <Card>
@@ -350,6 +351,11 @@ const styles = StyleSheet.create({
   mt16: { marginTop: 16 },
   mb24: { marginBottom: 24 },
   hero: { alignItems: 'center', marginVertical: 24 },
+  readyHero: { alignItems: 'center', marginTop: 72, marginBottom: 24 },
+  readyCircle: {
+    width: 168, height: 168, borderRadius: 84, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: theme.surface.solid,
+  },
   heroCircle: {
     width: 120, height: 120, borderRadius: 60, alignItems: 'center', justifyContent: 'center',
     backgroundColor: theme.surface.solid,

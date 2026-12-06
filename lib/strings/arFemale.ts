@@ -16,7 +16,22 @@
 import { NOTIFICATION_COPY } from '../../supabase/functions/_shared/notificationCopy'
 
 const APP: Record<string, string> = {
+  // V1 spec 3.3 Daily Check in Review, said to the Individual.
+  'ci.lowPattern4': 'أشرت خلال أربعة أيام من هذا الأسبوع إلى أنك لم تكوني بأفضل حال أو أن مستوى طاقتك كان منخفضا.',
+  'ci.lowPattern5': 'أشرت خلال خمسة أيام من هذا الأسبوع إلى أنك لم تكوني بأفضل حال أو أن مستوى طاقتك كان منخفضا.',
+  'ci.lowPattern6': 'أشرت خلال ستة أيام من هذا الأسبوع إلى أنك لم تكوني بأفضل حال أو أن مستوى طاقتك كان منخفضا.',
+  'ci.lowPattern7': 'أشرت خلال سبعة أيام من هذا الأسبوع إلى أنك لم تكوني بأفضل حال أو أن مستوى طاقتك كان منخفضا.',
+  // V1 spec 3.2 weekly adherence, said to the Individual.
+  'ind.adhAllConfirmed': 'تم تسجيل تناول جميع الجرعات المجدولة لهذا الأسبوع. استمري في المحافظة على التزامك.',
+  'ind.adhNotConfirmedOne': 'لم يتم تسجيل تناول جرعة واحدة من الأدوية خلال هذا الأسبوع. احرصي على الالتزام بمواعيد أدويتك.',
+  'ind.adhNotConfirmedTwo': 'لم يتم تسجيل تناول جرعتين من الأدوية خلال هذا الأسبوع. احرصي على الالتزام بمواعيد أدويتك.',
+  'ind.adhNotConfirmedFew': 'لم يتم تسجيل تناول {count} جرعات من الأدوية خلال هذا الأسبوع. احرصي على الالتزام بمواعيد أدويتك.',
+  'ind.adhNotConfirmedMany': 'لم يتم تسجيل تناول {count} جرعة من الأدوية خلال هذا الأسبوع. احرصي على الالتزام بمواعيد أدويتك.',
   'cgc.actMedConfirmedSelf': 'أكدت {patient} تناول دوائها',
+  'cgc.actTaskCompletedSelf': 'أكملت {patient} مهمتها',
+  'cgc.actBookedSelf': 'أكدت {patient} حجز موعدها الطبي',
+  'cgc.actAttendedSelf': 'أكدت {patient} حضور موعدها الطبي',
+  'cgc.actNotAttendedSelf': 'أكدت {patient} عدم حضور موعدها الطبي',
   'cgc.actScheduleUpdatedSelf': 'تم تحديث جدول أدوية {patient} من حسابها الشخصي',
   'cgc.actCheckin': 'أكملت {patient} الاطمئنان اليومي',
   'cgc.actMedSkippedSelf': 'تخطت {patient} جرعة مجدولة',

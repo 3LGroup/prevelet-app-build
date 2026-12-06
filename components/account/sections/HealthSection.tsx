@@ -1,6 +1,7 @@
 /**
  * Profile → My Health Profile: why Prevelet is used (a condition or
- * prevention), known conditions, blood thinner / dialysis, the medication
+ * prevention), known conditions, menstrual status (women only, OB_WH01: the
+ * Monthly Health Review's women's questions follow it), blood thinner / dialysis, the medication
  * profile, mobility, memory & thinking, usual activity, and whether glucose
  * shows on Home.
  *
@@ -18,15 +19,17 @@ import { ConditionPicker } from '../ConditionPicker'
 import { useAuthStore } from '../../../stores/authStore'
 import { savePatient } from '../../../lib/account/save'
 import { conditionLabel } from '../../../lib/account/conditions'
+import { DIALYSIS, withDialysis } from '../../../supabase/functions/_shared/review/conditions'
 import {
   purposeChoices, mobilityChoices, cognitiveChoices, activityChoices,
   mobilityLabel, cognitiveLabel, activityLabel,
   type MonitoringPurpose, type ActivityLevel,
 } from '../../../lib/account/options'
 import { t } from '../../../lib/i18n'
-import type { MobilityStatus, CognitiveStatus } from '../../../types/database'
+import type { MobilityStatus, CognitiveStatus, MenstrualStatus } from '../../../types/database'
+import { asksMenstrualStatus, menstrualChoices, menstrualLabel, menstrualQuestion } from '../../../lib/account/menstrual'
 
-type Dialog = 'conditions' | 'mobility' | 'cognitive' | 'activity' | null
+type Dialog = 'conditions' | 'menstrual' | 'mobility' | 'cognitive' | 'activity' | null
 
 export function HealthSection() {
   const patient = useAuthStore((s) => s.patient)
@@ -47,7 +50,8 @@ export function HealthSection() {
   const [other, setOther] = useState<string[]>([])
   const [savingConds, setSavingConds] = useState(false)
   const openConditions = () => {
-    setConds(patient?.chronic_illnesses ?? [])
+    // Someone who turned on the dialysis switch before it was on the list sees it ticked.
+    setConds(withDialysis(patient?.chronic_illnesses, !!patient?.dialysis || !!patient?.chronic_illnesses?.includes(DIALYSIS)))
     setOther(patient?.other_conditions ?? [])
     setDialog('conditions')
   }
@@ -89,6 +93,12 @@ export function HealthSection() {
         <Row label={t('acct.editConditions')} icon="create-outline" onPress={openConditions} />
       </ListSection>
 
+      {asksMenstrualStatus(patient?.gender) ? (
+        <ListSection style={styles.gap}>
+          <Row label={menstrualQuestion()} value={menstrualLabel(patient?.menstrual_status)} onPress={() => setDialog('menstrual')} />
+        </ListSection>
+      ) : null}
+
       <ListSection header={t('acct.treatments')} style={styles.gap}>
         <SwitchRow
           label={t('acct.bloodThinner')}
@@ -124,6 +134,14 @@ export function HealthSection() {
         />
       </ListSection>
 
+      <ChoiceDialog<MenstrualStatus>
+        open={dialog === 'menstrual'}
+        title={menstrualQuestion()}
+        options={menstrualChoices()}
+        value={patient?.menstrual_status ?? null}
+        onClose={() => setDialog(null)}
+        onSave={(v) => savePatient({ menstrual_status: v }, { quiet: true })}
+      />
       <ChoiceDialog<MobilityStatus>
         open={dialog === 'mobility'}
         title={t('acct.mobilityQuestion')}

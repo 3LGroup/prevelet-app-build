@@ -28,6 +28,7 @@ import { NotificationsSection } from '../../components/account/sections/Notifica
 import { AccessibilitySection } from '../../components/account/sections/AccessibilitySection'
 import { PrivacySection } from '../../components/account/sections/PrivacySection'
 import { HelpSection } from '../../components/account/sections/HelpSection'
+import { SubscriptionSection } from '../../components/account/sections/SubscriptionSection'
 import { ACCOUNT_SECTIONS, type AccountSection } from '../../components/account/sections'
 import { goBack } from '../../lib/nav'
 import { t } from '../../lib/i18n'
@@ -42,6 +43,7 @@ const BODY: Record<AccountSection, React.ComponentType> = {
   accessibility: AccessibilitySection,
   privacy: PrivacySection,
   help: HelpSection,
+  subscription: SubscriptionSection,
 }
 
 export default function AccountSectionScreen() {

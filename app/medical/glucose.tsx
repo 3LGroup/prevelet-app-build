@@ -2,8 +2,10 @@
  * 01 · Blood Glucose (File 04 §06, File 06 §2.6).
  *
  * Enter Manually (reading · meal context · when) and Connect Sensor side by
- * side on wide screens, stacked on a phone. Manual, meter and sensor readings
- * share ONE history, each labelled with its source. A saved manual reading is
+ * side on wide screens, stacked on a phone. The history shows ONE source at a time
+ * (founder, 6 Dec 2026: manual, Bluetooth meter and CGM stay identifiable and their
+ * calculations separate): its chart, its 7 day average and its readings; the CGM
+ * adds its 14 day summary (lib/glucose/cgm.ts, behind CGM_METRICS_ENABLED). A saved manual reading is
  * interpreted on screen at once (lib/clinical/v1Rules) — and a reading entered
  * late for an earlier time is never described as happening now.
  *
@@ -12,13 +14,14 @@
  * with who entered it). The sensor and the Home switch stay the person's own.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { View, RefreshControl, StyleSheet, Platform, Switch, Linking } from 'react-native'
+import { View, RefreshControl, StyleSheet, Platform, Switch } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import {
   Screen, Card, Button, SectionLabel, AppText, NumberWheel, Segmented, iOS, iOSRadius as radius,
 } from '../../components/ui'
 import { GlucoseHistoryChart } from '../../components/common'
 import { Notice, type NoticeTone } from '../../components/records/Notice'
+import { CgmSummaryCard } from '../../components/records/CgmSummaryCard'
 import { DateTimeFields } from '../../components/records/WhenFields'
 import { useAuthStore } from '../../stores/authStore'
 import { useTargetPatient } from '../../hooks/useTargetPatient'
@@ -26,9 +29,10 @@ import { useGlucoseMeter, useResponsive } from '../../hooks'
 import { supabase } from '../../lib/supabase'
 import { processGlucoseReading } from '../../lib/glucose-ingest'
 import { classifyGlucose, isHistoricalEntry, glucoseTone, V1_RULES, type VitalResponse } from '../../lib/clinical/v1Rules'
-import {
-  MEAL_CONTEXTS, GLUCOSE_MIN, GLUCOSE_MAX, glucoseSourceKind, glucoseTrend, isFutureTime, type GlucoseSourceKind,
-} from '../../lib/records/summaries'
+import { MEAL_CONTEXTS, GLUCOSE_MIN, GLUCOSE_MAX, isFutureTime } from '../../lib/records/summaries'
+import { GLUCOSE_SOURCES, glucoseSourceKind, type GlucoseSourceKind } from '../../lib/glucose/sources'
+import { CGM_METRICS_ENABLED } from '../../lib/glucose/cgm'
+import { loadSourceSummary } from '../../lib/glucose/cgmData'
 import type { GlucoseContext, GlucoseReading } from '../../types/database'
 import { glucosePeriod, type GlucosePeriodChoice } from '../../lib/records/glucoseReport'
 import { exportGlucoseReport } from '../../lib/records/reportData'
@@ -44,9 +48,12 @@ const CONTEXT_KEY: Record<string, string> = {
 }
 const SOURCE: Record<GlucoseSourceKind, { key: string; icon: keyof typeof Ionicons.glyphMap }> = {
   manual: { key: 'rec.srcManual', icon: 'create-outline' },
-  sensor: { key: 'rec.srcSensor', icon: 'radio-outline' },
-  meter: { key: 'rec.srcMeter', icon: 'water-outline' },
+  bgm: { key: 'rec.srcMeter', icon: 'water-outline' },
+  cgm: { key: 'rec.srcSensor', icon: 'radio-outline' },
 }
+/** The chart's span: a CGM day is dense, hand and meter readings are a few a day. */
+const CHART_HOURS: Record<GlucoseSourceKind, number> = { manual: 168, bgm: 168, cgm: 24 }
+type SourceTrend = { count: number; average: number | null; lowest: number | null; highest: number | null }
 const TONE: Record<'normal' | 'elevated' | 'high', NoticeTone> = { normal: 'success', elevated: 'warning', high: 'urgent' }
 
 interface SavedResult { v1: VitalResponse; value: number; historical: boolean }
@@ -58,7 +65,9 @@ export default function GlucoseScreen() {
   const personName = displayName ?? t('cg.patient')
   const forCaregiver = viewer === 'caregiver'
   const [readings, setReadings] = useState<GlucoseReading[]>([])
-  const [week, setWeek] = useState<{ value_mgdl: number; measured_at: string }[]>([])
+  /** The source the history shows; null until the newest reading picks it. */
+  const [source, setSource] = useState<GlucoseSourceKind | null>(null)
+  const [trend, setTrend] = useState<SourceTrend | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [chartKey, setChartKey] = useState(0)
@@ -92,19 +101,30 @@ export default function GlucoseScreen() {
   const [homeBusy, setHomeBusy] = useState(false)
   const [homeError, setHomeError] = useState(false)
 
+  // First look: the history opens on the source of the newest reading.
+  useEffect(() => {
+    if (!patient || source) return
+    let live = true
+    supabase.from('glucose_readings').select('reading_type').eq('patient_id', patient.id)
+      .order('measured_at', { ascending: false }).limit(1).maybeSingle()
+      .then(({ data }) => { if (live) setSource(glucoseSourceKind((data as { reading_type?: string } | null)?.reading_type)) })
+    return () => { live = false }
+  }, [patient, source])
+
   const load = useCallback(async () => {
-    if (!patient) return
-    const since = new Date(Date.now() - 7 * 864e5).toISOString()
-    const [list, recent] = await Promise.all([
-      supabase.from('glucose_readings').select('*').eq('patient_id', patient.id)
+    if (!patient || !source) return
+    const now = new Date()
+    const [list, week] = await Promise.all([
+      supabase.from('glucose_readings').select('*').eq('patient_id', patient.id).eq('reading_type', source)
         .order('measured_at', { ascending: false }).limit(LIST_MAX),
-      supabase.from('glucose_readings').select('value_mgdl, measured_at').eq('patient_id', patient.id)
-        .gte('measured_at', since).limit(5000),
+      // The last 7 days of this source only, counted in SQL (no row cap).
+      loadSourceSummary(patient.id, source, new Date(now.getTime() - 7 * 864e5), new Date(now.getTime() + 60_000))
+        .then((v) => ({ v, error: null }), (error) => ({ v: null, error })),
     ])
-    setLoadError(!!(list.error || recent.error))
+    setLoadError(!!(list.error || week.error))
     if (!list.error) setReadings((list.data as GlucoseReading[]) ?? [])
-    if (!recent.error) setWeek((recent.data as { value_mgdl: number; measured_at: string }[]) ?? [])
-  }, [patient])
+    setTrend(week.v)
+  }, [patient, source])
 
   useEffect(() => { load() }, [load])
 
@@ -138,7 +158,8 @@ export default function GlucoseScreen() {
       const fromPipeline = (res as { v1?: VitalResponse } | undefined)?.v1
       setSaved({ v1: fromPipeline ?? classifyGlucose(value, { historical }), value, historical })
       setWhen(null)
-      await reload()
+      if (source !== 'manual') setSource('manual') // show where it went
+      else await reload()
     } catch {
       // The pipeline can fail AFTER the reading was stored (alerts, tier
       // update). Never ask for a re-entry that would duplicate the reading.
@@ -165,7 +186,6 @@ export default function GlucoseScreen() {
     setHomeBusy(false)
   }
 
-  const trend = useMemo(() => glucoseTrend(week), [week])
   const mealLabels = useMemo(() => MEAL_CONTEXTS.map((m) => t(`rec.meal_${m.id}`)), [])
 
   const manualCard = (
@@ -214,21 +234,7 @@ export default function GlucoseScreen() {
             ? t(saved.v1.caregiverFyi && !saved.historical ? 'rec.glucoseSavedOtherFyi' : 'rec.glucoseSavedOther', { name: personName })
             : saved.v1.wearerKey ? t(saved.v1.wearerKey) : t('rec.glucoseSavedBody')}
           style={{ marginTop: 12 }}
-        >
-          {saved.v1.band === 'glucose_below_54' && !saved.historical ? (
-            <Button
-              variant="gray"
-              size="critical"
-              icon="phone.fill"
-              iconColor={iOS.red}
-              fullWidth
-              onPress={() => Linking.openURL('tel:997').catch(() => {})}
-              accessibilityLabel={t('rec.call997')}
-            >
-              {t('rec.call997')}
-            </Button>
-          ) : null}
-        </Notice>
+        />
       ) : null}
     </Card>
   )
@@ -283,15 +289,25 @@ export default function GlucoseScreen() {
         </View>
       )}
 
-      {/* History: chart, the trend line, then every saved reading. */}
+      {/* History, one source at a time: chart, its trend line, then its saved readings. */}
       <View style={{ marginTop: 28 }}>
         <SectionLabel>{t('rec.history')}</SectionLabel>
-        {patient ? <GlucoseHistoryChart key={chartKey} patientId={patient.id} hours={24} /> : null}
+        <Segmented
+          options={GLUCOSE_SOURCES.map((k) => t(SOURCE[k].key))}
+          selectedIndex={Math.max(0, GLUCOSE_SOURCES.indexOf(source ?? 'manual'))}
+          onChange={(i) => setSource(GLUCOSE_SOURCES[i])}
+        />
+        <AppText variant="subhead" color={iOS.secondaryLabel} style={styles.trend}>{t(`rec.srcAbout_${source ?? 'manual'}`)}</AppText>
+        <View style={{ height: 12 }} />
+        {patient && source ? <GlucoseHistoryChart key={`${chartKey}-${source}`} patientId={patient.id} source={source} hours={CHART_HOURS[source]} /> : null}
         <AppText variant="callout" color={iOS.secondaryLabel} style={styles.trend}>
-          {trend.count > 0
+          {trend && trend.count > 0
             ? t('rec.glucoseTrend', { avg: trend.average ?? 0, count: trend.count, low: trend.lowest ?? 0, high: trend.highest ?? 0 })
             : t('rec.glucoseTrendNone')}
         </AppText>
+        {CGM_METRICS_ENABLED && patient && source === 'cgm' ? (
+          <View style={{ marginTop: 16 }}><CgmSummaryCard patientId={patient.id} refreshKey={chartKey} insights={!forCaregiver} /></View>
+        ) : null}
       </View>
 
       {/* Export the glucose summary and trend on their own. */}

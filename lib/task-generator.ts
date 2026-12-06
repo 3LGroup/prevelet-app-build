@@ -1,4 +1,3 @@
-import { hasOpenSimilarAlert } from './alert-dedupe'
 import { supabase } from './supabase'
 import type { TaskType } from '../types/database'
 
@@ -13,14 +12,11 @@ interface TaskTemplate {
   description: string
 }
 
+// Meal and water times are never created for the person: every meal, water,
+// sleep and task reminder is set by the person (V1 backend spec 3.3, 5 Dec 2026).
+// Only the daily check-in prompt remains, whose scheduling the spec leaves as is.
 const DAILY_TASKS: TaskTemplate[] = [
-  { hour: 8, minute: 0, type: 'food', description: 'Breakfast' },
-  { hour: 10, minute: 0, type: 'hydration', description: 'Drink water' },
   { hour: 10, minute: 0, type: 'symptom_check', description: 'Daily check-in' },
-  { hour: 12, minute: 0, type: 'food', description: 'Lunch' },
-  { hour: 14, minute: 0, type: 'hydration', description: 'Drink water' },
-  { hour: 18, minute: 0, type: 'food', description: 'Dinner' },
-  { hour: 20, minute: 0, type: 'hydration', description: 'Drink water' },
 ]
 
 /**
@@ -154,29 +150,6 @@ export async function checkMissedTasks(patientId: string): Promise<{
 }
 
 /**
- * Create alert for missed tasks
- */
-export async function createMissedTasksAlert(
-  patientId: string,
-  missedCount: number
-): Promise<void> {
-  // One "missed tasks" alert a day, not one per check.
-  if (await hasOpenSimilarAlert(patientId, `${missedCount} missed tasks today`, 24)) return
-  const { error } = await supabase.from('alerts').insert({
-    patient_id: patientId,
-    severity: 'low',
-    reason: `${missedCount} missed tasks today`,
-    // Routine care activity: in the caregiver's app, never a push or pop-up
-    // (Language & Personality — notification policy).
-    push: false,
-  })
-
-  if (error) {
-    console.error('Error creating missed tasks alert:', error)
-  }
-}
-
-/**
  * Run task maintenance: generate daily tasks and check for missed
  * Call this on patient dashboard load
  */
@@ -192,31 +165,8 @@ export async function runTaskMaintenance(
     return
   }
 
-  // Check for missed tasks and create alert if threshold met
-  const { missedCount, shouldAlert } = await checkMissedTasks(patientId)
-
-  if (shouldAlert && missedCount > 0) {
-    // Check if we already created a missed tasks alert today
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-
-    const { data: existingAlert } = await supabase
-      .from('alerts')
-      .select('id')
-      .eq('patient_id', patientId)
-      .like('reason', '%missed tasks%')
-      .gte('created_at', today.toISOString())
-      .limit(1)
-
-    if (!existingAlert || existingAlert.length === 0) {
-      const { data: todayMissed } = await supabase
-        .from('tasks')
-        .select('id')
-        .eq('patient_id', patientId)
-        .eq('status', 'missed')
-        .gte('due_at', today.toISOString())
-
-      await createMissedTasksAlert(patientId, todayMissed?.length ?? missedCount)
-    }
-  }
+  // Mark overdue tasks missed. No "N missed tasks today" alert any more: the V1
+  // backend spec (4.5) gives caregivers one Regular notice per task left
+  // incomplete 24 h after its time (care-scheduler, task_incomplete).
+  await checkMissedTasks(patientId)
 }

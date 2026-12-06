@@ -4,6 +4,7 @@
  * simulator's role so the full glucose pipeline can be exercised end-to-end.
  */
 import type { GlucoseTrend, GlucoseReadingType, GlucoseContext } from '../types/database'
+import { SIMULATED_CGM_SOURCE } from './glucose/sources'
 
 export interface SimGlucoseOptions {
   pattern?: 'normal' | 'low' | 'high'
@@ -46,6 +47,7 @@ export function generateGlucoseReading(opts: SimGlucoseOptions = {}): SimGlucose
     trend,
     reading_type: 'cgm',
     context: opts.context ?? 'random',
-    source: 'Simulated CGM',
+    // The only CGM source a phone may write (migration 20261206090000).
+    source: SIMULATED_CGM_SOURCE,
   }
 }

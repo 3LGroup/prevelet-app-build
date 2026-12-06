@@ -38,7 +38,20 @@ export function ChoiceList({
   )
 }
 
-function ChoiceCard({ choice, selected, onPress }: { choice: Choice; selected: boolean; onPress: () => void }) {
+/** Several answers may be chosen (a checkbox mark instead of a radio), e.g. which conditions a concern is about. */
+export function MultiChoiceList({
+  label, choices, values, onToggle,
+}: { label: string; choices: Choice[]; values: string[]; onToggle: (value: string) => void }) {
+  return (
+    <View accessibilityLabel={label} style={styles.list}>
+      {choices.map((c) => (
+        <ChoiceCard key={c.value} choice={c} selected={values.includes(c.value)} onPress={() => onToggle(c.value)} checkbox />
+      ))}
+    </View>
+  )
+}
+
+function ChoiceCard({ choice, selected, onPress, checkbox }: { choice: Choice; selected: boolean; onPress: () => void; checkbox?: boolean }) {
   // Static style + pressed state: NativeWind drops function styles on Pressable.
   const [pressed, setPressed] = useState(false)
   return (
@@ -49,7 +62,7 @@ function ChoiceCard({ choice, selected, onPress }: { choice: Choice; selected: b
       }}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
-      accessibilityRole="radio"
+      accessibilityRole={checkbox ? 'checkbox' : 'radio'}
       accessibilityLabel={choice.label}
       accessibilityState={{ selected, checked: selected }}
       style={[styles.card, selected ? styles.cardOn : styles.cardOff, pressed ? styles.pressed : null]}
@@ -60,7 +73,7 @@ function ChoiceCard({ choice, selected, onPress }: { choice: Choice; selected: b
         {choice.label}
       </AppText>
       <View style={styles.gap} />
-      <View style={[styles.radio, selected ? styles.radioOn : styles.radioOff]}>
+      <View style={[styles.radio, checkbox ? styles.box : null, selected ? styles.radioOn : styles.radioOff]}>
         {selected ? <Ionicons name="checkmark" size={16} color={theme.text.onTint} /> : null}
       </View>
     </Pressable>
@@ -108,6 +121,7 @@ const styles = StyleSheet.create({
   radio: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   radioOff: { borderWidth: 2, borderColor: iOS.tertiaryLabel },
   radioOn: { backgroundColor: iOS.tint },
+  box: { borderRadius: 7 },
   level: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 18 },
   bar: { width: 5, borderRadius: 2.5 },
 })

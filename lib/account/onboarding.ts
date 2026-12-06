@@ -13,6 +13,8 @@
  * check-in; one patient_event per reported admission / ED visit / fall).
  */
 import { supabase } from '../supabase'
+import { createMedication } from '../meds/api'
+import type { MedicationDraft } from '../meds/courses'
 import {
   calculateInitialRisk,
   getCheckInDays,
@@ -22,9 +24,19 @@ import { createPatientEvent } from '../event-manager'
 import { deviceTimeZone, localDateKey, parseDateKey } from '../dates'
 import { LANG, t } from '../i18n'
 import type {
-  MobilityStatus, CognitiveStatus, PatientEventType, MedicationFrequency, Patient, Profile,
+  MobilityStatus, CognitiveStatus, PatientEventType, MedicationFrequency, Patient, Profile, MenstrualStatus,
 } from '../../types/database'
 import type { ActivityLevel, MonitoringPurpose, SharingIntent } from './options'
+import { asksMenstrualStatus } from './menstrual'
+import { DIALYSIS, withDialysis } from '../../supabase/functions/_shared/review/conditions'
+
+/** A medicine added in onboarding with the same Add Medication screen as the account
+ *  (founder, 25 Nov 2026: "it should be the exact logging screen as when I'm in the account"). */
+export interface OnboardingMed {
+  key: string
+  draft: MedicationDraft
+  source: 'manual' | 'search' | 'scan'
+}
 
 export interface DraftMed {
   key: string
@@ -42,6 +54,8 @@ export interface OnboardingDraft {
   preferredName: string
   dob: Date | null
   gender: string
+  /** OB_WH01, asked only when gender is female (lib/account/menstrual.ts). */
+  menstrualStatus: MenstrualStatus | null
   heightCm: number | null
   weightKg: number | null
   // 2 · reason for monitoring
@@ -56,7 +70,7 @@ export interface OnboardingDraft {
   fallInjury: boolean
   // 3 · medications
   takesMeds: boolean | null
-  meds: DraftMed[]
+  meds: OnboardingMed[]
   // 4 · mobility & activity
   mobility: MobilityStatus | null
   cognitive: CognitiveStatus | null
@@ -78,13 +92,14 @@ export function initialDraft(profile: Profile | null, patient: Patient | null): 
     preferredName: profile?.preferred_name ?? '',
     dob: patient?.date_of_birth ? parseDateKey(patient.date_of_birth.slice(0, 10)) : null,
     gender: patient?.gender ?? '',
+    menstrualStatus: patient?.menstrual_status ?? null,
     heightCm: null,
     weightKg: null,
     purpose: patient?.monitoring_purpose ?? null,
-    illnesses: patient?.chronic_illnesses ?? [],
+    illnesses: withDialysis(patient?.chronic_illnesses, !!patient?.dialysis || !!patient?.chronic_illnesses?.includes(DIALYSIS)),
     otherConditions: patient?.other_conditions ?? [],
     bloodThinner: !!patient?.blood_thinner,
-    dialysis: !!patient?.dialysis,
+    dialysis: !!patient?.dialysis || !!patient?.chronic_illnesses?.includes(DIALYSIS),
     recentAdmission: false,
     recentED: false,
     recentFall: false,
@@ -157,14 +172,16 @@ export async function saveOnboarding(
   // 2 · the patient record, with the initial monitoring tier (unchanged logic).
   // Prevention means no diagnosis is recorded, even if one was ticked and
   // the answer then changed.
-  const illnesses = draft.purpose === 'condition' ? draft.illnesses : []
+  // Dialysis on the list and the dialysis switch are one fact.
+  const dialysis = draft.dialysis || (draft.purpose === 'condition' && draft.illnesses.includes(DIALYSIS))
+  const illnesses = withDialysis(draft.purpose === 'condition' ? draft.illnesses : [], dialysis)
   const otherConditions = draft.purpose === 'condition' ? draft.otherConditions : []
   const riskResult = calculateInitialRisk({
     dateOfBirth,
     mobilityStatus: draft.mobility as MobilityStatus,
     cognitiveStatus: draft.cognitive as CognitiveStatus,
     bloodThinner: draft.bloodThinner,
-    dialysis: draft.dialysis,
+    dialysis,
     chronicIllnesses: illnesses,
   })
   const monitoringTier = riskTierToMonitoringTier(riskResult.riskTier)
@@ -175,6 +192,8 @@ export async function saveOnboarding(
   const { error: patientError } = await supabase.from('patients').update({
     date_of_birth: dateOfBirth,
     gender: draft.gender || null,
+    // Women only; another gender leaves any earlier answer as it was (never changed automatically, 07.03).
+    ...(asksMenstrualStatus(draft.gender) && draft.menstrualStatus ? { menstrual_status: draft.menstrualStatus } : {}),
     mobility_status: draft.mobility,
     cognitive_status: draft.cognitive,
     activity_level: draft.activity,
@@ -183,7 +202,7 @@ export async function saveOnboarding(
     chronic_illnesses: illnesses,
     other_conditions: otherConditions,
     blood_thinner: draft.bloodThinner,
-    dialysis: draft.dialysis,
+    dialysis,
     risk_tier: riskResult.riskTier, // Keep for backward compatibility
     monitoring_tier: monitoringTier,
     baseline_score: riskResult.score,
@@ -222,24 +241,14 @@ export async function saveOnboarding(
 
   // 4 · medicines the person confirmed, one batch.
   if (draft.takesMeds && draft.meds.length > 0 && !progress.meds) {
-    const today = localDateKey()
-    const rows = draft.meds.map((m) => ({
-      patient_id: ids.patientId,
-      name: m.name.trim(),
-      dosage: m.dose.trim() || null,
-      frequency: m.asNeeded ? 'as_needed' : FREQUENCY_BY_COUNT[m.times.length] ?? 'once_daily',
-      times: m.asNeeded ? [] : [...m.times].sort(),
-      is_critical: false,
-      notes: null,
-      created_by: ids.userId,
-      duration_type: m.asNeeded ? 'as_needed' : 'ongoing',
-      start_date: today,
-      status: 'active',
-      source: 'manual',
-    }))
-    const { error: mErr } = await supabase.from('medications').insert(rows)
-    if (mErr) { console.warn('[onboarding] medications failed:', mErr.message); warnings.push(t('acct.warnMeds')) }
-    else progress.meds = true
+    // Saved exactly as the account's Add Medication saves them (createMedication).
+    try {
+      for (const m of draft.meds) await createMedication(ids.patientId, m.draft, m.source)
+      progress.meds = true
+    } catch (e) {
+      console.warn('[onboarding] medications failed:', (e as Error)?.message)
+      warnings.push(t('acct.warnMeds'))
+    }
   }
 
   // 5 · recent events — these affect the monitoring tier (unchanged logic).

@@ -21,12 +21,8 @@ export const MEAL_CONTEXTS = [
 export const GLUCOSE_MIN = 20
 export const GLUCOSE_MAX = 600
 
-export type GlucoseSourceKind = 'manual' | 'sensor' | 'meter'
-
-/** Manual entry, an imported sensor stream (CGM), or a measured meter value. */
-export function glucoseSourceKind(readingType: string | null | undefined): GlucoseSourceKind {
-  return readingType === 'cgm' ? 'sensor' : readingType === 'fingerstick' ? 'meter' : 'manual'
-}
+// The three sources (manual, meter, CGM) live in lib/glucose/sources.ts.
+export { glucoseSourceKind, type GlucoseSourceKind } from '../glucose/sources'
 
 export interface GlucoseTrend {
   /** Readings in the last 7 days. */
@@ -37,7 +33,7 @@ export interface GlucoseTrend {
   highest: number | null
 }
 
-/** The last-7-days trend line under the history — numbers only, no interpretation. */
+/** The last-7-days trend line under the history — numbers only, no interpretation. Pass ONE source's readings. */
 export function glucoseTrend(readings: { value_mgdl: number; measured_at: string }[], now: Date = new Date(), days = 7): GlucoseTrend {
   const since = now.getTime() - days * 864e5
   const vals = readings

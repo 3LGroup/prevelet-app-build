@@ -5,9 +5,10 @@
  * unmeasured vital shows a clear unavailable state instead of a made-up
  * number. Wrist BP, SpO₂ and temperature are labelled as estimates. Only
  * RELIABLE readings are shown — an extreme still being re-checked keeps the
- * last reliable value with a "Rechecking" note. Guidance for a reading in an
- * inform/urgent band sits next to the numbers (temperature and SpO₂ are
- * explained here and never pushed).
+ * last reliable value with a "Rechecking" note. V1 backend spec 3: the value
+ * only, never normal / outside range and no guidance note; no reading is "—",
+ * never 0. An old reading turns grey once sensor freshness limits are approved
+ * (spec 6.2; two hours is not a freshness rule).
  *
  * The person chooses up to 4 readings for Home in Customize (founder's
  * handoff, 15 Nov 2026: "Four customizable Home cards"; lib/homeVitals.ts).
@@ -25,9 +26,6 @@ import { cardShadow } from '../ui/ios'
 import { BRAND, CONTROL, SPACE, SYSTEM } from '../../constants/design'
 import { theme } from '../../lib/theme'
 import { t, fmtWhen } from '../../lib/i18n'
-import {
-  classifyRestingHr, classifyBp, classifySpo2, classifyTemperature, classifyGlucose, type VitalResponse,
-} from '../../lib/clinical/v1Rules'
 import type { BraceletReading } from '../../types/database'
 import { ESTIMATED_VITALS, VITAL_ICON, VITAL_KEYS, VITAL_LABEL, type VitalKey } from './vitalTiles'
 import { homeVitals, toSaved, HOME_VITALS_MAX } from '../../lib/homeVitals'
@@ -35,7 +33,6 @@ import { homeVitals, toSaved, HOME_VITALS_MAX } from '../../lib/homeVitals'
 const LABEL = VITAL_LABEL
 const ICON = VITAL_ICON
 const ESTIMATED = ESTIMATED_VITALS
-const RECENT_GUIDANCE_MS = 2 * 3600e3
 
 type Row = BraceletReading & { quality?: string | null }
 
@@ -45,7 +42,6 @@ interface Tile {
   unit?: string
   at: string | null
   rechecking?: boolean
-  guidance?: VitalResponse | null
   onPress?: () => void
 }
 
@@ -82,7 +78,6 @@ export function VitalsPanel({
     const newest = rows[0]
     const recheck = (pick: (r: Row) => unknown) =>
       !!newest && (newest.quality ?? 'reliable') !== 'reliable' && pick(newest) != null
-    const recent = (at: string | null) => !!at && Date.now() - Date.parse(at) < RECENT_GUIDANCE_MS
 
     const hr = latest(rows, (r) => r.heart_rate)
     const bp = latest(rows, (r) => (r.systolic != null && r.diastolic != null ? [r.systolic, r.diastolic] as const : null))
@@ -95,18 +90,18 @@ export function VitalsPanel({
 
     const out: Tile[] = [
       { key: 'hr', value: hr ? String(hr.v) : null, unit: 'bpm', at: hr?.at ?? null, rechecking: recheck((r) => r.heart_rate),
-        guidance: hr && recent(hr.at) ? classifyRestingHr(hr.v) : null, onPress: () => onOpenVital('heart_rate') },
+        onPress: () => onOpenVital('heart_rate') },
       { key: 'bp', value: bp ? `${bp.v[0]}/${bp.v[1]}` : null, unit: 'mmHg', at: bp?.at ?? null, rechecking: recheck((r) => r.systolic),
-        guidance: bp && recent(bp.at) ? classifyBp(bp.v[0], bp.v[1]) : null, onPress: () => onOpenVital('blood_pressure') },
+        onPress: () => onOpenVital('blood_pressure') },
       { key: 'spo2', value: o2 ? String(o2.v) : null, unit: '%', at: o2?.at ?? null, rechecking: recheck((r) => r.spo2),
-        guidance: o2 && recent(o2.at) ? classifySpo2(o2.v) : null, onPress: () => onOpenVital('spo2') },
+        onPress: () => onOpenVital('spo2') },
       { key: 'temp', value: tc ? tc.v.toFixed(1) : null, unit: '°C', at: tc?.at ?? null, rechecking: recheck((r) => r.body_temperature),
-        guidance: tc && recent(tc.at) ? classifyTemperature(tc.v, { skin: true }) : null, onPress: () => onOpenVital('temperature') },
+        onPress: () => onOpenVital('temperature') },
       { key: 'sleep', value: sl ? t('ind.sleepValue', { h: Math.floor(sl.v / 60), m: sl.v % 60 }) : null, at: sl?.at ?? null, onPress: () => router.push('/sleep' as never) },
       { key: 'activity', value: steps ? steps.v.toLocaleString('en-US') : null, unit: t('ind.steps'), at: steps?.at ?? null, onPress: () => router.push('/activity' as never) },
     ]
     out.push({ key: 'glucose', value: glucose ? String(Math.round(glucose.value)) : null, unit: 'mg/dL', at: glucose?.at ?? null,
-      guidance: glucose && recent(glucose.at) ? classifyGlucose(glucose.value) : null, onPress: onOpenGlucose })
+      onPress: onOpenGlucose })
     return out
   }, [rows, glucose, onOpenVital, onOpenGlucose, onOpenInsights])
 
@@ -115,7 +110,6 @@ export function VitalsPanel({
   const visible = homeVitals(hidden, glucoseOnHome)
     .map((k) => tiles.find((x) => x.key === k))
     .filter((x): x is Tile => !!x)
-  const notes = visible.filter((x) => x.guidance && x.guidance.response !== 'record' && x.guidance.wearerKey)
 
   return (
     <View>
@@ -153,13 +147,16 @@ export function VitalsPanel({
                     {tile.unit ? <AppText weight="400" style={[styles.small, { marginStart: 4 }]}>{tile.unit}</AppText> : null}
                   </View>
                 ) : (
-                  <Body color={iOS.secondaryLabel} style={{ marginTop: 8 }}>{loading ? '—' : t('ind.unavailable')}</Body>
+                  // No valid reading: "—", never 0 (V1 backend spec 3).
+                  <View style={styles.valueRow}>
+                    <AppText weight="600" style={[styles.value, { color: iOS.secondaryLabel }]}>—</AppText>
+                  </View>
                 )}
-                {/* The value only (16 Nov 2026 review): its time and "Estimated" show
-                    when the vital opens. A reading being re-checked, or none yet, still says so. */}
-                {!loading && (tile.rechecking || tile.value == null) ? (
+                {/* The value only (16 Nov 2026 review; V1 spec 3, no timestamp on Home cards):
+                    its time and "Estimated" show when the vital opens. A re-check still says so. */}
+                {!loading && tile.rechecking ? (
                   <Caption color={iOS.secondaryLabel} style={[styles.small, { marginTop: 3 }]} numberOfLines={2}>
-                    {tile.rechecking ? t('ind.rechecking') : t('ind.unavailableHint')}
+                    {t('ind.rechecking')}
                   </Caption>
                 ) : null}
               </Pressable>
@@ -175,17 +172,6 @@ export function VitalsPanel({
         <AppText variant="subhead" weight="600" color={theme.brand.tintText} style={{ flex: 1 }}>{t('ind.seeAllVitals')}</AppText>
         <ForwardChevron size={13} color={theme.brand.tintText} />
       </Pressable>
-
-      {notes.map((n) => (
-        <View key={n.key} style={styles.note} accessibilityLiveRegion="polite">
-          <Ionicons name={n.guidance!.response === 'urgent' ? 'warning' : 'information-circle'} size={20}
-            color={n.guidance!.response === 'urgent' ? SYSTEM.red : SYSTEM.orange} />
-          <View style={{ flex: 1 }}>
-            <Subhead weight="600">{t(LABEL[n.key])} · {n.value} {n.unit}</Subhead>
-            <Footnote color={iOS.label} style={{ marginTop: 2 }}>{t(n.guidance!.wearerKey!)}</Footnote>
-          </View>
-        </View>
-      ))}
 
       <CustomizeSheet
         visible={customizing}
@@ -207,9 +193,11 @@ function pairs<T>(list: T[]): T[][] {
   return out
 }
 
-function CustomizeSheet({ visible, hidden, glucoseOnHome, onClose, onSave }: {
+export function CustomizeSheet({ visible, hidden, glucoseOnHome, onClose, onSave, hint }: {
   visible: boolean; hidden: string[]; glucoseOnHome: boolean
   onClose: () => void; onSave: (chosen: string[]) => void
+  /** The line under the title (a caregiver choosing a card's vitals reads its own). */
+  hint?: string
 }) {
   const [draft, setDraft] = useState<string[]>(() => homeVitals(hidden, glucoseOnHome))
   React.useEffect(() => { if (visible) setDraft(homeVitals(hidden, glucoseOnHome)) }, [visible, hidden, glucoseOnHome])
@@ -223,7 +211,7 @@ function CustomizeSheet({ visible, hidden, glucoseOnHome, onClose, onSave }: {
       <View style={[styles.sheet, Platform.OS === 'web' && { marginTop: 'auto', maxHeight: '85%' }]}>
         <View style={styles.grabber} />
         <Title2 style={{ marginTop: 16 }}>{t('ind.customizeTitle')}</Title2>
-        <Footnote color={iOS.secondaryLabel} style={{ marginTop: 6 }}>{t('ind.customizeHint')}</Footnote>
+        <Footnote color={iOS.secondaryLabel} style={{ marginTop: 6 }}>{hint ?? t('ind.customizeHint')}</Footnote>
         <Subhead weight="600" color={theme.brand.tintText} style={{ marginTop: 10 }} accessibilityLiveRegion="polite">
           {t('ind.customizeCount', { n: String(draft.length) })}
         </Subhead>

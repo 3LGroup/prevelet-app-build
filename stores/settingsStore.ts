@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist, StateStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Platform } from 'react-native'
+import type { BandKind } from '../lib/ble/drivers/types'
 
 const isBrowser = typeof window !== 'undefined' && typeof window.localStorage !== 'undefined'
 const storage: StateStorage = {
@@ -11,8 +12,8 @@ const storage: StateStorage = {
 }
 
 export type Language = 'en' | 'ar'
-/** The band models the app can pair: the VB10 (Veepoo SDK) and the older H59. */
-export type BandKind = 'veepoo' | 'h59'
+/** The band families the app can pair (lib/ble/drivers). */
+export type { BandKind }
 
 export interface SleepAlarm {
   hour: number
@@ -33,8 +34,9 @@ interface SettingsState {
                              // hard refresh never re-enables fake data over a real device.
   pairedBand: string | null  // name of the band found on the Connect screen; the home
                              // screen reconnects to it on its own when this is set
-  pairedBandKind: BandKind | null // which band: 'veepoo' (VB10, Veepoo SDK) or 'h59'
-  pairedBandId: string | null     // the VB10's MAC, so a reconnect finds that band only
+  pairedBandKind: BandKind | null // which band family: 'veepoo' (VB10), 'iwown' (B9), 'jstyle' or 'h59'
+  pairedBandId: string | null     // the band's MAC where its family has one, so a reconnect finds that band only
+  pairedAt: number | null         // when the band was last paired: Home reconnects on every pairing, even of the same band
   // "Start My Health": a caregiver account using its own health record right
   // now (lib/role.ts activeRole). Per device; cleared on sign-out.
   myHealthMode: boolean
@@ -75,6 +77,7 @@ export const useSettingsStore = create<SettingsState>()(
       pairedBand: null,
       pairedBandKind: null,
       pairedBandId: null,
+      pairedAt: null,
       myHealthMode: false,
       notifPush: true,
       notifSound: true,
@@ -94,7 +97,12 @@ export const useSettingsStore = create<SettingsState>()(
       setVisualAlerts: (visualAlerts) => set({ visualAlerts }),
       setSimulationMode: (simulationMode) => set({ simulationMode }),
       setPairedBand: (pairedBand, pairedBandKind = 'h59', pairedBandId = null) =>
-        set({ pairedBand, pairedBandKind: pairedBand ? pairedBandKind : null, pairedBandId: pairedBand ? pairedBandId : null }),
+        set({
+          pairedBand,
+          pairedBandKind: pairedBand ? pairedBandKind : null,
+          pairedBandId: pairedBand ? pairedBandId : null,
+          pairedAt: pairedBand ? Date.now() : null,
+        }),
       setMyHealthMode: (myHealthMode) => set({ myHealthMode }),
     }),
     { name: 'vitala-settings', storage: createJSONStorage(() => storage) }

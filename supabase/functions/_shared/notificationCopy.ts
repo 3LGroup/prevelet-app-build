@@ -12,28 +12,47 @@
 //    keep the approved titles, the bodies say "your medication".
 //  - No instant "Wearable disconnected" (#3): File 05's single 24-hour notice
 //    (#4) stands, and "Reconnected" (#5) follows only that notice.
+//
+// V1 Backend & Functional Specification (founder, 5 Dec 2026, docs/v1-spec): its
+// EN/AR copy replaces the earlier text below wherever it gives one. A copy the
+// spec marks "proposed" is noted as such. Western digits stay (app rule), so the
+// spec's "٧ أيام" is written "7 أيام". Audiences the spec dropped keep their old
+// copy so earlier rows still read in the in-app history; nothing produces them now.
 
 export type Audience = 'patient' | 'caregiver'
 export type Lang = 'en' | 'ar'
 
 export type NotificationKind =
-  | 'med_due'                // 01 at the dose time
+  | 'med_due'                // 01 at the dose time, the individual only (spec 3.1)
   | 'med_unconfirmed'        // 02 +30 min, only if not confirmed
+  | 'med_confirmed'          // spec 3.1: a caregiver Regular notice when a dose is confirmed
   | 'band_no_readings'       // 04 24 h without a reliable reading
   | 'band_reconnected'       // 05 readings resumed after a #4
-  | 'band_low_battery'       // 06 once at 20 %
-  | 'appt_upcoming'          // 07 24 h and 2 h before a booked appointment
-  | 'appt_book'              // 08 7 days and 2 days before the target date, while not booked
-  | 'appt_attendance'        // 09 after the appointment, asked once
-  | 'task_due'               // 10 at the scheduled time
-  | 'monthly_review'         // 11 when the review opens
-  | 'help_request'           // 12 HELP, one caregiver at a time
+  | 'band_low_battery'       // 06 once at 20 %, again only after 30 % (spec 4.2)
+  | 'appt_upcoming'          // 07 24 h before a booked appointment
+  | 'appt_upcoming_2h'       // 07 2 h before (spec 4.3)
+  | 'appt_book'              // 08 7 days before the target date, while not booked
+  | 'appt_book_2d'           // 08 2 days before (spec 4.4)
+  | 'booking_update'         // spec 4.4: caregivers, once the individual confirms Booked
+  | 'appt_attendance'        // 09 3 h after the appointment, the individual only, Yes / No
+  | 'appt_attended'          // spec 4.4: caregivers, the answer was Yes
+  | 'appt_not_attended'      // spec 4.4: caregivers, the answer was No
+  | 'task_due'               // 10 at the scheduled time, the individual only (spec 4.5)
+  | 'task_completed'         // spec 4.5: caregivers, once
+  | 'task_incomplete'        // spec 4.5: caregivers, once, 24 h after the time without completion
+  | 'monthly_review'         // 11 when the review opens, the individual only
+  | 'review_open'            // V1 review 06.02: day 1 of the month, the individual only (test accounts until release)
+  | 'review_completed'       // V1 review 13.05: the individual submitted; caregivers, Attention
+  | 'review_completed_by_admin' // V1 review 13.05: the Admin Caregiver submitted; the individual and the other caregivers, Attention
+  | 'help_request'           // 12 HELP, every eligible caregiver at once (spec 4.1)
+  | 'help_reminder'          // spec 4.1: one reminder to all, 5 min later, if nobody answered
   | 'help_acknowledged'      // 13 a caregiver said "I'm responding"
-  | 'help_not_acknowledged'  // 14 every caregiver tried, nobody answered
+  | 'help_not_acknowledged'  // 14 to the individual, 10 min after, if nobody answered
   | 'caregiver_connected'    // 15 an invitation was redeemed
   | 'caregiver_removed'      // 16 access revoked
-  | 'weekly_missed_doses'    // W1 Monday 10:00: last week's missed doses (16 Nov 2026 review; DRAFT copy, not one of the 16 approved)
-  | 'care_update'            // R1 a Regular notice, only for a caregiver who chose phone notices for this person (24 Nov 2026; DRAFT copy)
+  | 'weekly_missed_doses'    // W1 RETIRED (spec 1: no Monday push); kept so old rows still read
+  | 'membership_ending'      // M1 30 and 7 days before the membership ends, while renewal is not set up (25 Nov 2026; DRAFT copy)
+  | 'care_update'            // R1 RETIRED (spec 4: changes are in-app only); kept so old rows still read
 
 type Text = { title: string; body: string }
 // ar_f: the Arabic when the person acting is a woman (founder, 24 Nov 2026: "Arabic
@@ -43,8 +62,8 @@ type Pair = Record<Lang, Text> & { ar_f?: Text }
 export const NOTIFICATION_COPY: Record<NotificationKind, Partial<Record<Audience, Pair>>> = {
   med_due: {
     patient: {
-      en: { title: 'Time for your medication', body: "It's time to take your medication." },
-      ar: { title: 'حان موعد دوائك', body: 'حان وقت تناول دوائك.' },
+      en: { title: 'Medication Reminder', body: "It's time for your medication." },
+      ar: { title: 'تذكير بالدواء', body: 'حان وقت تناول دوائك.' },
     },
     caregiver: {
       en: { title: 'Medication Reminder', body: "It's time for {patient} to take their medication." },
@@ -53,22 +72,31 @@ export const NOTIFICATION_COPY: Record<NotificationKind, Partial<Record<Audience
   },
   med_unconfirmed: {
     patient: {
-      en: { title: 'Medication Not Confirmed', body: "You haven't confirmed taking your medication yet." },
-      ar: { title: 'لم يتم تأكيد تناول الدواء', body: 'لم تسجل تناول دوائك حتى الآن.' },
+      en: { title: 'Medication Follow Up', body: "You haven't confirmed taking your medication yet." },
+      ar: { title: 'متابعة الدواء', body: 'لم تؤكد تناول دوائك بعد.' },
     },
     caregiver: {
-      en: { title: 'Medication Not Confirmed', body: "{patient} hasn't confirmed taking their medication yet." },
-      ar: { title: 'لم يتم تأكيد تناول الدواء', body: 'لم يتم تسجيل تناول {patient} للدواء حتى الآن.' },
+      en: { title: 'Medication Reminder', body: '{patient} has not confirmed taking their scheduled medication.' },
+      ar: { title: 'متابعة الدواء', body: 'لم يؤكد {patient} تناول الدواء في موعده.' },
+      ar_f: { title: 'متابعة الدواء', body: 'لم تؤكد {patient} تناول الدواء في موعده.' },
+    },
+  },
+  // Spec 3.1, "proposed exact copy".
+  med_confirmed: {
+    caregiver: {
+      en: { title: 'Medication Confirmed', body: '{patient} confirmed taking their medication.' },
+      ar: { title: 'تم تأكيد تناول الدواء', body: 'أكد {patient} تناول دوائه.' },
+      ar_f: { title: 'تم تأكيد تناول الدواء', body: 'أكدت {patient} تناول دوائها.' },
     },
   },
   band_no_readings: {
     patient: {
-      en: { title: 'No New Readings', body: "We haven't received new readings from your band for a while." },
-      ar: { title: 'آخر تحديث للقراءات', body: 'آخر قراءة مسجلة من سوارك كانت في {time}.' },
+      en: { title: 'No Recent Readings', body: 'Please check your wearable connection.' },
+      ar: { title: 'لم تصل قراءات جديدة', body: 'يرجى التأكد من اتصال السوار.' },
     },
     caregiver: {
-      en: { title: 'No New Readings', body: "No new readings have been received from {patient}'s band for a while." },
-      ar: { title: 'آخر تحديث لقراءات {patient}', body: 'آخر قراءة مسجلة من السوار كانت في {time}.' },
+      en: { title: 'No Recent Readings', body: "No new readings have been received from {patient}'s wearable in the last 24 hours." },
+      ar: { title: 'لم تصل قراءات جديدة', body: 'لم تصل قراءات جديدة من سوار {patient} خلال آخر 24 ساعة.' },
     },
   },
   band_reconnected: {
@@ -83,38 +111,66 @@ export const NOTIFICATION_COPY: Record<NotificationKind, Partial<Record<Audience
   },
   band_low_battery: {
     patient: {
-      en: { title: 'Time to Charge Your Band', body: 'Your band needs charging.' },
-      ar: { title: 'تذكير بشحن السوار', body: 'حان وقت شحن سوارك.' },
+      en: { title: 'Low Battery', body: 'Please charge your wearable.' },
+      ar: { title: 'بطارية السوار منخفضة', body: 'يرجى شحن السوار.' },
     },
     caregiver: {
-      en: { title: 'Band Charging Reminder', body: "{patient}'s band needs charging." },
-      ar: { title: 'تذكير بشحن السوار', body: 'سوار {patient} يحتاج إلى شحن.' },
+      en: { title: 'Low Battery', body: "{patient}'s wearable battery is low." },
+      ar: { title: 'بطارية السوار منخفضة', body: 'بطارية سوار {patient} منخفضة.' },
     },
   },
   appt_upcoming: {
     patient: {
-      en: { title: 'Upcoming Appointment', body: 'You have an appointment for {appointment} on {date} at {time}.' },
-      ar: { title: 'تذكير بموعدك القادم', body: 'لديك موعد {appointment} بتاريخ {date} الساعة {time}.' },
+      en: { title: 'Appointment Reminder', body: 'You have a medical appointment tomorrow.' },
+      ar: { title: 'تذكير بموعد طبي', body: 'لديك موعد طبي غدا.' },
     },
     caregiver: {
-      en: { title: 'Upcoming Appointment', body: '{patient} has an appointment for {appointment} on {date} at {time}.' },
-      ar: { title: 'تذكير بموعد قادم', body: 'لدى {patient} موعد {appointment} بتاريخ {date} الساعة {time}.' },
+      en: { title: 'Appointment Reminder', body: '{patient} has a medical appointment tomorrow.' },
+      ar: { title: 'تذكير بموعد طبي', body: 'لدى {patient} موعد طبي غدا.' },
+    },
+  },
+  appt_upcoming_2h: {
+    patient: {
+      en: { title: 'Appointment Reminder', body: 'You have a medical appointment in two hours.' },
+      ar: { title: 'تذكير بموعد طبي', body: 'لديك موعد طبي بعد ساعتين.' },
+    },
+    caregiver: {
+      en: { title: 'Appointment Reminder', body: '{patient} has a medical appointment in two hours.' },
+      ar: { title: 'تذكير بموعد طبي', body: 'لدى {patient} موعد طبي بعد ساعتين.' },
     },
   },
   appt_book: {
     patient: {
-      en: { title: 'Time to Book Your Appointment', body: 'A reminder to book your upcoming {appointment} appointment.' },
-      ar: { title: 'تذكير بحجز موعد', body: 'حان وقت حجز موعد {appointment} القادم.' },
+      en: { title: 'Booking Reminder', body: 'You have 7 days remaining until your selected appointment booking date.' },
+      ar: { title: 'تذكير بحجز موعد', body: 'تبقى 7 أيام على التاريخ المحدد لحجز موعدك الطبي.' },
+    },
+    // Caregiver wording is "proposed" in spec 4.4.
+    caregiver: {
+      en: { title: 'Booking Reminder', body: '{patient} has 7 days remaining until their selected appointment booking date.' },
+      ar: { title: 'تذكير بحجز موعد', body: 'تبقى 7 أيام على التاريخ المحدد لحجز الموعد الطبي لدى {patient}.' },
+    },
+  },
+  appt_book_2d: {
+    patient: {
+      en: { title: 'Booking Reminder', body: 'You have 2 days remaining until your selected appointment booking date.' },
+      ar: { title: 'تذكير بحجز موعد', body: 'تبقى يومان على التاريخ المحدد لحجز موعدك الطبي.' },
     },
     caregiver: {
-      en: { title: 'Appointment Booking Reminder', body: "A reminder to book {patient}'s upcoming {appointment} appointment." },
-      ar: { title: 'تذكير بحجز موعد', body: 'تذكير بحجز موعد {appointment} القادم لـ{patient}.' },
+      en: { title: 'Booking Reminder', body: '{patient} has 2 days remaining until their selected appointment booking date.' },
+      ar: { title: 'تذكير بحجز موعد', body: 'تبقى يومان على التاريخ المحدد لحجز الموعد الطبي لدى {patient}.' },
+    },
+  },
+  booking_update: {
+    caregiver: {
+      en: { title: 'Booking Update', body: '{patient} confirmed booking their medical appointment.' },
+      ar: { title: 'تحديث حجز الموعد', body: 'أكد {patient} حجز موعده الطبي.' },
+      ar_f: { title: 'تحديث حجز الموعد', body: 'أكدت {patient} حجز موعدها الطبي.' },
     },
   },
   appt_attendance: {
     patient: {
-      en: { title: 'Did You Attend Your Appointment?', body: 'Did you attend your {appointment} appointment today?' },
-      ar: { title: 'هل حضرت موعدك؟', body: 'هل حضرت موعد {appointment} اليوم؟' },
+      en: { title: 'Appointment Follow Up', body: 'Did you attend your medical appointment?' },
+      ar: { title: 'متابعة الموعد الطبي', body: 'هل حضرت موعدك الطبي؟' },
     },
     caregiver: {
       en: { title: 'Appointment Attendance', body: 'Was {patient} able to attend their {appointment} appointment today?' },
@@ -122,24 +178,81 @@ export const NOTIFICATION_COPY: Record<NotificationKind, Partial<Record<Audience
       ar_f: { title: 'تأكيد حضور الموعد', body: 'هل حضرت {patient} موعد {appointment} اليوم؟' },
     },
   },
+  appt_attended: {
+    caregiver: {
+      en: { title: 'Appointment Update', body: '{patient} confirmed attending their medical appointment.' },
+      ar: { title: 'تحديث الموعد الطبي', body: 'أكد {patient} حضور موعده الطبي.' },
+      ar_f: { title: 'تحديث الموعد الطبي', body: 'أكدت {patient} حضور موعدها الطبي.' },
+    },
+  },
+  appt_not_attended: {
+    caregiver: {
+      en: { title: 'Appointment Update', body: '{patient} confirmed missing their medical appointment.' },
+      ar: { title: 'تحديث الموعد الطبي', body: 'أكد {patient} عدم حضور موعده الطبي.' },
+      ar_f: { title: 'تحديث الموعد الطبي', body: 'أكدت {patient} عدم حضور موعدها الطبي.' },
+    },
+  },
   task_due: {
     patient: {
-      en: { title: 'Task Reminder', body: "It's time for your scheduled task: {task}." },
-      ar: { title: 'تذكير لك', body: 'حان وقت {task}.' },
+      en: { title: 'Task Reminder', body: "It's time for your scheduled task." },
+      ar: { title: 'تذكير بمهمة', body: 'حان موعد مهمتك.' },
     },
     caregiver: {
       en: { title: 'Task Reminder', body: '{patient} has a scheduled task: {task}.' },
       ar: { title: 'تذكير', body: 'حان وقت {task} الخاص بـ{patient}.' },
     },
   },
+  task_completed: {
+    caregiver: {
+      en: { title: 'Task Completed', body: '{patient} has completed their task.' },
+      ar: { title: 'تم إكمال المهمة', body: 'أكمل {patient} مهمته.' },
+      ar_f: { title: 'تم إكمال المهمة', body: 'أكملت {patient} مهمتها.' },
+    },
+  },
+  task_incomplete: {
+    caregiver: {
+      en: { title: 'Incomplete Task', body: '{patient} has not confirmed completing their task.' },
+      ar: { title: 'مهمة غير مكتملة', body: 'لم يسجل {patient} إكمال مهمته.' },
+      ar_f: { title: 'مهمة غير مكتملة', body: 'لم تسجل {patient} إكمال مهمتها.' },
+    },
+  },
   monthly_review: {
     patient: {
-      en: { title: 'Your Monthly Review', body: "Your monthly review is ready. Take a moment to record how you've been feeling." },
-      ar: { title: 'مراجعتك الشهرية', body: 'حان وقت مراجعتك الشهرية، سجل كيف كان شعورك خلال الشهر.' },
+      en: { title: "It's time for your monthly health review", body: 'Take a few minutes to check in on your health.' },
+      ar: { title: 'حان وقت مراجعتك الصحية الشهرية', body: 'خصص بضع دقائق للاطمئنان على صحتك.' },
     },
     caregiver: {
       en: { title: 'Monthly Review Available', body: "{patient}'s monthly review is now available." },
       ar: { title: 'المراجعة الشهرية', body: 'المراجعة الشهرية لـ{patient} متاحة الآن.' },
+    },
+  },
+  // Monthly Health Review V1.0 (docs/v1-spec, configuration ui_strings, verbatim; the
+  // placeholders {individual_name} / {caregiver_name} are written {patient} / {caregiver}).
+  // A test checks every line against the configuration. Release-blocked: test accounts only.
+  // 06.02: one push on day 1, the individual only (PUSH01).
+  review_open: {
+    patient: {
+      en: { title: "It's time for your monthly health review", body: "Take a few minutes to check in on your health." },
+      ar: { title: "حان وقت مراجعتك الصحية الشهرية", body: "خصص بضع دقائق للاطمئنان على صحتك." },
+    },
+  },
+  // 13.05, the individual submitted: every authorized caregiver (Attention).
+  review_completed: {
+    caregiver: {
+      en: { title: "Monthly Health Review Results", body: "{patient} has completed their monthly health review. You can now view the results and recommendations." },
+      ar: { title: "نتائج المراجعة الصحية الشهرية", body: "تم إكمال المراجعة الصحية الشهرية لـ {patient}. يمكنك الاطلاع على النتائج والتوصيات." },
+    },
+  },
+  // 13.05, the Admin Caregiver submitted: the individual, and every other authorized
+  // caregiver with the submitter's name and role (CG_COMPLETED_BY on its own line).
+  review_completed_by_admin: {
+    patient: {
+      en: { title: "Monthly Health Review Results", body: "Your Admin Caregiver has completed your monthly health review. You can now view your results." },
+      ar: { title: "نتائج المراجعة الصحية الشهرية", body: "أكمل مقدم الرعاية الرئيسي مراجعتك الصحية الشهرية. يمكنك الآن الاطلاع على النتائج." },
+    },
+    caregiver: {
+      en: { title: "Monthly Health Review Results", body: "{patient}'s monthly health review has been completed." + '\n' + "Completed by: {caregiver} (Admin Caregiver)" },
+      ar: { title: "نتائج المراجعة الصحية الشهرية", body: "تم إكمال المراجعة الصحية الشهرية لـ {patient}." + '\n' + "تمت الإجابة بواسطة: {caregiver} (مقدم الرعاية الرئيسي)" },
     },
   },
   // DRAFT (16 Nov 2026): awaiting the founder's approval of the wording. No medicine name.
@@ -160,6 +273,14 @@ export const NOTIFICATION_COPY: Record<NotificationKind, Partial<Record<Audience
       ar_f: { title: 'طلب مساعدة', body: '{patient} تطلب مساعدتك.' },
     },
   },
+  // Spec 4.1, "proposed exact copy": the title matches the approved first notice.
+  help_reminder: {
+    caregiver: {
+      en: { title: 'Help Requested', body: '{patient} is still waiting for a response.' },
+      ar: { title: 'طلب مساعدة', body: 'لا يزال {patient} بانتظار الاستجابة.' },
+      ar_f: { title: 'طلب مساعدة', body: 'لا تزال {patient} بانتظار الاستجابة.' },
+    },
+  },
   help_acknowledged: {
     patient: {
       en: { title: 'Help Request Acknowledged', body: '{caregiver} has acknowledged your help request.' },
@@ -168,14 +289,22 @@ export const NOTIFICATION_COPY: Record<NotificationKind, Partial<Record<Audience
   },
   help_not_acknowledged: {
     patient: {
-      en: { title: 'Help Request Not Acknowledged', body: 'None of your caregivers have acknowledged your help request yet.' },
-      ar: { title: 'لم يتم استلام طلب المساعدة', body: 'لم يؤكد أي من المرافقين استلام طلب مساعدتك حتى الآن.' },
+      en: { title: 'No Response Yet', body: 'None of your caregivers have responded to your HELP request. If you need emergency assistance, call 997.' },
+      ar: { title: 'لم يستجب أحد حتى الآن', body: 'لم يستجب أي من مقدمي الرعاية لطلب المساعدة. إذا كنت بحاجة إلى مساعدة طارئة، اتصل بالإسعاف على الرقم 997.' },
     },
   },
   caregiver_connected: {
     patient: {
       en: { title: 'Caregiver Connected', body: '{caregiver} has accepted your invitation and is now connected to your account.' },
       ar: { title: 'تم ربط المرافق بحسابك', body: 'قبل {caregiver} دعوتك، وتم ربط حسابه بحسابك بنجاح.' },
+    },
+  },
+  // DRAFT (25 Nov 2026): awaiting the founder's approval of the wording ("If they say set up
+  // later, before the subscription ends we send notification"). The Individual only.
+  membership_ending: {
+    patient: {
+      en: { title: 'Your Membership Ends Soon', body: 'Your PREVELET Membership ends on {date}. Set up your renewal in My Subscription.' },
+      ar: { title: 'عضويتك تنتهي قريبا', body: 'تنتهي عضويتك في بريڤيلت في {date}. يمكنك إعداد التجديد من اشتراكي.' },
     },
   },
   // DRAFT (24 Nov 2026): awaiting the founder's approval of the wording. Names the
@@ -204,12 +333,20 @@ export const NOTIFICATION_ACTIONS: Record<string, Record<Lang, string>> = {
   call: { en: 'Call', ar: 'اتصال' },
   attended: { en: 'Yes', ar: 'نعم' },
   missed: { en: 'No', ar: 'لا' },
+  // Not offered since spec 4.3 (Yes / No only); kept for older app builds.
   rescheduled: { en: 'Rescheduled', ar: 'تم تغيير الموعد' },
 }
 
 /** Push action categories (the app registers them; the server names them). */
+/**
+ * Notices in the Attention class (V1 review 13.05: ATTENTION_NEEDED, #F59E0B, "not ordinary"):
+ * a caregiver's copy always pushes, like help, instead of waiting for "Also send these to my phone".
+ */
+export const ATTENTION_KINDS: ReadonlySet<string> = new Set<NotificationKind>(['review_completed', 'review_completed_by_admin'])
+
 export const NOTIFICATION_CATEGORY: Partial<Record<NotificationKind, string>> = {
   help_request: 'help_request',
+  help_reminder: 'help_request',
   appt_attendance: 'attendance',
 }
 
@@ -238,6 +375,41 @@ export const SPECIALTY_NAME: Record<string, Record<Lang, string>> = {
   internal_medicine: { en: 'Internal Medicine', ar: 'الطب الباطني' },
   ophthalmology: { en: 'Ophthalmology', ar: 'طب العيون' },
   dentistry: { en: 'Dentistry', ar: 'طب الأسنان' },
+  neurology: { en: 'Neurology', ar: 'الأمراض العصبية' },
+  pulmonology: { en: 'Pulmonology', ar: 'الأمراض الصدرية' },
+  gastroenterology: { en: 'Gastroenterology', ar: 'أمراض الجهاز الهضمي' },
+  rheumatology: { en: 'Rheumatology', ar: 'الروماتيزم' },
+  dermatology: { en: 'Dermatology', ar: 'الأمراض الجلدية' },
+  orthopedics: { en: 'Orthopedics', ar: 'جراحة العظام' },
+  urology: { en: 'Urology', ar: 'المسالك البولية' },
+  ent: { en: 'Ear, Nose and Throat (ENT)', ar: 'الأنف والأذن والحنجرة' },
+  psychiatry: { en: 'Psychiatry', ar: 'الطب النفسي' },
+  psychology: { en: 'Psychology', ar: 'علم النفس' },
+  geriatrics: { en: 'Geriatrics', ar: 'طب المسنين' },
+  obstetrics_gynecology: { en: 'Obstetrics and Gynecology', ar: 'النساء والولادة' },
+  oncology: { en: 'Oncology', ar: 'الأورام' },
+  hematology: { en: 'Hematology', ar: 'أمراض الدم' },
+  infectious_disease: { en: 'Infectious Diseases', ar: 'الأمراض المعدية' },
+  allergy_immunology: { en: 'Allergy and Immunology', ar: 'الحساسية والمناعة' },
+  general_surgery: { en: 'General Surgery', ar: 'الجراحة العامة' },
+  vascular_surgery: { en: 'Vascular Surgery', ar: 'جراحة الأوعية الدموية' },
+  cardiac_surgery: { en: 'Cardiac Surgery', ar: 'جراحة القلب' },
+  neurosurgery: { en: 'Neurosurgery', ar: 'جراحة المخ والأعصاب' },
+  plastic_surgery: { en: 'Plastic Surgery', ar: 'جراحة التجميل' },
+  physical_therapy: { en: 'Physical Therapy', ar: 'العلاج الطبيعي' },
+  nutrition: { en: 'Clinical Nutrition', ar: 'التغذية العلاجية' },
+  diabetes_education: { en: 'Diabetes Education', ar: 'التثقيف السكري' },
+  pain_medicine: { en: 'Pain Management', ar: 'علاج الألم' },
+  sleep_medicine: { en: 'Sleep Medicine', ar: 'طب النوم' },
+  audiology: { en: 'Audiology (Hearing)', ar: 'السمعيات' },
+  optometry: { en: 'Optometry (Eye Test)', ar: 'فحص النظر' },
+  wound_care: { en: 'Wound Care', ar: 'العناية بالجروح' },
+  podiatry: { en: 'Foot Care (Podiatry)', ar: 'العناية بالقدم' },
+  radiology: { en: 'Radiology (Imaging)', ar: 'الأشعة' },
+  laboratory: { en: 'Laboratory Tests', ar: 'المختبر' },
+  emergency_medicine: { en: 'Emergency Medicine', ar: 'طب الطوارئ' },
+  home_care: { en: 'Home Care', ar: 'الرعاية المنزلية' },
+  pharmacy: { en: 'Pharmacy', ar: 'الصيدلية' },
 }
 
 /**

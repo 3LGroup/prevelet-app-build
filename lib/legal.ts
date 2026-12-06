@@ -24,7 +24,7 @@ export const LEGAL_VERSION = 'v3'
 /** The documents' own version numbers, as printed on the pages. */
 export const LEGAL_DOC_VERSIONS = { terms: '1.0', privacy: '1.0' } as const
 
-const LEGAL_BASE = 'https://prevelet-admin.pages.dev/legal'
+const LEGAL_BASE = 'https://prevelet.com/legal'
 const lang = () => (IS_RTL ? 'ar' : 'en')
 export const termsUrl = () => `${LEGAL_BASE}/terms?lang=${lang()}`
 export const privacyUrl = () => `${LEGAL_BASE}/privacy?lang=${lang()}`

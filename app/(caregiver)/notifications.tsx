@@ -13,7 +13,8 @@
  *     and name who made them. Swipe to delete (this phone only).
  *   - Attention: newest first whatever the status; an amber or red marker with
  *     words; tapping opens the details. A resolved request stays, with
- *     "Resolved by {name}".
+ *     "Resolved by {name}". The Monthly Health Review's completion notice (V1
+ *     review 13.05, ATTENTION_NEEDED) is here too and opens the stored result.
  *
  * Falls and help requests still interrupt on every screen (UrgentAlertHost).
  */
@@ -33,7 +34,7 @@ import { useRealtimeAlerts } from '../../hooks'
 import { supabase } from '../../lib/supabase'
 import { alertText } from '../../lib/clinical-display'
 import { mapsLink } from '../../services/location'
-import { groupByDay, isMeaningful, isUnread, isResolved, resolverId, type DayBucket } from '../../lib/caregiverInbox'
+import { groupByDay, isMeaningful, isUnread, isResolved, noticeClass, resolverId, type DayBucket } from '../../lib/caregiverInbox'
 import { fmtDate, fmtTime, fmtDateTime, t, tg } from '../../lib/i18n'
 import { IS_RTL } from '../../lib/locale'
 import { theme } from '../../lib/theme'
@@ -43,12 +44,14 @@ import { anchorDirection, isolateFor } from '../../supabase/functions/_shared/no
 import { readDiff, repeatChoice, isSupersededNotice, type Change } from '../../lib/careChanges'
 import { taskName } from '../../lib/taskName'
 import { formatRelativeTime } from '../../lib/utils'
+import { notificationText, type NotificationRow } from '../../lib/notifications/history'
+import { REVIEW_COMPLETION_KINDS, reviewResultHref } from '../../lib/review/links'
 
 const LAVENDER = tintAlpha(0.1, theme.brand.tint)
 
 /** The notice kind as her designs show it (23 Nov 2026): Regular periwinkle,
  *  Assistance Needed amber, Please Check In red. Decorative: the words say it. */
-function KindTile({ color, icon }: { color: string; icon: 'notifications' | 'hand-left' | 'warning' }) {
+function KindTile({ color, icon }: { color: string; icon: 'notifications' | 'hand-left' | 'warning' | 'clipboard' }) {
   return (
     <View style={[styles.tile, { backgroundColor: color }]} accessibilityElementsHidden importantForAccessibility="no">
       <Ionicons name={icon} size={16} color={theme.text.onTint} />
@@ -59,6 +62,10 @@ const DAYS = 30
 
 const actKey = (id: string) => `act:${id}`
 const alertKey = (id: string) => `alert:${id}`
+const reviewKey = (id: string) => `review:${id}`
+/** A review completion notice in the Attention list, beside the alerts. */
+type ReviewNotice = { id: string; created_at: string; review: NotificationRow }
+const isReviewNotice = (x: unknown): x is ReviewNotice => !!x && typeof x === 'object' && 'review' in x
 
 function heading(b: DayBucket): string {
   return b.kind === 'today' ? t('cgd.today') : b.kind === 'yesterday' ? t('cgd.yesterday') : fmtDate(b.date, { weekday: 'long', day: 'numeric', month: 'long' })
@@ -78,6 +85,10 @@ function activityLine(a: CareActivity, names: PeopleNames): string {
     case 'daily_checkin_completed': return tg('cgc.actCheckin', { patient }, p?.gender)
     case 'appointment_added': return t('cgc.actAppointment', { patient })
     case 'lab_uploaded': return t('cgc.actLab', { patient })
+    case 'task_completed': return byPatient ? tg('cgc.actTaskCompletedSelf', { patient }, p?.gender) : t('cgc.actTaskCompletedBy', { patient, caregiver: actor })
+    case 'appointment_booked': return byPatient ? tg('cgc.actBookedSelf', { patient }, p?.gender) : t('cgc.actBookedBy', { patient, caregiver: actor })
+    case 'appointment_attended': return byPatient ? tg('cgc.actAttendedSelf', { patient }, p?.gender) : t('cgc.actAttendedBy', { patient, caregiver: actor })
+    case 'appointment_not_attended': return byPatient ? tg('cgc.actNotAttendedSelf', { patient }, p?.gender) : t('cgc.actNotAttendedBy', { patient, caregiver: actor })
     case 'task_updated': {
       const c = CHANGE_VERB[String(a.payload?.change)] ?? 'Edited'
       return byPatient ? tg(`cgc.actTask${c}Self`, { patient }, p?.gender) : t(`cgc.actTask${c}By`, { patient, caregiver: actor })
@@ -260,6 +271,7 @@ export default function NotificationsScreen() {
   useEffect(() => { if (params.view === 'alerts') setTab('attention') }, [params.view])
   const [acts, setActs] = useState<CareActivity[]>([])
   const [alerts, setAlerts] = useState<Alert[]>([])
+  const [reviewNotices, setReviewNotices] = useState<ReviewNotice[]>([])
   const [team, setTeam] = useState<Record<string, string>>({})
   // "Resolved by" only when several people care for this person (founder, 24 Nov 2026).
   const [teamSize, setTeamSize] = useState(0)
@@ -289,22 +301,29 @@ export default function NotificationsScreen() {
   const load = useCallback(async () => {
     if (!person) return
     const since = new Date(Date.now() - DAYS * 864e5).toISOString()
-    const [actRes, alertRes, teamRes] = await Promise.all([
+    const [actRes, alertRes, teamRes, reviewRes] = await Promise.all([
       supabase.from('care_activity').select('*').eq('patient_id', person).gte('created_at', since)
         .order('created_at', { ascending: false }).limit(200),
       supabase.from('alerts').select('*').eq('patient_id', person).neq('state', 'pending').gte('created_at', since)
         .order('created_at', { ascending: false }).limit(200),
       supabase.rpc('get_care_team', { p_patient_id: person }),
+      user
+        ? supabase.from('notifications').select('id, patient_id, kind, audience, params, category, created_at, read_at')
+          .eq('recipient_id', user.id).eq('patient_id', person).in('kind', [...REVIEW_COMPLETION_KINDS]).gte('created_at', since)
+          .order('created_at', { ascending: false }).limit(50)
+        : Promise.resolve({ data: [], error: null }),
     ])
     setLoadError(!!(actRes.error || alertRes.error))
-    if (!actRes.error) setActs((actRes.data as CareActivity[]) ?? [])
+    // A change notice never goes to the person who made it (V1 backend spec 4.5).
+    if (!actRes.error) setActs(((actRes.data as CareActivity[]) ?? []).filter((a) => !user || a.actor_id !== user.id))
     if (!alertRes.error) setAlerts((alertRes.data as Alert[]) ?? [])
+    if (!reviewRes.error) setReviewNotices(((reviewRes.data as NotificationRow[] | null) ?? []).map((n) => ({ id: `n:${n.id}`, created_at: n.created_at, review: n })))
     const tm: Record<string, string> = {}
     for (const r of ((teamRes.data as { caregiver_id: string; name: string | null }[] | null) ?? [])) if (r.name) tm[r.caregiver_id] = r.name
     setTeam(tm)
     setTeamSize(((teamRes.data as unknown[] | null) ?? []).length)
     setLoading(false)
-  }, [person])
+  }, [person, user])
   useEffect(() => { setLoading(true); void load() }, [load])
 
   useEffect(() => {
@@ -337,11 +356,17 @@ export default function NotificationsScreen() {
 
   const regular = useMemo(() => acts.filter((a) => !hidden[actKey(a.id)] && !isSupersededNotice(a as any)), [acts, hidden])
   const unreadRegular = regular.some((a) => isUnread(actKey(a.id), a.created_at, read, readSince))
+  // Alerts and the review's completion notices, newest first.
+  const attention = useMemo(
+    () => [...alerts, ...reviewNotices].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
+    [alerts, reviewNotices],
+  )
   const unreadAttention = alerts.some((a) => isUnread(alertKey(a.id), a.created_at, read, readSince))
+    || reviewNotices.some((n) => !n.review.read_at && isUnread(reviewKey(n.review.id), n.created_at, read, readSince))
 
   const sections = useMemo(
-    () => (tab === 'regular' ? groupByDay(regular) : groupByDay(alerts)) as { key: string; bucket: DayBucket; data: any[] }[],
-    [tab, regular, alerts],
+    () => (tab === 'regular' ? groupByDay(regular) : groupByDay(attention)) as { key: string; bucket: DayBucket; data: any[] }[],
+    [tab, regular, attention],
   )
 
   const personName = person ? names[person]?.name ?? t('cgc.patientFallback') : ''
@@ -394,14 +419,22 @@ export default function NotificationsScreen() {
     const status = resolved ? (by ? t('cgd.resolvedBy', { name: by }) : t('cgd.resolved')) : t('cgd.open')
     return (
       <Pressable
-        onPress={() => { markRead(key); setDetail(a) }}
+        // No details screen (founder, 25 Nov 2026): an Attention row only says resolved or not,
+        // and "Resolved by {name}" when there is more than one caregiver. An open help request
+        // opens the respond pop-up; only an open check-in notice keeps the sheet (Acknowledge).
+        onPress={() => {
+          markRead(key)
+          if (resolved) return
+          if (help) openUrgentAlert(a.id)
+          else setDetail(a)
+        }}
         accessibilityRole="button"
         accessibilityLabel={`${unread ? t('cgd.unread') + '. ' : ''}${help ? line : `${personName}, ${title}`}. ${status}. ${ago}`}
         style={[styles.row, { backgroundColor: iOS.card }]}
       >
         <View style={styles.rowTop}>
           <KindTile
-            color={resolved ? iOS.quaternary : help ? theme.notice.assistance : theme.notice.checkIn}
+            color={resolved ? iOS.quaternary : noticeClass(a) === 'urgent' ? theme.notice.urgent : theme.notice.attention}
             icon={help ? 'hand-left' : 'warning'}
           />
           <Body weight={unread ? '600' : '500'} color={iOS.label} style={styles.flex} numberOfLines={2}>{line}</Body>
@@ -410,6 +443,33 @@ export default function NotificationsScreen() {
         <Footnote color={iOS.secondaryLabel} style={styles.sub}>
           {resolved && (a.caregiver_responded_at || a.acknowledged_at) ? `${status} · ${fmtTime((a.caregiver_responded_at || a.acknowledged_at)!)}` : status}
         </Footnote>
+      </Pressable>
+    )
+  }
+
+  const renderReviewNotice = ({ review: n }: ReviewNotice) => {
+    const key = reviewKey(n.id)
+    const unread = !n.read_at && isUnread(key, n.created_at, read, readSince)
+    const { title, body } = notificationText(n, personName, person ? names[person]?.gender : null)
+    const reviewId = typeof n.params?.reviewId === 'string' ? n.params.reviewId : null
+    const ago = formatRelativeTime(n.created_at)
+    return (
+      <Pressable
+        onPress={() => {
+          markRead(key)
+          if (!n.read_at) supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', n.id).then(() => {}, () => {})
+          if (reviewId) router.push(reviewResultHref(reviewId, person) as any)
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={`${unread ? t('cgd.unread') + '. ' : ''}${title}. ${body}. ${ago}`}
+        style={[styles.row, { backgroundColor: iOS.card }]}
+      >
+        <View style={styles.rowTop}>
+          <KindTile color={theme.notice.attention} icon="clipboard" />
+          <Body weight={unread ? '600' : '500'} color={iOS.label} style={styles.flex} numberOfLines={2}>{title}</Body>
+          <Footnote color={iOS.secondaryLabel} style={styles.time}>{ago}</Footnote>
+        </View>
+        <Footnote color={iOS.secondaryLabel} style={styles.sub}>{body}</Footnote>
       </Pressable>
     )
   }
@@ -462,7 +522,7 @@ export default function NotificationsScreen() {
         renderSectionHeader={({ section }) => (
           <Footnote color={iOS.secondaryLabel} weight="600" style={styles.heading} accessibilityRole="header">{heading((section as any).bucket)}</Footnote>
         )}
-        renderItem={({ item }) => (tab === 'regular' ? renderRegular(item as CareActivity) : renderAttention(item as Alert))}
+        renderItem={({ item }) => (tab === 'regular' ? renderRegular(item as CareActivity) : isReviewNotice(item) ? renderReviewNotice(item) : renderAttention(item as Alert))}
         ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
         ListHeaderComponent={tab === 'regular' && person && regularPush !== null ? (
           <View style={[styles.row, styles.pushRow, { backgroundColor: iOS.card }]}>

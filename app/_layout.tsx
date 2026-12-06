@@ -203,12 +203,16 @@ function RootLayoutNav() {
             <Stack.Screen name="reminder/[id]" options={nativeHeader()} />
             <Stack.Screen name="checkins/daily" options={nativeHeader()} />
             <Stack.Screen name="checkins/monthly" options={nativeHeader()} />
+            <Stack.Screen name="checkins/review" options={nativeHeader()} />
+            <Stack.Screen name="checkins/review-result" options={nativeHeader()} />
+            <Stack.Screen name="checkins/reviews" options={nativeHeader()} />
             <Stack.Screen name="checkins/summary" options={nativeHeader()} />
             <Stack.Screen name="account/[section]" options={nativeHeader()} />
             <Stack.Screen name="notifications" options={nativeHeader()} />
             <Stack.Screen name="bracelet" options={{ headerShown: false, gestureEnabled: false }} />
+            <Stack.Screen name="membership" options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="legal/accept" options={{ headerShown: false, gestureEnabled: false }} />
-            <Stack.Screen name="band-test" options={{ headerShown: true, title: 'Watch Test' }} />
+            <Stack.Screen name="band-test" options={{ headerShown: true, title: 'Band Test' }} />
           </Stack>
           {/* Urgent caregiver alerts (falls, SOS) reach every screen. */}
           <UrgentAlertHost />

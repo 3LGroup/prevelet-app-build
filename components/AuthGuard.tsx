@@ -14,6 +14,7 @@ import { switchToPerson } from '../lib/my-health'
 import { leaveOnboarding } from '../lib/plans'
 import { needsPhoneVerification } from '../lib/phone'
 import { checkLegal, useLegalStore } from '../lib/legal'
+import { REVIEW_COMPLETION_KINDS, reviewResultHref } from '../lib/review/links'
 
 interface AuthGuardProps {
   children: React.ReactNode
@@ -132,6 +133,17 @@ export function AuthGuard({ children }: AuthGuardProps) {
           if (typeof data.patientId === 'string') useInboxStore.getState().setPerson(data.patientId)
           router.navigate('/(caregiver)/notifications' as any); return
         }
+        // Monthly Health Review V1.0: the completion notice opens the stored result (13.05,
+        // deep_link COMPLETED_REVIEW_RESULTS); RLS checks the reader still has access on open.
+        if (REVIEW_COMPLETION_KINDS.has(kind) && typeof data.reviewId === 'string') {
+          const own = useAuthStore.getState().patient?.id === data.patientId
+          if (own && getActiveRole() === 'caregiver') useSettingsStore.getState().setMyHealthMode(true)
+          router.push(reviewResultHref(data.reviewId, own ? null : data.patientId) as any); return
+        }
+        if (kind === 'review_open') {
+          if (getActiveRole() === 'caregiver') useSettingsStore.getState().setMyHealthMode(true)
+          router.navigate('/(patient)/checkin' as any); return
+        }
         if (kind === 'caregiver_removed' || kind.startsWith('help_') || kind === 'caregiver_connected') {
           router.push('/notifications' as any); return
         }
@@ -141,6 +153,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
         if (!aboutMe && role === 'caregiver') { openPatient(data.patientId); return }
         if (kind.startsWith('appt_') && data.reminderId) { router.push(`/reminder/${data.reminderId}` as any); return }
         if (kind === 'monthly_review') { router.push('/checkins/monthly' as any); return }
+        if (kind === 'membership_ending') { router.push('/account/subscription' as any); return }
         if (kind === 'task_due') { router.push('/tasks' as any); return }
         router.navigate('/(patient)' as any)
         return
@@ -239,8 +252,9 @@ export function AuthGuard({ children }: AuthGuardProps) {
     // Records, Check-ins and All vitals are shared: a caregiver opens them from a patient's
     // dashboard with ?patientId=… to help (File 02 §5 / §11, useTargetPatient).
     const inShared = ['medical', 'checkins', 'vitals', 'activity', 'sleep', 'sleep-planner', 'medications', 'reminder'].includes(seg)
-    // Public dev/test routes reachable without auth (e.g. the Web Bluetooth watch tester).
-    const inPublic = __DEV__ && segments[0] === 'band-test'
+    // The Bluetooth band probe (app/band-test): open without sign-in in development, and for any
+    // signed-in account in every build (TestFlight testers open vitala://band-test). Diagnostics only.
+    const inPublic = segments[0] === 'band-test' && (__DEV__ || !!user)
 
     // `/` (app/index.tsx) redirects by itself; acting here too stacked a
     // second Welcome screen underneath the first.
@@ -278,7 +292,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
         // step). Signing in, or wandering into the wrong group → the dashboard.
         // The bracelet screens themselves are left alone.
         if (inOnboarding) {
-          if (!onPlanScreen && !onPhoneScreen) leaveOnboarding('/bracelet/connect')
+          if (!onPlanScreen && !onPhoneScreen) leaveOnboarding('/bracelet/connect?onboarding=1')
         } else if (inAuthGroup || inCaregiverGroup) {
           router.replace('/(patient)')
         }

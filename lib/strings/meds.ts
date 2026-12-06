@@ -158,6 +158,8 @@ export const en: Record<string, string> = {
   // ── Add / edit ────────────────────────────────────────────────────────
   'med.searchLabel': 'Search medications',
   'med.searchPlaceholder': 'Name on the package, e.g. Euthyrox',
+  'med.chooseFromList': 'Choose from list',
+  'med.listTitle': 'Medicines',
   'med.manualHelp': "Can't find it? Type the full name as it appears on the package.",
   'med.scanPackage': 'Scan medication package',
   'med.scanHint': 'Fills in the details it can read. You check every detail before saving.',
@@ -429,6 +431,8 @@ export const ar: Record<string, string> = {
   // ── Add / edit ────────────────────────────────────────────────────────
   'med.searchLabel': 'البحث عن دواء',
   'med.searchPlaceholder': 'الاسم كما هو على العبوة، مثل Euthyrox',
+  'med.chooseFromList': 'اختر من القائمة',
+  'med.listTitle': 'الأدوية',
   'med.manualHelp': 'لم تجده؟ اكتب الاسم كاملا كما يظهر على العبوة.',
   'med.scanPackage': 'تصوير عبوة الدواء',
   'med.scanHint': 'يملأ البيانات التي يمكن قراءتها، وتراجع كل التفاصيل قبل الحفظ.',

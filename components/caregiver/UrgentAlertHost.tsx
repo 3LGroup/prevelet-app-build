@@ -5,7 +5,6 @@ import { Ionicons } from '@expo/vector-icons'
 import { supabase } from '../../lib/supabase'
 import { onAlertEvent } from '../../lib/realtime-alerts'
 import { callEmergency, respondToAlert } from '../../lib/alert-delivery'
-import { showUrgentPopup } from '../../lib/helpTurn'
 import { playAlertSound } from '../../lib/alert-sound'
 import { locationLabel } from '../../lib/monitoring-labels'
 import { logAudit } from '../../lib/audit'
@@ -64,23 +63,16 @@ async function loadOpenUrgent(selfId: string): Promise<UrgentAlert[]> {
     .gte('created_at', since)
     .order('created_at', { ascending: true })
   if (error) throw error
-  // A help request goes to one caregiver at a time: only those asked so far.
-  const { data: asked, error: askedError } = await supabase
-    .from('notifications').select('params')
-    .eq('recipient_id', selfId).eq('kind', 'help_request')
-    .gte('created_at', since)
-  const askedIds = askedError ? null : new Set((asked ?? []).map((n: any) => String(n.params?.alertId)))
-  const now = Date.now()
-  // RLS also returns the caller's OWN alerts when they monitor their health
+  // A help request reaches every caregiver at once (V1 backend spec 4.1), so
+  // the pop-up shows to everyone linked. RLS also returns the caller's OWN alerts when they monitor their health
   // too; their own help request is never shown back to them as a caregiver alert.
   return ((data ?? []) as unknown as UrgentAlert[])
-    .filter((a) => a.patient?.profile_id !== selfId && showUrgentPopup(a, askedIds, now))
+    .filter((a) => a.patient?.profile_id !== selfId)
 }
 
 /**
  * Open the pop-up for one request (a person's card with the red help dot,
- * founder's handoff, 23 Nov 2026). It shows even if this caregiver's turn in
- * the one-at-a-time order hasn't come yet, or they had dismissed it.
+ * founder's handoff, 23 Nov 2026), even if they had dismissed it.
  */
 const openListeners = new Set<(id: string) => void>()
 export function openUrgentAlert(alertId: string): void {
@@ -101,7 +93,7 @@ export function UrgentAlertHost() {
   const announced = useRef(new Set<string>())
   const visualAlerts = useSettingsStore((s) => s.visualAlerts)
 
-  // Requests opened from a person's card: shown first, whatever the one-at-a-time turn.
+  // Requests opened from a person's card: shown first.
   const forced = useRef(new Set<string>())
   const active = pinned
     ?? queue.find((a) => forced.current.has(a.id) && !dismissed.current.has(a.id))
@@ -219,9 +211,9 @@ export function UrgentAlertHost() {
   const noResponse = critical && !handled && (!!active.no_ack_at || elapsed >= SAFETY.CRITICAL_NO_ACK_SEC * 1000)
   // The location was captured when the alert was raised.
   const loc = locationLabel(active.latitude, active.longitude, active.created_at, now)
-  // Founder's designs (23 Nov 2026): Please Check In is red, Assistance Needed amber.
-  // Amber is an icon tile and the top bar only, never text or a button fill.
-  const accent = critical ? theme.notice.checkIn : theme.notice.assistance
+  // V1 backend spec 4: a help request and a fall are both Urgent (#EF4444), as the
+  // icon tile and the top bar only, never text or a button fill.
+  const accent = theme.notice.urgent
   const buttonTint = critical ? SYSTEM.red : iOS.tint
 
   const openMap = () => {

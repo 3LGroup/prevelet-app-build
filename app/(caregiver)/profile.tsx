@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogContent,
   DialogFooter,
+  FullScreenDialog,
   AppText,
   Title2,
   Body,
@@ -19,7 +20,9 @@ import {
   SecondaryText,
   iOS,
 } from '../../components/ui'
-import { AccessibilityCard, FeedbackCard, SupportCard, InsurancePicker } from '../../components/common'
+import { FeedbackCard, SupportCard, InsurancePicker } from '../../components/common'
+import { LanguageToggle } from '../../components/account/LanguageSwitch'
+import { AccessibilitySection } from '../../components/account/sections/AccessibilitySection'
 import { insuranceLabel } from '../../constants/insurance'
 import { openTerms, openPrivacy } from '../../lib/legal'
 import { useSettingsStore } from '../../stores/settingsStore'
@@ -30,7 +33,6 @@ import { supabase } from '../../lib/supabase'
 import { startMyHealth } from '../../lib/my-health'
 import { GradientFill } from '../../components/ui/GradientFill'
 import { SHADOW } from '../../constants/design'
-import { ThemePicker } from '../../components/common/ThemePicker'
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
 
@@ -50,6 +52,7 @@ export default function SettingsScreen() {
 
   // Dialog states
   const [showEditProfile, setShowEditProfile] = useState(false)
+  const [showAccessibility, setShowAccessibility] = useState(false)
   const [showChangePassword, setShowChangePassword] = useState(false)
   const [showEmailSettings, setShowEmailSettings] = useState(false)
   const [newEmail, setNewEmail] = useState('')
@@ -256,6 +259,9 @@ export default function SettingsScreen() {
 
   return (
     <Screen title={t('tab_profile')} maxWidth={760}>
+      {/* Language on top, as on the Individual's Profile (Dr. Lama, 25 Nov 2026). */}
+      <LanguageToggle />
+
       {/* Profile Header */}
       <View className="items-center pt-2 pb-2">
         <View
@@ -288,11 +294,19 @@ export default function SettingsScreen() {
         </ListSection>
       </View>
 
-      {/* Accessibility & language — still a frequently-used preference, so it stays
-          above the low-value tail below */}
+      {/* Accessibility: one row opening the same settings as the Individual's Profile
+          (Dr. Lama, 25 Nov 2026). The caregiver can't open /account/*, so the same
+          section shows in a sheet. */}
       <View className="mt-7">
-        <AccessibilityCard />
+        <ListSection header={t('acct.groupSettings')}>
+          <Row label={t('acct.secAccessibility')} icon="accessibility-outline" onPress={() => setShowAccessibility(true)} />
+        </ListSection>
       </View>
+      <FullScreenDialog open={showAccessibility} onClose={() => setShowAccessibility(false)} title={t('acct.secAccessibility')}>
+        <View style={{ padding: 16 }}>
+          <AccessibilitySection />
+        </View>
+      </FullScreenDialog>
 
       {/* --- Low-value tail: support/legal reference, feedback, diagnostics, app
           version, and sign out — demoted to the bottom since these are needed far
@@ -315,10 +329,7 @@ export default function SettingsScreen() {
         <Footnote color={iOS.secondaryLabel}>{t('cg.version', { version: '1.0.0' })}</Footnote>
       </View>
 
-      {/* Appearance — Prevelet or Classic */}
-      <View style={{ marginTop: 28 }}>
-        <ThemePicker />
-      </View>
+      {/* No Appearance (theme) choice: "No longer needed" (founder, 25 Nov 2026). */}
 
       {/* Sign Out — last: lowest-frequency, most consequential action */}
       <View className="mt-7">

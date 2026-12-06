@@ -6,6 +6,7 @@ import { Card, Headline, Body, Footnote, SecondaryText, iOS, iOSRadius as radius
 import { supabase } from '../../lib/supabase'
 import { glucoseStatus, resolveThresholds } from '../../lib/glucose'
 import type { GlucoseReading, GlucoseSettings } from '../../types/database'
+import type { GlucoseSourceKind } from '../../lib/glucose/sources'
 import { CHART_DIRECTION } from '../../lib/direction'
 import { PLAIN, tintAlpha } from '../../constants/design'
 import { theme } from '../../lib/theme'
@@ -13,13 +14,19 @@ import { t as tr, fmtTime } from '../../lib/i18n'
 
 interface Props {
   patientId: string
+  /**
+   * ONE source (founder, 6 Dec 2026: the three sources' trends and averages are kept
+   * apart). There is no time in range here: TIR / TBR / TAR are CGM only and counted
+   * over time (lib/glucose/cgm.ts), never over a mix of readings.
+   */
+  source: GlucoseSourceKind
   hours?: number
 }
 
 const CHART_WIDTH = Math.min(Dimensions.get('window').width - 60, 500)
 const CHART_HEIGHT = 190
 
-export function GlucoseHistoryChart({ patientId, hours = 24 }: Props) {
+export function GlucoseHistoryChart({ patientId, source, hours = 24 }: Props) {
   const [readings, setReadings] = useState<GlucoseReading[]>([])
   const [settings, setSettings] = useState<GlucoseSettings | null>(null)
   const [loading, setLoading] = useState(true)
@@ -30,26 +37,26 @@ export function GlucoseHistoryChart({ patientId, hours = 24 }: Props) {
       const cutoff = new Date()
       cutoff.setHours(cutoff.getHours() - hours)
       const [{ data }, { data: s }] = await Promise.all([
-        supabase.from('glucose_readings').select('*').eq('patient_id', patientId)
-          .gte('measured_at', cutoff.toISOString()).order('measured_at', { ascending: true }).limit(200),
+        // Newest first, so a busy CGM day keeps its latest readings; drawn oldest first.
+        supabase.from('glucose_readings').select('*').eq('patient_id', patientId).eq('reading_type', source)
+          .gte('measured_at', cutoff.toISOString()).order('measured_at', { ascending: false }).limit(300),
         supabase.from('glucose_settings').select('*').eq('patient_id', patientId).maybeSingle(),
       ])
-      setReadings((data as GlucoseReading[]) || [])
+      setReadings(((data as GlucoseReading[]) || []).slice().reverse())
       setSettings(s as GlucoseSettings | null)
     } finally {
       setLoading(false)
     }
-  }, [patientId, hours])
+  }, [patientId, source, hours])
 
   useEffect(() => { fetchData() }, [fetchData])
 
   const t = resolveThresholds(settings)
   const values = readings.map((r) => r.value_mgdl)
-  const inRange = readings.filter((r) => glucoseStatus(r.value_mgdl, settings) === 'in_range').length
-  const tir = readings.length ? Math.round((inRange / readings.length) * 100) : 0
   const avg = values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null
-  const lows = readings.filter((r) => r.value_mgdl < t.low).length
-  const highs = readings.filter((r) => r.value_mgdl > t.high).length
+  const lows = readings.filter((r) => glucoseStatus(r.value_mgdl, settings) === 'low' || glucoseStatus(r.value_mgdl, settings) === 'urgent_low').length
+  const highs = readings.filter((r) => glucoseStatus(r.value_mgdl, settings) === 'high' || glucoseStatus(r.value_mgdl, settings) === 'urgent_high').length
+  const span = hours >= 48 ? tr('rec.lastDaysShort', { days: Math.round(hours / 24) }) : tr('common.lastHoursShort', { hours })
 
   // sample to ~12 points
   const maxPoints = 12
@@ -86,7 +93,7 @@ export function GlucoseHistoryChart({ patientId, hours = 24 }: Props) {
           <View style={styles.emptyIcon}>
             <Ionicons name="water-outline" size={24} color={iOS.secondaryLabel} />
           </View>
-          <SecondaryText center>{tr('common.noGlucoseDataLastHours', { hours })}</SecondaryText>
+          <SecondaryText center>{tr('rec.glucoseSourceNone')}</SecondaryText>
         </View>
       </Card>
     )
@@ -96,7 +103,7 @@ export function GlucoseHistoryChart({ patientId, hours = 24 }: Props) {
     <Card>
       <View style={styles.header}>
         <Headline>{tr('common.glucoseHistory')}</Headline>
-        <Footnote color={iOS.secondaryLabel}>{tr('common.lastHoursShort', { hours })}</Footnote>
+        <Footnote color={iOS.secondaryLabel}>{span}</Footnote>
       </View>
 
       {/* Charts never mirror: a trend line reads left-to-right as
@@ -116,9 +123,9 @@ export function GlucoseHistoryChart({ patientId, hours = 24 }: Props) {
       )}
 
       <View style={styles.statsRow}>
-        <View style={[styles.stat, styles.statGreen]}>
-          <Footnote color={iOS.secondaryLabel} style={styles.statLabel}>{tr('common.timeInRange')}</Footnote>
-          <Body weight="700" color={theme.status.greenText}>{tir}%</Body>
+        <View style={[styles.stat, styles.statNeutral]}>
+          <Footnote color={iOS.secondaryLabel} style={styles.statLabel}>{tr('rec.glucoseReadingsStat')}</Footnote>
+          <Body weight="700">{readings.length}</Body>
         </View>
         <View style={[styles.stat, styles.statNeutral]}>
           <Footnote color={iOS.secondaryLabel} style={styles.statLabel}>{tr('common.average')}</Footnote>
@@ -148,7 +155,6 @@ const styles = StyleSheet.create({
   needMore: { paddingVertical: 24, alignItems: 'center' },
   statsRow: { flexDirection: 'row', marginTop: 16, gap: 8 },
   stat: { flex: 1, borderRadius: radius.row, padding: 12, alignItems: 'center' },
-  statGreen: { backgroundColor: theme.status.greenWash },
   statNeutral: { backgroundColor: iOS.fillSecondary },
   statAmber: { backgroundColor: theme.status.amberWash },
   statLabel: { marginBottom: 4 },

@@ -1,7 +1,7 @@
-import React from 'react'
-import { StyleSheet, Platform, Image } from 'react-native'
+import React, { useEffect } from 'react'
+import { AppState, StyleSheet, Platform, Image } from 'react-native'
 import { Tabs } from 'expo-router'
-import { NativeTabs, Icon, Label } from 'expo-router/unstable-native-tabs'
+import { NativeTabs, Icon, Label, Badge } from 'expo-router/unstable-native-tabs'
 import { IS_RTL } from '../../lib/locale'
 import { ARABIC_FACE } from '../../lib/arabicType'
 import { Ionicons } from '@expo/vector-icons'
@@ -12,6 +12,24 @@ import { useResponsive } from '../../hooks'
 import { BRAND, SYSTEM, MATERIAL, SHADOW, RADIUS, CONTROL, tintAlpha } from '../../constants/design'
 import { Glass } from '../../components/ui/Material'
 import { theme } from '../../lib/theme'
+import { showsReviewDot, useReviewStatusStore } from '../../stores/reviewStatusStore'
+
+/**
+ * The Monthly Health Review dot (master spec 06.03): a small #5A61AC dot on the existing
+ * Check-in icon while this month's review is open and not submitted. Asked on launch and
+ * when the app returns; opening or drafting the review does not clear it.
+ */
+function useReviewDot(patientId: string | null | undefined): boolean {
+  const refresh = useReviewStatusStore((s) => s.refresh)
+  const status = useReviewStatusStore((s) => (patientId ? s.byPatient[patientId] : undefined))
+  useEffect(() => {
+    if (!patientId) return
+    refresh(patientId).catch(() => {})
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') refresh(patientId).catch(() => {}) })
+    return () => sub.remove()
+  }, [patientId, refresh])
+  return showsReviewDot(status)
+}
 
 const ARABIC_TAB_LABEL = { fontFamily: ARABIC_FACE.regular, fontWeight: '400' as const }
 
@@ -100,11 +118,12 @@ function PatientNativeTabs() {
         cognitiveStatus: patient.cognitive_status,
       })
     : false
+  const reviewDot = useReviewDot(patient?.id)
   // Labels in the system's own face and size in both languages: Noto's tall Arabic
   // lines made them big and close to the icons (founder, 18 Nov 2026). The order of
   // the tabs stays the same in Arabic (modules/prevelet-rtl).
   return (
-    <NativeTabs minimizeBehavior="onScrollDown" tintColor={BRAND.indigo}>
+    <NativeTabs minimizeBehavior="onScrollDown" tintColor={BRAND.indigo} badgeBackgroundColor={theme.notice.regular}>
       {/* File 01 §01: Records · Reminders · HOME · Check-in · Profile. Home
           sits in the centre and wears the Prevelet mark — never a generic
           house. Insights, Medications and Tasks live inside Home, not here. */}
@@ -125,6 +144,7 @@ function PatientNativeTabs() {
       <NativeTabs.Trigger name="checkin" hidden={skipCheckin}>
         <Icon sf={{ default: 'checklist', selected: 'checklist.checked' }} />
         <Label>{t('tab_checkin')}</Label>
+        {reviewDot ? <Badge /> : null}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
         <Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} />
@@ -150,6 +170,7 @@ function PatientWebTabs() {
         cognitiveStatus: patient.cognitive_status,
       })
     : false
+  const reviewDot = useReviewDot(patient?.id)
 
   return (
     <Tabs
@@ -218,6 +239,8 @@ function PatientWebTabs() {
           title: t('tab_checkin'),
           tabBarAccessibilityLabel: t('tab_checkin'),
           href: skipCheckin ? null : undefined, // hidden for dementia/impaired patients
+          tabBarBadge: reviewDot ? '' : undefined,
+          tabBarBadgeStyle: { backgroundColor: theme.notice.regular, minWidth: 10, maxHeight: 10, borderRadius: 5, top: 2 },
           tabBarIcon: ({ color, focused }) => (
             <Ionicons name={focused ? 'clipboard' : 'clipboard-outline'} size={24} color={focused ? BRAND.indigo : color} />
           ),

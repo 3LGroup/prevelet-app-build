@@ -79,8 +79,8 @@ export function isGuidanceInterval(code: string | null | undefined, months: numb
  */
 const CONDITION_PATTERNS: Record<ConditionTag, RegExp> = {
   diabetes: /diabet|سكري|السكر/i,
-  ckd: /kidney|renal|\bckd\b|nephro|dialysis|الكلى|كلوي|غسيل/i,
-  thyroid: /thyroid|hashimoto|درق/i,
+  ckd: /kidney(?! stones)|renal|\bckd\b|nephro|dialysis|الكلى|كلوي|غسيل/i,
+  thyroid: /(?<!para)thyroid|hashimoto|(?<!جارات ال)درق/i,
   lipids: /cholesterol|lipid|heart|cardiac|coronary|كوليسترول|كولسترول|الدهون|القلب/i,
 }
 

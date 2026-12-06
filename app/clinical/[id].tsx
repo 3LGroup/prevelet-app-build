@@ -17,7 +17,7 @@ type Draft = Partial<PatientClinical>
 
 // label/hint hold string keys; they are translated at render time.
 // logs: what switching the condition on adds to the patient's Health page
-// (components/records/ConditionLogs.tsx reads the same flags).
+// (no logs are added: V1 backend spec, no condition-linked logs).
 const CONDITIONS: { key: keyof PatientClinical; label: string; hint: string; logs?: string }[] = [
   { key: 'has_diabetes', label: 'cg.condDiabetes', hint: 'cg.condDiabetesHint', logs: 'cg.condDiabetesLogs' },
   { key: 'has_hypertension', label: 'cg.condHypertension', hint: 'cg.condHypertensionHint', logs: 'cg.condHypertensionLogs' },

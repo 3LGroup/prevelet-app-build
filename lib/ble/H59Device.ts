@@ -61,6 +61,7 @@ export type ConnMode = 'h59' | 'standard' | 'unknown'
 export interface CharInfo { uuid: string; props: string[] }
 export interface ServiceInfo { uuid: string; characteristics: CharInfo[] }
 export interface RawPacket { service: string; char: string; hex: string; at: number }
+export interface NearbyDevice { id: string; name: string | null; rssi: number | null }
 
 const b16 = (x: string) => `0000${x}-0000-1000-8000-00805f9b34fb`
 const SVC_BATT = b16('180f'), CH_BATT = b16('2a19')
@@ -162,6 +163,57 @@ export class H59Device {
     await this.discoverAll()
     await this.bindKnown()
     return found.localName || found.name || 'Watch'
+  }
+
+  /**
+   * Every Bluetooth device in range for `timeoutMs`, strongest signal first, named or not
+   * (the /band-test probe: a band we don't know yet, such as a J-Style V8, matches no hint).
+   */
+  async scanNearby(timeoutMs = 8000): Promise<NearbyDevice[]> {
+    const ok = await H59Device.requestPermissions()
+    if (!ok) throw new Error('Bluetooth permission denied')
+    await this.waitReady()
+    const seen = new Map<string, NearbyDevice>()
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => { this.manager.stopDeviceScan(); resolve() }, timeoutMs)
+      this.manager.startDeviceScan(null, { allowDuplicates: false }, (err, d) => {
+        if (err) { clearTimeout(timer); this.manager.stopDeviceScan(); reject(err); return }
+        if (!d) return
+        seen.set(d.id, { id: d.id, name: d.localName || d.name || null, rssi: d.rssi ?? null })
+      })
+    })
+    return [...seen.values()].sort((a, b) => (b.rssi ?? -999) - (a.rssi ?? -999))
+  }
+
+  /** Connect a device from scanNearby() by its id; same discovery as connect(). */
+  async connectTo(id: string): Promise<string> {
+    await this.waitReady()
+    this.manager.stopDeviceScan()
+    const d = await this.manager.connectToDevice(id)
+    this.device = d
+    await d.discoverAllServicesAndCharacteristics()
+    await this.discoverAll()
+    await this.bindKnown()
+    return d.localName || d.name || id
+  }
+
+  /** Write raw bytes to any characteristic (with response when it allows, else without). */
+  async writeRaw(serviceUuid: string, charUuid: string, bytes: Uint8Array): Promise<void> {
+    if (!this.device) throw new Error('Not connected')
+    const b64 = bytesToB64(bytes)
+    const c = this.services.find((s) => s.uuid === serviceUuid)?.characteristics.find((x) => x.uuid === charUuid)
+    if (c && !c.props.includes('write') && c.props.includes('writeWithoutResponse')) {
+      await this.device.writeCharacteristicWithoutResponseForService(serviceUuid, charUuid, b64)
+    } else {
+      await this.device.writeCharacteristicWithResponseForService(serviceUuid, charUuid, b64)
+    }
+  }
+
+  /** Read one characteristic's raw bytes as hex. */
+  async readRaw(serviceUuid: string, charUuid: string): Promise<string> {
+    if (!this.device) throw new Error('Not connected')
+    const c = await this.device.readCharacteristicForService(serviceUuid, charUuid)
+    return c.value ? toHex(b64ToBytes(c.value)) : ''
   }
 
   private async discoverAll() {

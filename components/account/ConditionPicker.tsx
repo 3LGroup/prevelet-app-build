@@ -1,20 +1,24 @@
 /**
- * Known health conditions — searchable, several at once, plus "Other".
+ * Known health conditions — several at once, plus "Other".
  *
- * The list comes from `chronic_illness_options`; what is saved is the
- * option's English name (the risk engine reads it). Search matches the
- * plain-language label in either language and everyday words ("sugar",
- * "ضغط"…). Anything not on the list goes into `other_conditions` as the
- * person wrote it. The chosen list is shown on top so it can be checked.
+ * Never an open list (Dr. Lama, 25 Nov 2026: nobody wants to read "Cancer" on the screen, it
+ * brings anxiety): matches appear only while typing, and "Choose from list" opens the long
+ * drop list (PickerSheet, like medicines). The list is CONDITIONS
+ * (supabase/functions/_shared/review/conditions.ts: specific diagnoses only, founder 6 Dec 2026),
+ * in two parts, health conditions and medical history, with "Other" last; what is saved is the
+ * option's English name. Search, in the field and inside the list, matches the label in either
+ * language, the English name and everyday words ("sugar", "ضغط"…). Anything not on the list goes
+ * into `other_conditions` as the person wrote it. The chosen list is shown on top so it can be checked.
  */
-import React, { useMemo, useState } from 'react'
-import { View, Pressable, ActivityIndicator, StyleSheet } from 'react-native'
+import React, { useMemo, useRef, useState } from 'react'
+import { View, Pressable, StyleSheet, type TextInput } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { ListSection, Input, Button, AppText, iOS } from '../ui'
-import { useIllnessOptions } from '../../lib/account/refData'
+import { PickerSheet, type PickerItem } from '../ui/PickerSheet'
+import { CONDITIONS } from '../../supabase/functions/_shared/review/conditions'
 import { conditionLabel, conditionMatches, exactCondition, normalizeSearch } from '../../lib/account/conditions'
 import { LAYOUT, RADIUS, TOUCH, tintAlpha } from '../../constants/design'
-import { t } from '../../lib/i18n'
+import { t, LANG } from '../../lib/i18n'
 
 function CheckRow({ label, checked, onPress }: { label: string; checked: boolean; onPress: () => void }) {
   return (
@@ -58,19 +62,31 @@ export function ConditionPicker({
   other: string[]
   onOtherChange: (next: string[]) => void
 }) {
-  const { items, loading, failed, retry } = useIllnessOptions()
+  const items = CONDITIONS
   const [query, setQuery] = useState('')
   const [otherText, setOtherText] = useState('')
+  const [listOpen, setListOpen] = useState(false)
+  const otherRef = useRef<TextInput>(null)
 
-  const filtered = useMemo(() => items.filter((o) => conditionMatches(o.name, query)), [items, query])
+  const typing = !!query.trim()
+  const filtered = useMemo(() => (typing ? items.filter((o) => conditionMatches(o.name, query)) : []), [items, query, typing])
+  // The drop list: everything not chosen yet, health conditions then medical history, each A–Z in
+  // the app language. The key is the saved name.
+  const listItems = useMemo<PickerItem[]>(() => {
+    const part = (group: 'condition' | 'history', section: string) => items
+      .filter((o) => o.group === group && !selected.includes(o.name))
+      .map((o) => ({ key: o.name, label: conditionLabel(o.name), section }))
+      .sort((a, b) => a.label.localeCompare(b.label, LANG))
+    return [...part('condition', t('acct.conditionsSectionConditions')), ...part('history', t('acct.conditionsSectionHistory'))]
+  }, [items, selected])
   const toggle = (name: string) =>
     onChange(selected.includes(name) ? selected.filter((s) => s !== name) : [...selected, name])
 
   const addOther = (raw: string) => {
     const v = raw.trim().replace(/\s+/g, ' ')
     if (!v) return
-    // Typed something that IS on the list ("sugar" → Diabetes) → tick it
-    // instead of duplicating it under Other.
+    // Typed a name that IS on the list (its exact name or label) → tick it instead of
+    // duplicating it under Other. Everyday words never pick a diagnosis (exactCondition).
     const exact = exactCondition(items, v)
     if (exact) {
       if (!selected.includes(exact.name)) onChange([...selected, exact.name])
@@ -113,20 +129,31 @@ export function ConditionPicker({
         />
       </View>
 
-      {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator color={iOS.tint} />
-          <AppText variant="callout" color={iOS.secondaryLabel} style={styles.mt8}>{t('acct.loading')}</AppText>
-        </View>
-      ) : failed ? (
-        <View style={styles.center}>
-          <AppText variant="callout" color={iOS.secondaryLabel} center>{t('acct.conditionsLoadFailed')}</AppText>
-          <Button variant="tinted" size="sm" onPress={retry} className="mt-2">{t('acct.tryAgain')}</Button>
+      {!typing ? (
+        <View style={styles.block}>
+          <Button variant="tinted" icon="list.bullet" fullWidth onPress={() => setListOpen(true)}>
+            {t('acct.conditionsList')}
+          </Button>
+          <PickerSheet
+            visible={listOpen}
+            title={t('acct.conditionsListTitle')}
+            items={listItems}
+            searchPlaceholder={t('acct.conditionsSearch')}
+            onClose={() => setListOpen(false)}
+            match={(item, q) => conditionMatches(item.key, q)}
+            onPick={(item) => { if (!selected.includes(item.key)) onChange([...selected, item.key]) }}
+            otherLabel={t('acct.conditionsOtherRow')}
+            onOther={(typed) => {
+              setListOpen(false)
+              if (typed) addOther(typed)
+              else setTimeout(() => otherRef.current?.focus(), 350)
+            }}
+          />
         </View>
       ) : (
         <ListSection style={styles.block}>
           {filtered.map((o) => (
-            <CheckRow key={o.id} label={conditionLabel(o.name)} checked={selected.includes(o.name)} onPress={() => toggle(o.name)} />
+            <CheckRow key={o.name} label={conditionLabel(o.name)} checked={selected.includes(o.name)} onPress={() => toggle(o.name)} />
           ))}
           {query.trim() && !exactCondition(items, query) ? (
             <Pressable
@@ -152,6 +179,7 @@ export function ConditionPicker({
         <View style={styles.otherRow}>
           <View style={styles.flex}>
             <Input
+              ref={otherRef}
               value={otherText}
               onChangeText={setOtherText}
               placeholder={t('acct.conditionsOtherPlaceholder')}
@@ -193,8 +221,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   gap8: { width: 8 },
   gap12: { width: 12 },
-  center: { alignItems: 'center', paddingVertical: 20, marginBottom: 16 },
-  mt8: { marginTop: 8 },
   otherRow: { flexDirection: 'row', alignItems: 'center' },
 })
 

@@ -26,6 +26,10 @@ const ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
   daily_checkin_completed: 'clipboard-outline',
   appointment_added: 'calendar-outline',
   lab_uploaded: 'document-text-outline',
+  task_completed: 'checkbox-outline',
+  appointment_booked: 'calendar-outline',
+  appointment_attended: 'calendar-outline',
+  appointment_not_attended: 'calendar-outline',
 }
 
 export type PeopleNames = Record<string, { name: string; profileId: string | null; gender?: string | null }>
@@ -61,6 +65,14 @@ function line(a: CareActivity, names: PeopleNames): string {
       return t('cgc.actAppointment', { patient })
     case 'lab_uploaded':
       return t('cgc.actLab', { patient })
+    case 'task_completed':
+      return byPatient ? tg('cgc.actTaskCompletedSelf', { patient }, p?.gender) : t('cgc.actTaskCompletedBy', { patient, caregiver: actor })
+    case 'appointment_booked':
+      return byPatient ? tg('cgc.actBookedSelf', { patient }, p?.gender) : t('cgc.actBookedBy', { patient, caregiver: actor })
+    case 'appointment_attended':
+      return byPatient ? tg('cgc.actAttendedSelf', { patient }, p?.gender) : t('cgc.actAttendedBy', { patient, caregiver: actor })
+    case 'appointment_not_attended':
+      return byPatient ? tg('cgc.actNotAttendedSelf', { patient }, p?.gender) : t('cgc.actNotAttendedBy', { patient, caregiver: actor })
     default:
       return t('cgc.actGeneric', { patient })
   }

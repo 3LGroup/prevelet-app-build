@@ -8,7 +8,6 @@ import { View, StyleSheet } from 'react-native'
 import { ListSection, Row, Input } from '../../ui'
 import { ConsentCard } from '../../patient'
 import { SupportCard } from '../../common'
-import { ThemePicker } from '../../common/ThemePicker'
 import { EditDialog } from '../EditDialog'
 import { useAuthStore } from '../../../stores/authStore'
 import { supabase } from '../../../lib/supabase'
@@ -47,9 +46,7 @@ export function PrivacySection() {
         <Row label={t('acct.legalPrivacy')} icon="shield-checkmark-outline" onPress={openPrivacy} />
       </ListSection>
 
-      <View style={styles.gap}>
-        <ThemePicker />
-      </View>
+      {/* No Appearance (theme) choice: "No longer needed" (founder, 25 Nov 2026). */}
 
       <ListSection header={t('acct.account')} style={styles.gap}>
         <Row label={t('acct.email')} value={profile?.email ?? t('acct.notSet')} accessory="none" />

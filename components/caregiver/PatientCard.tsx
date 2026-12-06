@@ -4,9 +4,10 @@
  * row, value over a short label; and three rings: Medications, Tasks, Activity.
  * Compact even when only one person is connected.
  *
- * The red dot on the avatar appears ONLY while that person has an open help
- * request nobody has answered; tapping the card then opens the existing
- * assistance pop-up (UrgentAlertHost) instead of the dashboard.
+ * The dot on the avatar shows the highest pending notice (V1 backend spec 4):
+ * urgent red (an open help request or fall), attention amber, regular purple
+ * (a dose with no answer), none no dot; the line under the name says which.
+ * Tapping the card always opens the person.
  *
  * Values are shown only from a fresh reliable reading: never an old reading
  * as if it were current (File 03a).
@@ -26,6 +27,7 @@ import { formatRelativeTime } from '../../lib/utils'
 import { monitoringStatus, type MonitoringStatus } from '../../lib/monitoring-status'
 import { statusLabel } from '../../lib/monitoring-labels'
 import { homeVitals, type HomeVitalKey } from '../../lib/homeVitals'
+import { useCardVitalsStore } from '../../stores/cardVitalsStore'
 import { STEP_GOAL_DEFAULT } from '../../lib/activity'
 
 /** Statuses backed by a recent reliable reading — the only ones that show values. */
@@ -85,9 +87,10 @@ interface PatientCardProps {
 
 export function PatientCard({ patient, onPress }: PatientCardProps) {
   const helpId = patient.active_help_id ?? null
-  // The red dot: an open help request, or a dose 30 min late (founder, 24 Nov 2026).
-  const lateDose = !helpId && patient.late_dose === true
-  const needsAttention = !!helpId || lateDose
+  const level = patient.notice_level ?? null
+  const lateDose = level === 'regular'
+  const DOT = { urgent: theme.notice.urgent, attention: theme.notice.attention, regular: theme.notice.regular } as const
+  const notice = helpId ? t('cgc.helpRequested') : level === 'urgent' || level === 'attention' ? t('cg.needsAttention') : lateDose ? t('cgc.doseLate') : null
   // The card always opens the person (founder, 23 Nov 2026: "when I press on Sara
   // it doesn't open"). An open help request reaches the caregiver through the
   // pop-up and the Notifications tab; the red dot only shows it is there.
@@ -107,7 +110,9 @@ export function PatientCard({ patient, onPress }: PatientCardProps) {
     : lastAt ? t('cgc.lastReadingAgo', { time: formatRelativeTime(lastAt) })
     : statusLabel(status)
 
-  const vitals = homeVitals(patient.hidden_vitals ?? [], patient.glucose_on_home === true)
+  // The caregiver's own choice for this person (All vitals › Customize), else the person's Home 4.
+  const mine = useCardVitalsStore((s) => s.byPerson[patient.id])
+  const vitals = mine?.length ? mine : homeVitals(patient.hidden_vitals ?? [], patient.glucose_on_home === true)
   const meds = patient.medication_adherence
   const tasks = patient.tasks_today
   const goal = patient.step_goal && patient.step_goal > 0 ? patient.step_goal : STEP_GOAL_DEFAULT
@@ -117,7 +122,7 @@ export function PatientCard({ patient, onPress }: PatientCardProps) {
     <HealthCard
       onPress={handlePress}
       className="p-3.5"
-      accessibilityLabel={helpId ? `${name}. ${t('cgc.helpRequestedA11y')}` : lateDose ? `${name}. ${t('cgc.doseLate')}` : name}
+      accessibilityLabel={helpId ? `${name}. ${t('cgc.helpRequestedA11y')}` : notice ? `${name}. ${notice}` : name}
     >
       <View style={styles.headerRow}>
         <View>
@@ -125,11 +130,11 @@ export function PatientCard({ patient, onPress }: PatientCardProps) {
             <GradientFill kind="identity" radius={999} />
             <AppText variant="headline" color={theme.text.onTint}>{name[0]?.toUpperCase() || '?'}</AppText>
           </View>
-          {needsAttention ? <View style={styles.helpDot} accessibilityElementsHidden importantForAccessibility="no" /> : null}
+          {level ? <View style={[styles.dot, { backgroundColor: DOT[level] }]} accessibilityElementsHidden importantForAccessibility="no" /> : null}
         </View>
         <View style={styles.headerText}>
           <Headline color={iOS.label} numberOfLines={1}>{name}</Headline>
-          <Footnote color={iOS.secondaryLabel} numberOfLines={1}>{helpId ? t('cgc.helpRequested') : lateDose ? t('cgc.doseLate') : connection}</Footnote>
+          <Footnote color={iOS.secondaryLabel} numberOfLines={1}>{notice ?? connection}</Footnote>
         </View>
       </View>
 
@@ -167,9 +172,9 @@ export function PatientCard({ patient, onPress }: PatientCardProps) {
 const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center' },
   avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  helpDot: {
+  dot: {
     position: 'absolute', top: 0, end: 0, width: 12, height: 12, borderRadius: 6,
-    backgroundColor: theme.status.redText, borderWidth: 2, borderColor: iOS.card,
+    borderWidth: 2, borderColor: iOS.card,
   },
   headerText: { marginStart: 12, flex: 1 },
   vitalsRow: { flexDirection: 'row', marginTop: 14, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: iOS.separator },

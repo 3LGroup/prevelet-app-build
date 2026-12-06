@@ -16,10 +16,10 @@ import { BRAND, GRADIENT, dyn, BRAND_EXT, tintAlpha, FONT } from '../../constant
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
 import { IS_RTL } from '../../lib/locale'
-import { goBack } from '../../lib/nav'
+import { afterBracelet } from '../../lib/membership'
 
 export default function BraceletConnected() {
-  const { name } = useLocalSearchParams<{ name?: string }>()
+  const { name, onboarding } = useLocalSearchParams<{ name?: string; onboarding?: string }>()
   const mark = useRef(new Animated.Value(0)).current
   const copy = useRef(new Animated.Value(0)).current
   useEffect(() => {
@@ -55,7 +55,7 @@ export default function BraceletConnected() {
           </Animated.View>
         </View>
         <View style={styles.actions}>
-          <Button onPress={() => goBack('/(patient)')} fullWidth>{t('auth.continue')}</Button>
+          <Button onPress={() => { afterBracelet(onboarding === '1') }} fullWidth>{t('auth.continue')}</Button>
         </View>
       </SafeAreaView>
     </ScreenGround>

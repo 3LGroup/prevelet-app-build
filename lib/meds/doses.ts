@@ -24,8 +24,10 @@ import { isDoseDay } from '../../supabase/functions/_shared/doseRules'
 export const SHOW_BEFORE_MIN = 30
 /** One gentle follow-up (and the caregiver push) this long after it was due. */
 export const FOLLOW_UP_AFTER_MIN = 30
-/** Confirmed within ± this window of the scheduled time = "on time". Provisional (File 06 review). */
-export const ON_TIME_WINDOW_MIN = 60
+/** Confirmed from this long before the scheduled time... (V1 backend spec 3.1: T−30 to T+60 inclusive) */
+export const ON_TIME_BEFORE_MIN = 30
+/** ...to this long after it = "on time"; later than this and within 24 h = "late". */
+export const ON_TIME_AFTER_MIN = 60
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -233,7 +235,8 @@ export function classifyDose(dose: ScheduledDose, now: Date = new Date()): Adher
   }
   if (log.status === 'skipped') return 'skipped'
   const actual = new Date(log.taken_at || log.confirmed_at || log.created_at).getTime()
-  return Math.abs(actual - dose.scheduled.getTime()) <= ON_TIME_WINDOW_MIN * 60_000 ? 'on_time' : 'late'
+  const offset = actual - dose.scheduled.getTime()
+  return offset >= -ON_TIME_BEFORE_MIN * 60_000 && offset <= ON_TIME_AFTER_MIN * 60_000 ? 'on_time' : 'late'
 }
 
 export interface AdherenceSummary {
@@ -290,6 +293,54 @@ export function adherenceSummary(
   return s
 }
 
+/** Weekly Insights adherence (V1 backend spec 3.2). */
+export interface WeeklyAdherence {
+  /** Scheduled doses whose 24-hour confirmation window has ended. */
+  eligible: number
+  /** Confirmed: on time or late. */
+  confirmed: number
+  /** eligible − confirmed (skipped and unanswered alike). */
+  missed: number
+  /** confirmed ÷ eligible × 100, rounded to a whole percentage. */
+  pct: number
+  /** Doses not confirmed, per medicine, most first. */
+  byMedicine: { medication: Medication; missed: number }[]
+}
+
+/**
+ * Medication adherence for Weekly Insights (V1 backend spec 3.2):
+ * confirmed ÷ eligible scheduled doses × 100, rounded to a whole number. A dose
+ * is eligible once its 24-hour confirmation window has ended by `now`; PRN
+ * doses are never scheduled, so never counted. Pass `meds` through
+ * withScheduleHistory. Null when nothing is eligible: then no adherence is shown.
+ */
+export function weeklyAdherence(
+  meds: Medication[], logs: MedicationLog[], from: Date, to: Date, now: Date = new Date(), tz?: string,
+): WeeklyAdherence | null {
+  let eligible = 0, confirmed = 0
+  const missedBy = new Map<string, { medication: Medication; missed: number }>()
+  const end = new Date(Math.min(to.getTime(), now.getTime() - MISSED_MS))
+  let day = startOfDayIn(from, tz)
+  while (day.getTime() < end.getTime()) {
+    for (const d of dosesForDay(meds, logs, day, tz)) {
+      if (d.scheduled.getTime() < from.getTime() || d.scheduled.getTime() >= end.getTime()) continue
+      eligible++
+      const c = classifyDose(d, now)
+      if (c === 'on_time' || c === 'late') { confirmed++; continue }
+      const m = missedBy.get(d.medication.id) ?? { medication: d.medication, missed: 0 }
+      m.missed++
+      missedBy.set(d.medication.id, m)
+    }
+    day = startOfDayIn(addDaysIn(day, 1, tz), tz)
+  }
+  if (eligible === 0) return null
+  return {
+    eligible, confirmed, missed: eligible - confirmed,
+    pct: Math.round((confirmed / eligible) * 100),
+    byMedicine: [...missedBy.values()].sort((a, b) => b.missed - a.missed),
+  }
+}
+
 /**
  * The missed doses in [from, to): scheduled, never answered, and 24 hours past
  * their time by `now`. Newest first, for the weekly list and notice.
@@ -308,14 +359,6 @@ export function missedDoses(
     day = startOfDayIn(addDaysIn(day, 1, tz), tz)
   }
   return out.sort((a, b) => b.scheduled.getTime() - a.scheduled.getTime())
-}
-
-/** A recent PRN record of the same medication (duplicate protection), within `withinHours`. */
-export function recentPrnLog(logs: MedicationLog[], medicationId: string, now: Date = new Date(), withinHours = 4): MedicationLog | undefined {
-  return logs
-    .filter((l) => l.medication_id === medicationId && l.is_prn && l.status === 'taken')
-    .filter((l) => now.getTime() - new Date(l.taken_at || l.created_at).getTime() < withinHours * 3600_000)
-    .sort((a, b) => new Date(b.taken_at || b.created_at).getTime() - new Date(a.taken_at || a.created_at).getTime())[0]
 }
 
 // ─── Today's history (the chevron under "All caught up!") ──────────────────

@@ -13,7 +13,6 @@ import { View, Image, Pressable, RefreshControl, StyleSheet } from 'react-native
 import { Ionicons } from '@expo/vector-icons'
 import { Screen, Card, Button, Input, SectionLabel, AppText, iOS, iOSRadius as radius } from '../../components/ui'
 import { Notice } from '../../components/records/Notice'
-import { ConditionLogs } from '../../components/records/ConditionLogs'
 import { useTargetPatient } from '../../hooks/useTargetPatient'
 import { supabase } from '../../lib/supabase'
 import { currentActor } from '../../lib/actor'
@@ -26,7 +25,7 @@ import { t, fmtDateTime } from '../../lib/i18n'
 
 export default function ObservationsScreen() {
   // The person's own record, or (caregiver, ?patientId) the one they help with.
-  const { patient, viewer } = useTargetPatient()
+  const { patient } = useTargetPatient()
   const [note, setNote] = useState('')
   const [photo, setPhoto] = useState<PickedFile | null>(null)
   const [saving, setSaving] = useState(false)
@@ -36,7 +35,6 @@ export default function ObservationsScreen() {
   const [urls, setUrls] = useState<Record<string, string>>({})
   const [loadError, setLoadError] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
-  const [refreshKey, setRefreshKey] = useState(0)
 
   const load = useCallback(async () => {
     if (!patient) return
@@ -55,7 +53,6 @@ export default function ObservationsScreen() {
   const onRefresh = async () => {
     setRefreshing(true)
     await load()
-    setRefreshKey((k) => k + 1)
     setRefreshing(false)
   }
 
@@ -187,13 +184,6 @@ export default function ObservationsScreen() {
           )
         })}
       </View>
-
-      {/* The quick logs speak to the patient ("your health profile"). */}
-      {patient && viewer === 'patient' ? (
-        <View style={{ marginTop: 28 }}>
-          <ConditionLogs patient={patient} refreshKey={refreshKey} />
-        </View>
-      ) : null}
     </Screen>
   )
 }

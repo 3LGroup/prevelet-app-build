@@ -22,10 +22,14 @@ import { theme } from '../lib/theme'
 import { t, fmtWhen } from '../lib/i18n'
 import { supabase } from '../lib/supabase'
 import { useTargetPatient } from '../hooks/useTargetPatient'
+import { CustomizeSheet } from '../components/home/VitalsPanel'
+import { homeVitals, toSaved, type HomeVitalKey } from '../lib/homeVitals'
+import { useBandLink } from '../stores/bandLinkStore'
+import { useCardVitalsStore } from '../stores/cardVitalsStore'
 import { ESTIMATED_VITALS, VITAL_ICON, VITAL_KEYS, VITAL_LABEL, type VitalKey } from '../components/home/vitalTiles'
 
 type Reading = { value: string; at: string } | null
-type Latest = Partial<Record<VitalKey, Reading>> & { syncedAt?: string | null }
+type Latest = Partial<Record<VitalKey, Reading>> & { syncedAt?: string | null; band?: string | null }
 
 /** The band counts as connected while it has sent anything in this long. */
 const CONNECTED_MS = 2 * 3600e3
@@ -53,7 +57,7 @@ async function loadLatest(patientId: string): Promise<Latest> {
     supabase.from('glucose_readings').select('value_mgdl, measured_at').eq('patient_id', patientId)
       .order('measured_at', { ascending: false }).limit(1).maybeSingle().then((r) => r.data as Record<string, any> | null),
     // The newest packet of any quality: when the band last synced.
-    supabase.from('bracelet_readings').select('timestamp').eq('patient_id', patientId)
+    supabase.from('bracelet_readings').select('timestamp, device_name').eq('patient_id', patientId)
       .order('timestamp', { ascending: false }).limit(1).maybeSingle().then((r) => r.data as Record<string, any> | null),
   ])
   return {
@@ -65,6 +69,8 @@ async function loadLatest(patientId: string): Promise<Latest> {
     activity: st && { value: Number(st.steps).toLocaleString('en-US'), at: st.timestamp },
     glucose: glu && { value: String(Math.round(Number(glu.value_mgdl))), at: glu.measured_at },
     syncedAt: any?.timestamp ?? null,
+    // The exact Bluetooth name of the band that sent it (e.g. "MF91 PRO"), so a tester sees which band is on.
+    band: any?.device_name ?? null,
   }
 }
 
@@ -86,6 +92,14 @@ export default function AllVitals() {
   const { patient, viewer } = useTargetPatient()
   const [latest, setLatest] = useState<Latest | null>(null)
   const [refreshing, setRefreshing] = useState(false)
+  // A caregiver chooses the 4 vitals on this person's card on their Home (founder, 25 Nov 2026).
+  const [customizing, setCustomizing] = useState(false)
+  const isCaregiver = viewer != null && viewer !== 'patient'
+  const myChoice = useCardVitalsStore((s) => (patient?.id ? s.byPerson[patient.id] : undefined))
+  const setCardVitals = useCardVitalsStore((s) => s.setFor)
+  const cardVitals: HomeVitalKey[] = myChoice?.length ? myChoice
+    : homeVitals((patient as any)?.hidden_vitals ?? [], (patient as any)?.glucose_on_home === true)
+  const cardSaved = toSaved(cardVitals)
 
   const loadAll = useCallback(async () => {
     if (patient?.id) setLatest(await loadLatest(patient.id))
@@ -99,7 +113,10 @@ export default function AllVitals() {
   }
 
   const synced = latest?.syncedAt ?? null
-  const connected = !!synced && Date.now() - Date.parse(synced) < CONNECTED_MS
+  // On the person's own phone the live Bluetooth link counts too: a band paired a minute ago is
+  // connected before its first reading arrives (1 Dec 2026). A caregiver's phone has no link.
+  const linkConnected = useBandLink((s) => s.state === 'connected')
+  const connected = (!isCaregiver && linkConnected) || (!!synced && Date.now() - Date.parse(synced) < CONNECTED_MS)
   const syncWord = t(connected ? 'ind.bandConnected' : 'ind.bandDisconnected')
   const syncTime = synced ? t('ind.lastSynced', { time: fmtWhen(synced) }) : null
 
@@ -112,14 +129,22 @@ export default function AllVitals() {
     >
       {/* Connectivity: an icon and words, never colour alone */}
       {latest ? (
-        <View style={styles.sync} accessible accessibilityLabel={syncTime ? `${syncWord}. ${syncTime}` : syncWord}>
+        <View style={styles.sync} accessible accessibilityLabel={[syncWord, latest.band, syncTime].filter(Boolean).join('. ')}>
           <Ionicons name={connected ? 'bluetooth' : 'cloud-offline-outline'} size={18}
             color={connected ? theme.brand.tintText : iOS.secondaryLabel} />
           <View style={{ flex: 1 }}>
             <AppText weight="600" style={{ fontSize: 14, color: iOS.label }}>{syncWord}</AppText>
+            {latest.band ? <Footnote color={iOS.label}>{latest.band}</Footnote> : null}
             {syncTime ? <Footnote color={iOS.secondaryLabel}>{syncTime}</Footnote> : null}
           </View>
         </View>
+      ) : null}
+
+      {isCaregiver && patient?.id ? (
+        <Pressable onPress={() => setCustomizing(true)} hitSlop={8} accessibilityRole="button"
+          accessibilityLabel={t('ind.customizeTitle')} style={styles.customize}>
+          <AppText variant="subhead" weight="600" color={theme.brand.tintText}>{t('ind.customize')}</AppText>
+        </Pressable>
       ) : null}
 
       <View style={{ gap: 12 }}>
@@ -132,6 +157,17 @@ export default function AllVitals() {
           </View>
         ))}
       </View>
+
+      {isCaregiver && patient?.id ? (
+        <CustomizeSheet
+          visible={customizing}
+          hidden={cardSaved.hidden}
+          glucoseOnHome={cardSaved.glucoseOnHome}
+          hint={t('cgc.cardVitalsHint')}
+          onClose={() => setCustomizing(false)}
+          onSave={(chosen) => { setCardVitals(patient.id, chosen as HomeVitalKey[]); setCustomizing(false) }}
+        />
+      ) : null}
     </Screen>
   )
 }
@@ -187,6 +223,7 @@ function VitalTile({ vital: key, reading, loaded, viewer, patientId }: {
 }
 
 const styles = StyleSheet.create({
+  customize: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: 4, marginBottom: 6 },
   sync: {
     flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, marginBottom: 12,
     borderRadius: radius.card, backgroundColor: iOS.card,
