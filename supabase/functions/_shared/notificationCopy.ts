@@ -230,10 +230,11 @@ export const NOTIFICATION_COPY: Record<NotificationKind, Partial<Record<Audience
   // placeholders {individual_name} / {caregiver_name} are written {patient} / {caregiver}).
   // A test checks every line against the configuration. Release-blocked: test accounts only.
   // 06.02: one push on day 1, the individual only (PUSH01).
+  // PUSH01, founder's addendum G09 (6 Dec 2026).
   review_open: {
     patient: {
-      en: { title: "It's time for your monthly health review", body: "Take a few minutes to check in on your health." },
-      ar: { title: "حان وقت مراجعتك الصحية الشهرية", body: "خصص بضع دقائق للاطمئنان على صحتك." },
+      en: { title: "Monthly Health Review", body: "Your monthly health review is now available." },
+      ar: { title: "مراجعتك الصحية الشهرية", body: "مراجعتك الصحية لهذا الشهر متاحة الآن." },
     },
   },
   // 13.05, the individual submitted: every authorized caregiver (Attention).

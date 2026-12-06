@@ -27,6 +27,7 @@ import type {
   MobilityStatus, CognitiveStatus, PatientEventType, MedicationFrequency, Patient, Profile, MenstrualStatus,
 } from '../../types/database'
 import type { ActivityLevel, MonitoringPurpose, SharingIntent } from './options'
+import { mobilityChosen } from './options'
 import { asksMenstrualStatus } from './menstrual'
 import { DIALYSIS, withDialysis } from '../../supabase/functions/_shared/review/conditions'
 
@@ -106,7 +107,8 @@ export function initialDraft(profile: Profile | null, patient: Patient | null): 
     fallInjury: false,
     takesMeds: null,
     meds: [],
-    mobility: patient?.mobility_status ?? null,
+    // The old assistance answer is asked again (addendum A1, item 13).
+    mobility: mobilityChosen(patient?.mobility_status),
     cognitive: patient?.cognitive_status ?? null,
     activity: patient?.activity_level ?? null,
     fallDetection: patient?.fall_detection_enabled ?? false,

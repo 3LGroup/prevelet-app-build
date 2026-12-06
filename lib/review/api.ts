@@ -104,7 +104,8 @@ export interface SnapshotSide {
   level: string | null
   recommendations: { id: string; title: string; message: string; finding_header: string | null; findings: { id: string; label: string | null }[] }[]
   reminders: { id: string; text: string | null }[]
-  safety: { id: string; text: string | null }[]
+  /** The safety footer as shown: its heading (addendum G03) and sentence. Older results: SAF001's sentence only. */
+  safety: { id: string; title?: string | null; text: string | null }[]
   source: string | null
 }
 export interface StoredReview {

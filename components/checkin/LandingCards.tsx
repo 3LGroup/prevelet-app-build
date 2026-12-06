@@ -118,7 +118,7 @@ export function ReviewCard({ status, onStart, onResult, onHistory }: {
         <>
           <Body color={iOS.label}>{t('rev.SCREEN_REVIEW_INTRO')}</Body>
           <View style={styles.cta}>
-            <Button onPress={onStart} fullWidth>{t('rev.UI_START')}</Button>
+            <Button onPress={onStart} fullWidth>{t(status.draft ? 'rev.UI_RESUME' : 'rev.UI_START')}</Button>
           </View>
         </>
       ) : (

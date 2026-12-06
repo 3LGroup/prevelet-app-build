@@ -440,7 +440,8 @@ export function getCheckInFrequencyLabel(tier: MonitoringTier): string {
 /** @deprecated Use calculateMonitoringTier instead */
 export interface InitialRiskInput {
   dateOfBirth: string | null
-  mobilityStatus: 'walks' | 'wheelchair' | 'bedbound' | null
+  /** Only 'wheelchair' and 'bedbound' score; a walking aid or the old assistance answer adds nothing (addendum A1, item 13: never inferred). */
+  mobilityStatus: import('../types/database').MobilityStatus | null
   cognitiveStatus: 'normal' | 'impaired' | 'severe' | null
   bloodThinner: boolean
   dialysis: boolean

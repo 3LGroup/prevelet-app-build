@@ -20,7 +20,15 @@ export interface Choice<V extends string = string> {
 }
 
 export const GENDERS: Gender[] = ['male', 'female', 'other', 'not_specified']
-export const MOBILITY: MobilityStatus[] = ['walks', 'wheelchair', 'bedbound']
+/** The four choices (addendum A1, item 13), in the founder's order. `assisted_legacy` is never offered. */
+export const MOBILITY: MobilityStatus[] = ['walks', 'walking_aid', 'wheelchair', 'bedbound']
+/** The founder's stable codes for the saved values. */
+export const MOBILITY_CODE: Record<Exclude<MobilityStatus, 'assisted_legacy'>, string> = {
+  walks: 'INDEPENDENT', walking_aid: 'WALKING_AID', wheelchair: 'WHEELCHAIR', bedbound: 'BEDBOUND',
+}
+/** A saved answer the person still has to choose again: the old assistance answer is no choice now. */
+export const mobilityChosen = (m: string | null | undefined): MobilityStatus | null =>
+  m && (MOBILITY as string[]).includes(m) ? (m as MobilityStatus) : null
 export const COGNITIVE: CognitiveStatus[] = ['normal', 'impaired', 'severe']
 export const ACTIVITY: ActivityLevel[] = ['low', 'moderate', 'active']
 export const SHARING: SharingIntent[] = ['personal', 'with_caregiver']
@@ -36,7 +44,7 @@ function labelOr(key: string, fallback: string): string {
 export const genderLabel = (g: string | null | undefined) =>
   g ? labelOr(`acct.gender_${g}`, g) : t('acct.notSet')
 export const mobilityLabel = (m: string | null | undefined) =>
-  m ? labelOr(`acct.mobility_${m}`, m) : t('acct.notSet')
+  mobilityChosen(m) ? labelOr(`acct.mobility_${m}`, m!) : t('acct.notSet')
 export const cognitiveLabel = (c: string | null | undefined) =>
   c ? labelOr(`acct.cognitive_${c}`, c) : t('acct.notSet')
 export const activityLabel = (a: string | null | undefined) =>

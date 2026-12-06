@@ -305,7 +305,8 @@ export const en: Record<string, string> = {
   // Founder's onboarding copy, 17 Nov 2026. 'wheelchair' is the stored code for
   // "I need assistance getting around" (kept so earlier answers stay valid).
   'acct.mobility_walks': 'I walk without assistance',
-  'acct.mobility_wheelchair': 'I need assistance getting around',
+  'acct.mobility_walking_aid': 'I use a walking aid',
+  'acct.mobility_wheelchair': 'I use a wheelchair',
   'acct.mobility_bedbound': 'I spend most of my time in bed',
   'acct.cognitive': 'Memory & thinking',
   'acct.cognitiveQuestion': 'Do you have difficulty with memory or concentration?',
@@ -846,7 +847,8 @@ export const ar: Record<string, string> = {
   'acct.mobility': 'التنقل',
   'acct.mobilityQuestion': 'كيف تتنقل عادة؟',
   'acct.mobility_walks': 'أمشي دون مساعدة',
-  'acct.mobility_wheelchair': 'أحتاج إلى مساعدة في التنقل',
+  'acct.mobility_walking_aid': 'أستخدم وسيلة مساعدة للمشي',
+  'acct.mobility_wheelchair': 'أستخدم كرسيا متحركا',
   'acct.mobility_bedbound': 'أقضي معظم وقتي في السرير',
   'acct.cognitive': 'الذاكرة والتفكير',
   'acct.cognitiveQuestion': 'هل تواجه صعوبة في التذكر أو التركيز؟',

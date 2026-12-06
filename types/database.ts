@@ -7,7 +7,13 @@
 // ============================================
 
 export type UserRole = 'patient' | 'caregiver'
-export type MobilityStatus = 'walks' | 'wheelchair' | 'bedbound'
+/**
+ * Founder's addendum A1, item 13 (6 Dec 2026): four choices, stable codes INDEPENDENT (walks),
+ * WALKING_AID, WHEELCHAIR, BEDBOUND. `assisted_legacy` is the old "I need assistance getting
+ * around" answer, which was stored as 'wheelchair': never a wheelchair, never offered, shown as
+ * not set so the person chooses again (the original stays in health_profile_changes).
+ */
+export type MobilityStatus = 'walks' | 'walking_aid' | 'wheelchair' | 'bedbound' | 'assisted_legacy'
 /** 'severe' = "Significant difficulty" (17 Nov 2026); check with hasMemoryDifficulty(). */
 export type CognitiveStatus = 'normal' | 'impaired' | 'severe'
 // Legacy risk tier - kept for backward compatibility during migration

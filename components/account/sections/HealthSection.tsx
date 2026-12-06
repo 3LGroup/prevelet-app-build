@@ -22,7 +22,7 @@ import { conditionLabel } from '../../../lib/account/conditions'
 import { DIALYSIS, withDialysis } from '../../../supabase/functions/_shared/review/conditions'
 import {
   purposeChoices, mobilityChoices, cognitiveChoices, activityChoices,
-  mobilityLabel, cognitiveLabel, activityLabel,
+  mobilityLabel, mobilityChosen, cognitiveLabel, activityLabel,
   type MonitoringPurpose, type ActivityLevel,
 } from '../../../lib/account/options'
 import { t } from '../../../lib/i18n'
@@ -146,7 +146,7 @@ export function HealthSection() {
         open={dialog === 'mobility'}
         title={t('acct.mobilityQuestion')}
         options={mobilityChoices()}
-        value={patient?.mobility_status ?? null}
+        value={mobilityChosen(patient?.mobility_status)}
         onClose={() => setDialog(null)}
         onSave={(v) => savePatient({ mobility_status: v }, { recalcTier: true, quiet: true })}
       />

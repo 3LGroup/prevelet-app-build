@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { router, useLocalSearchParams, type Href } from 'expo-router'
 import { AppText, Body, Button, Callout, Card, Headline, Screen, iOS } from '../../components/ui'
 import { StatusView } from '../../components/checkin/StatusView'
+import { SafetyFooter } from '../../components/checkin/SafetyFooter'
 import { tintAlpha } from '../../constants/design'
 import { fetchStoredReview, type SnapshotSide, type StoredReview } from '../../lib/review/api'
 import { LANG } from '../../lib/locale'
@@ -76,7 +77,7 @@ export default function ReviewResultScreen() {
     content = (
       <StatusView icon="cloud-offline-outline" title={t('rev.SCREEN_RESULTS')} body={t('rev.UI003')}>
         <Button onPress={() => { tries.current = 0; void load() }} fullWidth>{t('rev.UI004')}</Button>
-        <Callout color={iOS.secondaryLabel} style={styles.centerText}>{t('rev.SAF001')}</Callout>
+        <SafetyFooter />
       </StatusView>
     )
   } else {
@@ -100,8 +101,6 @@ export default function ReviewResultScreen() {
 function Result({ review, onDone }: { review: StoredReview; onDone: () => void }) {
   const snap: SnapshotSide = review.displayed_text_snapshot![LANG === 'ar' ? 'ar' : 'en']
   const completed = review.processing_status === 'COMPLETED'
-  // SAF001 always shows on results (15.01); other approved safety messages come with the review.
-  const safety = snap.safety.some((s) => s.id === 'SAF001') ? snap.safety : [{ id: 'SAF001', text: t('rev.SAF001') }, ...snap.safety]
   return (
     <View style={styles.stack}>
       <Callout color={iOS.secondaryLabel}>{reviewMonth(review.review_period)}</Callout>
@@ -152,9 +151,8 @@ function Result({ review, onDone }: { review: StoredReview; onDone: () => void }
 
       {snap.source ? <Callout color={iOS.secondaryLabel}>{snap.source}</Callout> : null}
 
-      {safety.filter((s) => s.text).map((s) => (
-        <Callout key={s.id} color={iOS.secondaryLabel} style={styles.centerText}>{s.text}</Callout>
-      ))}
+      {/* The safety footer as stored with the result; a result without one (incomplete) shows today's (addendum G03). */}
+      <SafetyFooter items={snap.safety} />
 
       <Button onPress={onDone} fullWidth>{t('rev.UI005')}</Button>
     </View>

@@ -4,7 +4,8 @@
  * the phone walks them, autosaves the draft (06.04) and asks the server to evaluate on Finish.
  * Nothing is scored here (02, 13.03).
  *
- * REM01 is shown once at the start, as a sentence, not a pop-up (07.02). Every required answer
+ * No reminder sentence at the start (REM01 removed, founder's addendum G09); a saved draft offers
+ * "Resume Review" instead of "Start Review". Every required answer
  * must be given before Finish (03.03); there is no "I don't know", including for the Care Admin
  * (13.04), who opens this with ?patientId= and is told whose answers they are entering.
  */
@@ -15,6 +16,7 @@ import { Body, Button, Callout, Screen, Title2, iOS } from '../../components/ui'
 import { QuestionBlock, StepActions, StepProgress } from '../../components/checkin/Step'
 import { MultiChoiceList, type Choice } from '../../components/checkin/ChoiceList'
 import { StatusView } from '../../components/checkin/StatusView'
+import { SafetyFooter } from '../../components/checkin/SafetyFooter'
 import { useTargetPatient } from '../../hooks/useTargetPatient'
 import { AUTO_ADVANCE_MS } from '../../lib/checkin/config'
 import { fetchRoute, loadDraft, saveDraft, submitReview } from '../../lib/review/api'
@@ -205,7 +207,7 @@ export default function MonthlyHealthReviewScreen() {
     content = (
       <StatusView icon="cloud-offline-outline" title={t('rev.SCREEN_REVIEW_TITLE')} body={t('rev.UI003')}>
         <Button onPress={() => { void send() }} fullWidth>{t('rev.UI004')}</Button>
-        <Callout color={iOS.secondaryLabel} style={styles.disclaimer}>{t('rev.SAF001')}</Callout>
+        <SafetyFooter />
       </StatusView>
     )
   } else if (phase.kind === 'intro') {
@@ -213,9 +215,8 @@ export default function MonthlyHealthReviewScreen() {
       <View style={styles.intro}>
         {eyebrow ? <Callout color={iOS.secondaryLabel}>{eyebrow}</Callout> : null}
         <Body color={iOS.label}>{t('rev.SCREEN_REVIEW_INTRO')}</Body>
-        <Callout color={iOS.secondaryLabel}>{t('rev.REM01')}</Callout>
         <View style={styles.introAction}>
-          <Button onPress={() => setPhase({ kind: 'questions' })} fullWidth>{t('rev.UI_START')}</Button>
+          <Button onPress={() => setPhase({ kind: 'questions' })} fullWidth>{t(draftId.current ? 'rev.UI_RESUME' : 'rev.UI_START')}</Button>
         </View>
       </View>
     )
