@@ -15,6 +15,7 @@ import { NotificationBell } from '../../components/notifications/NotificationBel
 import { cardDoses, doseState } from '../../lib/meds/doses'
 import { AlertFrame } from '../../components/home/AlertFrame'
 import { ArrangeHomeSheet } from '../../components/home/ArrangeHomeSheet'
+import { MobilityRecheck } from '../../components/home/MobilityRecheck'
 import { homeSectionOrder, toSavedOrder, type HomeSection } from '../../lib/homeSections'
 import type { Medication, MedicationLog } from '../../types/database'
 import { useAuthStore } from '../../stores/authStore'
@@ -441,6 +442,7 @@ export default function PatientDashboard() {
 
       <SOSSheet visible={sosOpen} onClose={() => setSosOpen(false)} patientId={patient?.id || ''} />
       <FallCheckModal visible={!!pendingAlert} onOkay={respondOk} onNeedHelp={respondNeedHelp} />
+      <MobilityRecheck paused={sosOpen || !!pendingAlert} />
     </>
   )
 }

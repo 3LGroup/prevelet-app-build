@@ -302,8 +302,8 @@ export const en: Record<string, string> = {
   'acct.dayToDay': 'Day to day',
   'acct.mobility': 'Getting around',
   'acct.mobilityQuestion': 'How do you usually get around?',
-  // Founder's onboarding copy, 17 Nov 2026. 'wheelchair' is the stored code for
-  // "I need assistance getting around" (kept so earlier answers stay valid).
+  // Founder's addendum A1, item 13 (6 Dec 2026): four choices. The old "I need assistance getting
+  // around" answers are stored as 'assisted_legacy' and asked again (components/home/MobilityRecheck).
   'acct.mobility_walks': 'I walk without assistance',
   'acct.mobility_walking_aid': 'I use a walking aid',
   'acct.mobility_wheelchair': 'I use a wheelchair',
