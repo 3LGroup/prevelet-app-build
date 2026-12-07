@@ -10,6 +10,8 @@ web-build/
 expo-env.d.ts
 
 # Native
+android-builds/
+google-services.json
 .kotlin/
 *.orig.*
 *.jks

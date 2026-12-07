@@ -1,0 +1,48 @@
+# Android smoke test (Maestro), run by .github/workflows/android.yml on an emulator.
+# Opens the app, signs in with each demo account and takes a screenshot of every
+# main screen. It proves the Android build starts, signs in against the real
+# backend and draws its screens; it does not test Bluetooth (no band on an emulator).
+appId: com.threelines.prevelet
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Caregiver"
+    timeout: 90000
+- takeScreenshot: 01-sign-in
+
+# Individual
+- tapOn: "Individual"
+- extendedWaitUntil:
+    notVisible: "Caregiver"
+    timeout: 60000
+- tapOn: { text: "Allow", optional: true }
+- tapOn: { text: "Allow", optional: true }
+- waitForAnimationToEnd: { timeout: 10000 }
+- takeScreenshot: 02-individual-home
+- scroll
+- takeScreenshot: 03-individual-home-scrolled
+- tapOn: { text: "Records", optional: true }
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: 04-individual-records
+- tapOn: { text: "Profile", optional: true }
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: 05-individual-profile
+
+# Caregiver
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Caregiver"
+    timeout: 90000
+- tapOn: "Caregiver"
+- extendedWaitUntil:
+    notVisible: "Individual"
+    timeout: 60000
+- tapOn: { text: "Allow", optional: true }
+- tapOn: { text: "Allow", optional: true }
+- waitForAnimationToEnd: { timeout: 10000 }
+- takeScreenshot: 06-caregiver-home
+- tapOn: { text: "Notifications", optional: true }
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: 07-caregiver-notifications

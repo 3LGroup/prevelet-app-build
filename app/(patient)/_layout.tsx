@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react'
 import { AppState, StyleSheet, Platform, Image } from 'react-native'
 import { Tabs } from 'expo-router'
-import { NativeTabs, Icon, Label, Badge } from 'expo-router/unstable-native-tabs'
+import { NativeTabs, Icon, Label, Badge, VectorIcon } from 'expo-router/unstable-native-tabs'
 import { IS_RTL } from '../../lib/locale'
 import { ARABIC_FACE } from '../../lib/arabicType'
 import { Ionicons } from '@expo/vector-icons'
@@ -128,11 +128,11 @@ function PatientNativeTabs() {
           sits in the centre and wears the Prevelet mark — never a generic
           house. Insights, Medications and Tasks live inside Home, not here. */}
       <NativeTabs.Trigger name="records">
-        <Icon sf={{ default: 'folder', selected: 'folder.fill' }} />
+        <Icon sf={{ default: 'folder', selected: 'folder.fill' }} androidSrc={{ default: <VectorIcon family={Ionicons} name="folder-outline" />, selected: <VectorIcon family={Ionicons} name="folder" /> }} />
         <Label>{t('ind.tabRecords')}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="reminders">
-        <Icon sf={{ default: 'bell', selected: 'bell.fill' }} />
+        <Icon sf={{ default: 'bell', selected: 'bell.fill' }} androidSrc={{ default: <VectorIcon family={Ionicons} name="notifications-outline" />, selected: <VectorIcon family={Ionicons} name="notifications" /> }} />
         <Label>{t('ind.tabReminders')}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="index">
@@ -142,12 +142,12 @@ function PatientNativeTabs() {
       {/* Dementia / cognitive-impairment patients aren't asked to check in,
           so the tab disappears for them. */}
       <NativeTabs.Trigger name="checkin" hidden={skipCheckin}>
-        <Icon sf={{ default: 'checklist', selected: 'checklist.checked' }} />
+        <Icon sf={{ default: 'checklist', selected: 'checklist.checked' }} androidSrc={{ default: <VectorIcon family={Ionicons} name="clipboard-outline" />, selected: <VectorIcon family={Ionicons} name="clipboard" /> }} />
         <Label>{t('tab_checkin')}</Label>
         {reviewDot ? <Badge /> : null}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
-        <Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} />
+        <Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} androidSrc={{ default: <VectorIcon family={Ionicons} name="person-outline" />, selected: <VectorIcon family={Ionicons} name="person" /> }} />
         <Label>{t('tab_profile')}</Label>
       </NativeTabs.Trigger>
     </NativeTabs>

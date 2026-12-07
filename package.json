@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "scripts": {
     "release:ios": "node scripts/release-ios.mjs",
+    "release:android": "node scripts/release-ios.mjs --android",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",

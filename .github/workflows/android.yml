@@ -1,0 +1,202 @@
+# Prevelet Android pipeline: Expo prebuild ▸ Gradle release build (APK + AAB) ▸ smoke test
+# on an Android emulator (Maestro: sign in with the demo accounts, screenshot each main screen).
+#
+# Started by hand like the iOS build (npm run release:android, or Actions ▸ Run workflow).
+# Runs on Linux, so it needs no Mac minutes.
+#
+# Optional secrets (Settings ▸ Secrets and variables ▸ Actions). Without them the build
+# still works and is tested, but is signed with the debug key, which Google Play refuses:
+#   ANDROID_KEYSTORE_BASE64     the Play upload key (.jks or .p12), base64
+#   ANDROID_KEYSTORE_PASSWORD   its store password
+#   ANDROID_KEY_ALIAS           the key's alias
+#   ANDROID_KEY_PASSWORD        the key's password
+#   GOOGLE_SERVICES_JSON        Firebase's google-services.json for com.threelines.prevelet
+#                               (push notifications on Android; app.config.js picks it up)
+#
+# versionCode = 100 + run number on the build copy (Play needs it to grow every upload).
+
+name: Prevelet Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      smoke_test:
+        description: Run the emulator smoke test
+        type: boolean
+        default: true
+
+concurrency:
+  group: prevelet-android
+  cancel-in-progress: false
+
+env:
+  ANDROID_PACKAGE: com.threelines.prevelet
+  # Client-shipped values (the same as the iOS workflow and eas.json), not secrets.
+  EXPO_PUBLIC_SUPABASE_URL: https://vivora-db.3lines.com.sa
+  EXPO_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk0MTIzMTM2LCJleHAiOjIxMDk0ODMxMzZ9.3VIQ_OmMompx5ex1m_5RhlOL1YhtONoXC3zxlQWfgTY
+
+jobs:
+  build:
+    name: Build APK and AAB
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      version_code: ${{ steps.version.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Install JS dependencies
+        run: npm ci || npm install
+
+      - name: Firebase config (push), when the secret exists
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+            echo "google-services.json written: Android push is on"
+          else
+            echo "::warning::No GOOGLE_SERVICES_JSON secret: this build gets no push token on Android"
+          fi
+
+      - name: Expo prebuild (generate android/)
+        run: npx expo prebuild -p android --no-install
+
+      - name: Set versionCode
+        id: version
+        run: |
+          CODE=$((100 + ${{ github.run_number }}))
+          sed -i -E "s/versionCode [0-9]+/versionCode $CODE/" android/app/build.gradle
+          grep -n "versionCode\|applicationId" android/app/build.gradle
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Upload key signing, when the secrets exist
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ]; then
+            echo "::warning::No upload key: signed with the debug key (fine for testing, refused by Google Play)"
+            exit 0
+          fi
+          echo "$KS_B64" | base64 --decode > "$RUNNER_TEMP/upload.keystore"
+          {
+            echo "PREVELET_UPLOAD_STORE_FILE=$RUNNER_TEMP/upload.keystore"
+            echo "PREVELET_UPLOAD_STORE_PASSWORD=$KS_PASS"
+            echo "PREVELET_UPLOAD_KEY_ALIAS=$KEY_ALIAS"
+            echo "PREVELET_UPLOAD_KEY_PASSWORD=$KEY_PASS"
+          } >> "$GITHUB_ENV"
+          cat >> android/app/build.gradle <<'GRADLE'
+
+          // Prevelet: sign release builds with the Play upload key (written by the Android workflow).
+          android {
+              signingConfigs {
+                  upload {
+                      storeFile file(System.getenv("PREVELET_UPLOAD_STORE_FILE"))
+                      storePassword System.getenv("PREVELET_UPLOAD_STORE_PASSWORD")
+                      keyAlias System.getenv("PREVELET_UPLOAD_KEY_ALIAS")
+                      keyPassword System.getenv("PREVELET_UPLOAD_KEY_PASSWORD")
+                  }
+              }
+              buildTypes { release { signingConfig signingConfigs.upload } }
+          }
+          GRADLE
+          echo "Release builds are signed with the upload key"
+
+      - name: Gradle release build
+        working-directory: android
+        run: ./gradlew assembleRelease bundleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
+
+      - name: Collect outputs
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk "out/prevelet-${{ steps.version.outputs.code }}.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "out/prevelet-${{ steps.version.outputs.code }}.aab"
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prevelet-android
+          path: out/
+          retention-days: 14
+
+  smoke-test:
+    name: Smoke test on an emulator
+    needs: build
+    if: ${{ inputs.smoke_test }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with: { name: prevelet-android, path: out }
+
+      - name: Enable KVM (hardware acceleration for the emulator)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install Maestro
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Run the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            mkdir -p shots
+            adb install -r out/*.apk
+            cd shots && maestro test ../scripts/ci/android-smoke.yaml --format junit --output ../maestro-report.xml; echo $? > ../maestro-exit; cd ..
+            adb logcat -d > logcat.txt || true
+            grep -E "FATAL EXCEPTION|AndroidRuntime: |ReactNativeJS" logcat.txt | head -200 > logcat-app.txt || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prevelet-android-smoke
+          path: |
+            shots/
+            maestro-report.xml
+            logcat-app.txt
+            logcat.txt
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Result
+        run: |
+          if grep -A2 "FATAL EXCEPTION" logcat.txt 2>/dev/null | grep -q "Process: $ANDROID_PACKAGE"; then echo "::error::The app crashed (see logcat-app.txt)"; exit 1; fi
+          test "$(cat maestro-exit 2>/dev/null)" = "0" || { echo "::error::The smoke test failed (see the screenshots and maestro-report.xml)"; exit 1; }
+          echo "Smoke test passed"

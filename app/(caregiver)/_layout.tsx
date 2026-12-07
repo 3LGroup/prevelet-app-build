@@ -1,7 +1,7 @@
 import React from 'react'
 import { StyleSheet, Platform, Image } from 'react-native'
 import { Tabs } from 'expo-router'
-import { NativeTabs, Icon, Label } from 'expo-router/unstable-native-tabs'
+import { NativeTabs, Icon, Label, VectorIcon } from 'expo-router/unstable-native-tabs'
 import { IS_RTL } from '../../lib/locale'
 import { ARABIC_FACE } from '../../lib/arabicType'
 import { Ionicons } from '@expo/vector-icons'
@@ -96,7 +96,7 @@ function CaregiverNativeTabs() {
           records and check-ins live in their dashboard (app/patient/[id]);
           SOS and falls interrupt from the root UrgentAlertHost. */}
       <NativeTabs.Trigger name="notifications">
-        <Icon sf={{ default: 'bell', selected: 'bell.fill' }} />
+        <Icon sf={{ default: 'bell', selected: 'bell.fill' }} androidSrc={{ default: <VectorIcon family={Ionicons} name="notifications-outline" />, selected: <VectorIcon family={Ionicons} name="notifications" /> }} />
         <Label>{t('cgd.tabNotifications')}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="index">
@@ -104,7 +104,7 @@ function CaregiverNativeTabs() {
         <Label>{t('tab_home')}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
-        <Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} />
+        <Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} androidSrc={{ default: <VectorIcon family={Ionicons} name="person-circle-outline" />, selected: <VectorIcon family={Ionicons} name="person-circle" /> }} />
         <Label>{t('tab_profile')}</Label>
       </NativeTabs.Trigger>
     </NativeTabs>
