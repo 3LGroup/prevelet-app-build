@@ -15,7 +15,7 @@ import { Linking, Platform } from 'react-native'
 import * as Notifications from 'expo-notifications'
 import { notificationService } from '../../services/notifications'
 import { useSettingsStore, type SleepAlarm } from '../../stores/settingsStore'
-import { alarmKitAvailable, requestAlarmAuthorization, scheduleAlarmKit, cancelAlarmKit } from '../../modules/prevelet-alarm'
+import { alarmKitAvailable, requestAlarmAuthorization, scheduleAlarmKit, cancelAlarmKit, clockAlarmAvailable, openClockAlarm } from '../../modules/prevelet-alarm'
 import { t } from '../i18n'
 
 export const ALARM_ID = 'sleep:alarm'
@@ -55,6 +55,10 @@ function nextDate(hour: number, minute: number): Date {
 export async function setWakeAlarm(hour: number, minute: number, repeats: boolean): Promise<AlarmResult> {
   const support = alarmSupport()
   if (support === 'none') return 'unsupported'
+  // Android: the Clock app keeps the alarm; opening it again for the same time would add
+  // a second one, so a Save that didn't change the time leaves it alone.
+  const prev = useSettingsStore.getState().sleepAlarm
+  if (support === 'clock' && prev?.kind === 'clock' && prev.hour === hour && prev.minute === minute) return 'set'
   await cancelWakeAlarm()
   const store = useSettingsStore.getState()
   try {
@@ -66,11 +70,16 @@ export async function setWakeAlarm(hour: number, minute: number, repeats: boolea
       return 'set'
     }
     if (support === 'clock') {
-      await Linking.sendIntent('android.intent.action.SET_ALARM', [
-        { key: 'android.intent.extra.alarm.HOUR', value: hour },
-        { key: 'android.intent.extra.alarm.MINUTES', value: minute },
-        { key: 'android.intent.extra.alarm.MESSAGE', value: t('ind.sleepAlarmTitle') },
-      ])
+      if (clockAlarmAvailable()) {
+        // The native module sends the hour and minutes as Int, which the Clock app needs.
+        await openClockAlarm(hour, minute, t('ind.sleepAlarmTitle'), repeats)
+      } else {
+        // A build without the module. RN would send the time as Double, which the Clock
+        // app ignores, so it opens with the message only and the person picks the time.
+        await Linking.sendIntent('android.intent.action.SET_ALARM', [
+          { key: 'android.intent.extra.alarm.MESSAGE', value: t('ind.sleepAlarmTitle') },
+        ])
+      }
       // The Clock app owns it from here; we only remember what was asked.
       store.setSleepAlarm({ hour, minute, repeats, kind: 'clock' })
       return 'set'

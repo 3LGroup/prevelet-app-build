@@ -7,6 +7,7 @@ import { Button } from '../ui/button'
 import { KSA_INSURERS } from '../../constants/insurance'
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
+import { AndroidKeyboard } from '../ui/AndroidSafe'
 
 /** Insurer names in the app language; the stored slug never changes. */
 function insurerName(slug: string, fallback: string): string {
@@ -43,6 +44,7 @@ export function InsurancePicker({ visible, provider, other, onCancel, onSave }: 
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel}>
+      <AndroidKeyboard>
       <View style={styles.scrim}>
         <View style={styles.sheet}>
           <View style={styles.header}>
@@ -90,6 +92,7 @@ export function InsurancePicker({ visible, provider, other, onCancel, onSave }: 
           </View>
         </View>
       </View>
+      </AndroidKeyboard>
     </Modal>
   )
 }

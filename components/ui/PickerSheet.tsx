@@ -11,6 +11,7 @@ import { AppText } from './Text'
 import { iOS } from './ios'
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
+import { SheetSafeArea } from './AndroidSafe'
 
 export interface PickerItem {
   key: string
@@ -56,6 +57,7 @@ export function PickerSheet({ visible, title, items, onPick, onClose, searchPlac
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close} transparent={Platform.OS === 'web'}>
+      <SheetSafeArea color={iOS.sheet}>
       <View style={[styles.sheet, Platform.OS === 'web' && { marginTop: 'auto', maxHeight: '85%' }]}>
         <View style={styles.grabber} />
         <View style={styles.head}>
@@ -109,6 +111,7 @@ export function PickerSheet({ visible, title, items, onPick, onClose, searchPlac
           )}
         />
       </View>
+      </SheetSafeArea>
     </Modal>
   )
 }

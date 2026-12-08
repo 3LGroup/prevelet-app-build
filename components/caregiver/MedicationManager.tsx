@@ -14,6 +14,7 @@ import { theme } from '../../lib/theme'
 import type { Medication, MedicationFrequency } from '../../types/database'
 import { t as tr, fmtClock, fmtDate } from '../../lib/i18n'
 import { currentActor } from '../../lib/actor'
+import { SheetSafeArea } from '../ui/AndroidSafe'
 
 interface MedicationManagerProps {
   patientId: string
@@ -365,6 +366,7 @@ export function MedicationManager({ patientId, medications, onUpdate }: Medicati
 
       {/* Add/Edit Sheet */}
       <Modal visible={showAddDialog} animationType="slide" onRequestClose={closeDialog}>
+        <SheetSafeArea color={iOS.groupedBg}>
         <SafeAreaView style={styles.fullScreen}>
           <View style={styles.navBar}>
             <Pressable onPress={closeDialog} hitSlop={10} style={styles.navBtn}
@@ -489,6 +491,7 @@ export function MedicationManager({ patientId, medications, onUpdate }: Medicati
             </View>
           </ScrollView>
         </SafeAreaView>
+        </SheetSafeArea>
       </Modal>
 
       <PickerSheet

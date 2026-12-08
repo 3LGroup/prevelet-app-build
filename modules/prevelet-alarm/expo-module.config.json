@@ -1,6 +1,9 @@
 {
-  "platforms": ["apple"],
+  "platforms": ["apple", "android"],
   "apple": {
     "modules": ["PreveletAlarmModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.preveletalarm.PreveletAlarmModule"]
   }
 }

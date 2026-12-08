@@ -12,6 +12,7 @@ import { BRAND, TOUCH } from '../../constants/design'
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
 import { HOME_SECTIONS, moveSection, type HomeSection } from '../../lib/homeSections'
+import { SheetSafeArea } from '../ui/AndroidSafe'
 
 export const SECTION_LABEL: Record<HomeSection, string> = {
   meds: 'ind.secMeds', tasks: 'ind.secTasks', activity: 'ind.vitalActivity', sleep: 'ind.vitalSleep',
@@ -32,6 +33,7 @@ export function ArrangeHomeSheet({ visible, order, onClose, onSave }: {
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose} transparent={Platform.OS === 'web'}>
+      <SheetSafeArea color={iOS.sheet}>
       <View style={[styles.sheet, Platform.OS === 'web' && { marginTop: 'auto', maxHeight: '85%' }]}>
         <View style={styles.grabber} />
         <Title2 style={{ marginTop: 16 }} accessibilityRole="header">{t('ind.arrangeTitle')}</Title2>
@@ -74,6 +76,7 @@ export function ArrangeHomeSheet({ visible, order, onClose, onSave }: {
           <Button fullWidth variant="plain" onPress={onClose}>{t('cancel')}</Button>
         </View>
       </View>
+      </SheetSafeArea>
     </Modal>
   )
 }

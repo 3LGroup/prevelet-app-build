@@ -16,6 +16,8 @@
 import { NOTIFICATION_COPY } from '../../supabase/functions/_shared/notificationCopy'
 
 const APP: Record<string, string> = {
+  // Sleep Planner on Android: an earlier alarm left in the Clock app.
+  'ind.sleepClockOld': 'إذا كان المنبه السابق لا يزال في تطبيق الساعة في هاتفك، فاحذفيه من هناك.',
   // V1 spec 3.3 Daily Check in Review, said to the Individual.
   'ci.lowPattern4': 'أشرت خلال أربعة أيام من هذا الأسبوع إلى أنك لم تكوني بأفضل حال أو أن مستوى طاقتك كان منخفضا.',
   'ci.lowPattern5': 'أشرت خلال خمسة أيام من هذا الأسبوع إلى أنك لم تكوني بأفضل حال أو أن مستوى طاقتك كان منخفضا.',

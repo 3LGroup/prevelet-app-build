@@ -25,6 +25,7 @@ import { currentActor } from '../../lib/actor'
 import { SYSTEM, TOUCH } from '../../constants/design'
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
+import { SheetSafeArea } from '../ui/AndroidSafe'
 
 type Caregiver = { caregiver_id: string; name: string | null }
 type Phase = 'choose' | 'sending' | 'sent' | 'cancelled' | 'failed'
@@ -135,6 +136,7 @@ export function SOSSheet({ visible, onClose, patientId }: { visible: boolean; on
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose} transparent={Platform.OS === 'web'}>
+      <SheetSafeArea color={iOS.sheet}>
       <View style={styles.wrap}>
         <View style={styles.sheet}>
           <View style={styles.grabber} />
@@ -202,6 +204,7 @@ export function SOSSheet({ visible, onClose, patientId }: { visible: boolean; on
           </ScrollView>
         </View>
       </View>
+      </SheetSafeArea>
     </Modal>
   )
 }

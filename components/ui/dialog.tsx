@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
 import { RTL_TEXT } from '../../lib/direction'
+import { AndroidKeyboard } from './AndroidSafe'
 
 export interface DialogProps {
   open: boolean
@@ -23,6 +24,7 @@ export function Dialog({ open, onClose, children, className }: DialogProps) {
       animationType="fade"
       onRequestClose={onClose}
     >
+      <AndroidKeyboard>
       <Pressable
         className="flex-1 justify-center items-center p-4"
         style={{ backgroundColor: theme.surface.scrim }}
@@ -38,6 +40,7 @@ export function Dialog({ open, onClose, children, className }: DialogProps) {
           {children}
         </Pressable>
       </Pressable>
+      </AndroidKeyboard>
     </Modal>
   )
 }
@@ -142,6 +145,7 @@ export function FullScreenDialog({ open, onClose, title, children }: FullScreenD
           SafeAreaView below reads zero insets. */}
       <SafeAreaProvider>
       <SafeAreaView className="flex-1 bg-background dark:bg-dark-bg">
+      <AndroidKeyboard>
         <View className="flex-row items-center justify-between p-4 border-b border-border dark:border-dark-border bg-card dark:bg-dark-card">
           <Pressable
             onPress={onClose}
@@ -159,6 +163,7 @@ export function FullScreenDialog({ open, onClose, title, children }: FullScreenD
         <ScrollView className="flex-1">
           {children}
         </ScrollView>
+      </AndroidKeyboard>
       </SafeAreaView>
       </SafeAreaProvider>
     </Modal>

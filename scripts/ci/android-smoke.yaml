@@ -18,6 +18,11 @@ appId: com.threelines.prevelet
     visible: "Try a demo account"
     timeout: 30000
 - takeScreenshot: 01-sign-in
+# The keyboard must not cover the form (edge-to-edge: the app raises it, not Android).
+- tapOn: { text: "you@example.com", optional: true }
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: 01b-keyboard
+- hideKeyboard
 
 # Individual
 - tapOn: "Try a demo account"
@@ -60,3 +65,29 @@ appId: com.threelines.prevelet
 - tapOn: { text: "Notifications", optional: true }
 - waitForAnimationToEnd: { timeout: 5000 }
 - takeScreenshot: 07-caregiver-notifications
+
+# Arabic: the language is chosen on Welcome (the app restarts in it), and the tab bar
+# keeps the English order (founder, 18 Nov 2026). The screenshot shows the order.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "I already have an account"
+    timeout: 90000
+- tapOn: "العربية"
+- extendedWaitUntil:
+    visible: "لدي حساب بالفعل"
+    timeout: 90000
+- takeScreenshot: 08-arabic-welcome
+- tapOn: "لدي حساب بالفعل"
+- extendedWaitUntil:
+    visible: "تجربة حساب تجريبي"
+    timeout: 30000
+- tapOn: "تجربة حساب تجريبي"
+- tapOn: "حساب تجريبي: مستخدم فردي"
+- extendedWaitUntil:
+    notVisible: "تجربة حساب تجريبي"
+    timeout: 60000
+- tapOn: { text: "Allow", optional: true }
+- tapOn: { text: "Allow", optional: true }
+- waitForAnimationToEnd: { timeout: 10000 }
+- takeScreenshot: 09-arabic-home

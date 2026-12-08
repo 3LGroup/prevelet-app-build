@@ -18,7 +18,7 @@
 # com.threelines.prevelet is unusable: its deleted app record burned it forever.)
 # (The bundle id itself is already registered: 65Q54BJV99. The original
 
-name: Prevelet TestFlight
+name: Prevelet TestFlight (build copy)
 
 # Runs only when started by hand (Actions ▸ Prevelet TestFlight ▸ Run workflow, or the
 # API), never on every push (17 Nov 2026). Each build uses about 17 macOS minutes, which

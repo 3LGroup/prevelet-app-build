@@ -53,7 +53,8 @@ function askPhotoSource(hasPhoto: boolean): Promise<PhotoChoice> {
         { text: t('acct.photoTake'), onPress: () => resolve('camera') },
         { text: t('acct.photoChoose'), onPress: () => resolve('library') },
         ...(hasPhoto ? [{ text: t('acct.photoRemove'), style: 'destructive' as const, onPress: () => resolve('remove') }] : []),
-        { text: t('acct.cancel'), style: 'cancel' as const, onPress: () => resolve(null) },
+        // Android shows at most 3 buttons; with Remove there, Back or a tap outside cancels.
+        ...(Platform.OS === 'android' && hasPhoto ? [] : [{ text: t('acct.cancel'), style: 'cancel' as const, onPress: () => resolve(null) }]),
       ],
       { cancelable: true, onDismiss: () => resolve(null) },
     )

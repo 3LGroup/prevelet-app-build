@@ -29,6 +29,7 @@ import { t, fmtWhen } from '../../lib/i18n'
 import type { BraceletReading } from '../../types/database'
 import { ESTIMATED_VITALS, VITAL_ICON, VITAL_KEYS, VITAL_LABEL, type VitalKey } from './vitalTiles'
 import { homeVitals, toSaved, HOME_VITALS_MAX } from '../../lib/homeVitals'
+import { SheetSafeArea } from '../ui/AndroidSafe'
 
 const LABEL = VITAL_LABEL
 const ICON = VITAL_ICON
@@ -208,6 +209,7 @@ export function CustomizeSheet({ visible, hidden, glucoseOnHome, onClose, onSave
   }
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose} transparent={Platform.OS === 'web'}>
+      <SheetSafeArea color={iOS.sheet}>
       <View style={[styles.sheet, Platform.OS === 'web' && { marginTop: 'auto', maxHeight: '85%' }]}>
         <View style={styles.grabber} />
         <Title2 style={{ marginTop: 16 }}>{t('ind.customizeTitle')}</Title2>
@@ -231,6 +233,7 @@ export function CustomizeSheet({ visible, hidden, glucoseOnHome, onClose, onSave
           <Button fullWidth variant="plain" onPress={onClose}>{t('cancel')}</Button>
         </View>
       </View>
+      </SheetSafeArea>
     </Modal>
   )
 }

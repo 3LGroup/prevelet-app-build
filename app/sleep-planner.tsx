@@ -22,7 +22,7 @@ import { useSettingsStore } from '../stores/settingsStore'
 import { supabase } from '../lib/supabase'
 import { theme } from '../lib/theme'
 import { TOUCH } from '../constants/design'
-import { t, fmtTime } from '../lib/i18n'
+import { t, tg, fmtTime } from '../lib/i18n'
 import { bedtimesFor, wakeTimesFrom, nextAt, parseHHMM, toHHMM, timeInBed } from '../lib/sleep/cycles'
 import { fmtSleep } from '../lib/sleep/format'
 import {
@@ -118,11 +118,14 @@ export default function SleepPlannerScreen() {
     if (error) { setBusy(false); setNote(t('ind.sleepSaveFailed')); return }
     const notes: string[] = []
     if (support !== 'none' && !forOther) {
+      // Android's Clock app keeps an alarm we set there; the app can't remove it.
+      const oldClock = alarm?.kind === 'clock' && (!enable || alarm.hour !== wake.h || alarm.minute !== wake.m)
       if (enable) {
         const r = await setWakeAlarm(wake.h, wake.m, true)
         if (r === 'denied') notes.push(t('ind.sleepAlarmDenied'))
         else if (r === 'failed') notes.push(t('ind.sleepAlarmFailed'))
       } else if (alarm) await cancelWakeAlarm()
+      if (oldClock) notes.push(tg('ind.sleepClockOld', undefined, patient?.gender))
       if (remind) {
         const r = await setBedtimeReminder(bed.h, bed.m)
         if (r === 'denied') notes.push(t('ind.sleepAlarmDenied'))

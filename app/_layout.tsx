@@ -17,6 +17,8 @@ import { Stack } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { useEffect } from 'react'
 import { View, ActivityIndicator, Text, TextInput, Platform } from 'react-native'
+import { StatusBar } from 'expo-status-bar'
+import { AndroidKeyboard } from '../components/ui/AndroidSafe'
 import { vars } from 'nativewind'
 import { theme } from '../lib/theme'
 import { tailwindVars, applyWebRootVars } from '../theme/tailwind'
@@ -167,6 +169,9 @@ function RootLayoutNav() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? PreveletDarkTheme : PreveletLightTheme}>
       <View style={[{ flex: 1 }, THEME_VARS]} className={highContrast ? 'bg-white' : undefined}>
+        {/* Android draws edge-to-edge, so its window no longer shrinks for the keyboard:
+            this does it for every screen (iOS adjusts its scroll views itself). */}
+        <AndroidKeyboard>
         <AuthGuard>
           <Stack>
             <Stack.Screen name="(auth)" options={{ headerShown: false }} />
@@ -217,6 +222,10 @@ function RootLayoutNav() {
           {/* Urgent caregiver alerts (falls, SOS) reach every screen. */}
           <UrgentAlertHost />
         </AuthGuard>
+        </AndroidKeyboard>
+        {/* Android: dark status-bar icons on the light screens. Without this they stay
+            white after the launch intro (its own StatusBar) and the clock is unreadable. */}
+        {Platform.OS === 'android' ? <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} /> : null}
         {/* Opening transition, once per cold start, over everything but the
             urgent-alert Modal. */}
         <LaunchIntro />

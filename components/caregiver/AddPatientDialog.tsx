@@ -66,7 +66,7 @@ export function AddPatientDialog({ open, onClose, onPatientAdded, onConnected }:
 
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={handleClose}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
       <Pressable style={styles.scrim} onPress={handleClose}>
         <Pressable style={[styles.sheet, { width: sheetWidth }]} onPress={(e) => e.stopPropagation()}>
           {/* Header */}

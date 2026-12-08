@@ -10,6 +10,7 @@ import type { Task, TaskType, TaskStatus } from '../../types/database'
 import { inTaskList, taskDetail, taskFields, taskName } from '../../lib/taskName'
 import { t as tr, fmtWhen } from '../../lib/i18n'
 import { TaskFormFields } from '../patient/TaskFormFields'
+import { SheetSafeArea } from '../ui/AndroidSafe'
 
 interface TaskManagerProps {
   patientId: string
@@ -329,6 +330,7 @@ export function TaskManager({ patientId, tasks, onUpdate, canEdit = true }: Task
 
       {/* Add Task Sheet */}
       <Modal visible={showAddDialog} animationType="slide" onRequestClose={closeDialog}>
+        <SheetSafeArea color={iOS.groupedBg}>
         <SafeAreaView style={styles.fullScreen}>
           <View style={styles.navBar}>
             <Pressable onPress={closeDialog} hitSlop={10} style={styles.navBtn}
@@ -353,6 +355,7 @@ export function TaskManager({ patientId, tasks, onUpdate, canEdit = true }: Task
             onSave={handleSave}
           />
         </SafeAreaView>
+        </SheetSafeArea>
       </Modal>
     </View>
   )

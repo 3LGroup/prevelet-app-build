@@ -29,7 +29,8 @@ export function BarButton({
       {label ? (
         // iOS 26 draws the glass circle round the bar button itself; elsewhere
         // the initial gets its own tinted disc, or it reads as a stray letter.
-        <View style={Platform.OS === 'ios' ? null : styles.disc}>
+        // A word ("Cancel", "Edit") stays plain text: it doesn't fit the disc.
+        <View style={Platform.OS === 'ios' || label.length > 2 ? null : styles.disc}>
           <AppText weight="600" style={{ fontSize: 17, color: Platform.OS === 'ios' ? theme.text.primary : theme.brand.tintText }}>{label}</AppText>
         </View>
       ) : symbol && Platform.OS === 'ios' ? (

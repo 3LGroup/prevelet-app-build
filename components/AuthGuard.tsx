@@ -186,7 +186,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
           const { data: pr } = pt?.profile_id
             ? await supabase.from('profiles').select('phone').eq('id', pt.profile_id).maybeSingle()
             : { data: null }
-          const phone = (pr as any)?.phone?.replace(/[^d+]/g, '')
+          const phone = (pr as any)?.phone?.replace(/[^\d+]/g, '')
           if (phone) Linking.openURL(`tel:${phone}`).catch(() => {})
           else router.navigate('/(caregiver)/notifications?view=alerts' as any)
           return

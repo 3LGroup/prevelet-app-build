@@ -124,7 +124,8 @@ export function chooseSource(opts: {
       { text: opts.library, onPress: () => resolve('library') },
     ]
     if (opts.files) buttons.push({ text: opts.files, onPress: () => resolve('files') })
-    buttons.push({ text: opts.cancel, style: 'cancel', onPress: () => resolve(null) })
+    // Android shows at most 3 buttons; with Files there, Back or a tap outside cancels.
+    if (Platform.OS !== 'android' || buttons.length < 3) buttons.push({ text: opts.cancel, style: 'cancel', onPress: () => resolve(null) })
     Alert.alert(opts.title, undefined, buttons, { cancelable: true, onDismiss: () => resolve(null) })
   })
 }
@@ -204,6 +205,17 @@ export async function openStored(path: string): Promise<boolean> {
   if (!url) return false
   try {
     if (Platform.OS === 'web') { window.open(url, '_blank', 'noopener'); return true }
+    if (Platform.OS === 'android' && /\.pdf$/i.test(path)) {
+      // Chrome on Android downloads a PDF instead of showing it, so save it to the
+      // cache and hand it to the phone's PDF viewer ("Open with").
+      const { File, Paths } = require('expo-file-system') as typeof import('expo-file-system')
+      const Sharing = require('expo-sharing') as typeof import('expo-sharing')
+      const target = new File(Paths.cache, 'prevelet-record.pdf')
+      if (target.exists) target.delete()
+      const file = await File.downloadFileAsync(url, target)
+      await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf' })
+      return true
+    }
     await WebBrowser.openBrowserAsync(url)
     return true
   } catch {

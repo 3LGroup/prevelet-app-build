@@ -50,7 +50,9 @@ const ICON_FALLBACK: Record<string, keyof typeof Ionicons.glyphMap> = {
   'arrow.clockwise': 'refresh', 'trash': 'trash-outline', 'pencil': 'pencil',
   'bell': 'notifications-outline', 'phone.fill': 'call', 'heart.fill': 'heart',
   'checkmark.circle.fill': 'checkmark-circle', 'exclamationmark.circle.fill': 'alert-circle',
-  'pills.fill': 'medical',
+  'pills.fill': 'medical', 'applewatch': 'watch-outline', 'camera': 'camera-outline',
+  'envelope': 'mail-outline', 'list.bullet': 'list', 'location.fill': 'location',
+  'figure.run': 'walk', 'flag.fill': 'flag',
 }
 
 export interface ButtonProps {

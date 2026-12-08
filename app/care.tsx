@@ -31,6 +31,7 @@ import { BRAND, PLAIN, SHADOW, tintAlpha } from '../constants/design'
 import { theme } from '../lib/theme'
 import { t } from '../lib/i18n'
 import { ForwardArrow, ForwardChevron } from '../components/ui/DirectionalIcon'
+import { SheetSafeArea } from '../components/ui/AndroidSafe'
 
 // title / subtitle are translation keys, resolved at render.
 const ROWS: { icon: keyof typeof Ionicons.glyphMap; title: string; subtitle: string; href: string }[] = [
@@ -122,6 +123,7 @@ export default function CareScreen() {
       {/* A native page sheet on iOS (presentationStyle="pageSheet"). */}
       <Modal visible={open} animationType="slide" presentationStyle="pageSheet"
         onRequestClose={() => setOpen(false)} transparent={Platform.OS === 'web'}>
+        <SheetSafeArea color={theme.brand.canvas}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.sheetWrap}>
           <View style={styles.sheet}>
             <View style={styles.grabber} />
@@ -174,6 +176,7 @@ export default function CareScreen() {
             )}
           </View>
         </KeyboardAvoidingView>
+        </SheetSafeArea>
       </Modal>
     </Screen>
   )

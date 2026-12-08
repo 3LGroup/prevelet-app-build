@@ -11,6 +11,7 @@ import { TOUCH, tintAlpha } from '../../constants/design'
 import { theme } from '../../lib/theme'
 import type { Patient, PatientState } from '../../types/database'
 import { t } from '../../lib/i18n'
+import { AndroidKeyboard } from '../ui/AndroidSafe'
 
 interface AdmissionToggleProps {
   patient: Patient
@@ -189,6 +190,7 @@ export function AdmissionToggle({ patient, patientName, onUpdate }: AdmissionTog
 
       {/* Admission Modal */}
       <Modal visible={showModal} transparent animationType="fade" onRequestClose={closeModal}>
+        <AndroidKeyboard>
         <View style={styles.scrim}>
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>
@@ -253,6 +255,7 @@ export function AdmissionToggle({ patient, patientName, onUpdate }: AdmissionTog
             </View>
           </View>
         </View>
+        </AndroidKeyboard>
       </Modal>
     </>
   )
