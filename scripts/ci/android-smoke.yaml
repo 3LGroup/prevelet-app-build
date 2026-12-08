@@ -3,6 +3,7 @@
 # main screen. It proves the Android build starts, signs in against the real
 # backend and draws its screens; it does not test Bluetooth (no band on an emulator).
 #
+# A fresh install opens on Welcome first ("I already have an account" leads to sign-in).
 # The demo buttons sit inside the collapsed "Try a demo account" row, and their
 # accessibility names are "Demo Individual" / "Demo Caregiver" (auth.demoA11y).
 appId: com.threelines.prevelet
@@ -10,8 +11,12 @@ appId: com.threelines.prevelet
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "Try a demo account"
+    visible: "I already have an account"
     timeout: 90000
+- tapOn: "I already have an account"
+- extendedWaitUntil:
+    visible: "Try a demo account"
+    timeout: 30000
 - takeScreenshot: 01-sign-in
 
 # Individual
@@ -37,8 +42,12 @@ appId: com.threelines.prevelet
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "Try a demo account"
+    visible: "I already have an account"
     timeout: 90000
+- tapOn: "I already have an account"
+- extendedWaitUntil:
+    visible: "Try a demo account"
+    timeout: 30000
 - tapOn: "Try a demo account"
 - tapOn: "Demo Caregiver"
 - extendedWaitUntil:
