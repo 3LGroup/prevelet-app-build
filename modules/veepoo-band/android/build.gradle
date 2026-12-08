@@ -1,0 +1,29 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.veepooband'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.veepooband"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+    consumerProguardFiles 'proguard-rules.pro'
+  }
+}
+
+// Veepoo's Android SDK (HBandSDK/Android_Ble_SDK, Apache-2.0) comes as .aar / .jar files that
+// scripts/ci/fetch-veepoo-android-sdk.sh puts in libs/ (never committed). A library module may
+// not bundle local .aar files, so this module only compiles against them; the app ships them
+// (app.plugin.js adds libs/ to the app's dependencies).
+dependencies {
+  compileOnly files('libs/vpprotocol-2.3.98.15.aar', 'libs/vpbluetooth-1.20.aar')
+  // What the SDK needs besides its own files (its README, "Necessary dependencies").
+  implementation 'no.nordicsemi.android:mcumgr-core:2.7.4'
+  implementation 'no.nordicsemi.android:mcumgr-ble:2.7.4'
+  implementation 'no.nordicsemi.android.support.v18:scanner:1.4.2'
+  implementation 'androidx.localbroadcastmanager:localbroadcastmanager:1.1.0'
+}

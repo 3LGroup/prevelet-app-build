@@ -67,6 +67,7 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      "./modules/veepoo-band/app.plugin.js",
       [
         "expo-camera",
         {

@@ -20,6 +20,7 @@
  */
 import { requireOptionalNativeModule } from 'expo-modules-core'
 import { fromSlots, type HistoryPoint } from '../../bands/history'
+import { ensureBluetoothPermission } from '../androidPermissions'
 
 export interface VeepooVitals {
   heartRate?: number | null
@@ -75,6 +76,12 @@ interface NativeVeepoo {
 
 const Native = requireOptionalNativeModule<NativeVeepoo>('VeepooBand')
 
+/** Android asks for Bluetooth at runtime before the SDK may scan; iOS asks by itself. */
+async function scanWithPermission(N: NativeVeepoo): Promise<void> {
+  if (!(await ensureBluetoothPermission())) throw new Error('permission_denied')
+  await N.startScan()
+}
+
 /** A VB10 links and verifies in a few seconds; a band that hasn't by then isn't a Veepoo band. */
 const CONNECT_TIMEOUT_MS = 20_000
 
@@ -103,7 +110,7 @@ export function bandLabel(d: { name?: string | null; mac?: string | null }): str
 }
 
 export const VeepooBand = {
-  /** True only in an iOS build with the Veepoo SDK linked. */
+  /** True in an iOS or Android build with the Veepoo SDK linked. */
   available: (): boolean => !!Native,
 
   /**
@@ -128,7 +135,7 @@ export const VeepooBand = {
         finish(() => resolve(d))
       })
       const timer = setTimeout(() => finish(() => reject(new Error('not_found'))), timeoutMs)
-      N.startScan().catch((e) => finish(() => reject(e)))
+      scanWithPermission(N).catch((e) => finish(() => reject(e)))
     })
   },
 
@@ -159,7 +166,7 @@ export const VeepooBand = {
         if (!settle) settle = setTimeout(finish, settleMs)
       })
       const timer = setTimeout(finish, timeoutMs)
-      N.startScan().catch(() => finish())
+      scanWithPermission(N).catch(() => finish())
     })
   },
 

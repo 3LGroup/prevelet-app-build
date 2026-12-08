@@ -77,6 +77,9 @@ jobs:
             echo "::warning::No GOOGLE_SERVICES_JSON secret: this build gets no push token on Android"
           fi
 
+      - name: Fetch Veepoo Android SDK (VB10 band, not kept in git)
+        run: bash scripts/ci/fetch-veepoo-android-sdk.sh
+
       - name: Expo prebuild (generate android/)
         run: npx expo prebuild -p android --no-install
 
@@ -179,7 +182,8 @@ jobs:
           script: |
             mkdir -p shots
             adb install -r out/*.apk
-            cd shots && maestro test ../scripts/ci/android-smoke.yaml --format junit --output ../maestro-report.xml; echo $? > ../maestro-exit; cd ..
+            cd shots && maestro test ../scripts/ci/android-smoke.yaml --format junit --output ../maestro-report.xml --test-output-dir ../maestro-out; echo $? > ../maestro-exit; cd ..
+            adb exec-out screencap -p > shots/99-last-screen.png || true
             adb logcat -d > logcat.txt || true
             grep -E "FATAL EXCEPTION|AndroidRuntime: |ReactNativeJS" logcat.txt | head -200 > logcat-app.txt || true
 
@@ -190,6 +194,7 @@ jobs:
           path: |
             shots/
             maestro-report.xml
+            maestro-out/
             logcat-app.txt
             logcat.txt
           retention-days: 14
