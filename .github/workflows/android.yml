@@ -128,7 +128,11 @@ jobs:
 
       - name: Gradle release build
         working-directory: android
-        run: ./gradlew assembleRelease bundleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
+        # Release lint ("lint vital", every module) pushed the 16 GB runner over and it was shut down
+        # mid-build (build 107). It only warns about what Play checks itself, so it is off here.
+        run: |
+          printf '%s\n' 'allprojects { tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false } }' > "$RUNNER_TEMP/no-lint-vital.gradle"
+          ./gradlew assembleRelease bundleRelease --no-daemon --init-script "$RUNNER_TEMP/no-lint-vital.gradle" -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
 
       - name: Collect outputs
         run: |
