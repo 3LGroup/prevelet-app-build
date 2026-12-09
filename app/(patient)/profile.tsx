@@ -193,8 +193,12 @@ export default function ProfileScreen() {
         </ListSection>
       )}
 
-      <ListSection style={[styles.gap, styles.bottom]}>
+      <ListSection style={styles.gap}>
         <Row label={t('acct.signOut')} icon="log-out-outline" iconColor={iOS.red} destructive accessory="none" onPress={signOutConfirmed} />
+      </ListSection>
+      {/* Play / App Store rule: delete the account from inside the app (8 Dec 2026). */}
+      <ListSection style={[styles.gap, styles.bottom]}>
+        <Row label={t('acct.deleteAccount')} icon="trash-outline" iconColor={iOS.red} destructive onPress={() => router.push('/delete-account' as Href)} />
       </ListSection>
 
       <AddPatientDialog

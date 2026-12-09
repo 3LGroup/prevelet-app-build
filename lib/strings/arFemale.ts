@@ -16,6 +16,11 @@
 import { NOTIFICATION_COPY } from '../../supabase/functions/_shared/notificationCopy'
 
 const APP: Record<string, string> = {
+  // Delete account (DRAFT wording), said to the Individual.
+  'acct.deleteItemCaring': 'وصولك إلى الأشخاص الذين تعتنين بهم',
+  'acct.deleteKeptCaring': 'تبقى سجلات الأشخاص الذين تعتنين بهم لديهم، بما في ذلك ما سجلته لهم باسمك.',
+  'acct.deleteConfirmTitle': 'هل تريدين حذف حسابك؟',
+  'acct.deleteFailed': 'تعذر حذف حسابك. تحققي من اتصالك وحاولي مرة أخرى.',
   // Sleep Planner on Android: an earlier alarm left in the Clock app.
   'ind.sleepClockOld': 'إذا كان المنبه السابق لا يزال في تطبيق الساعة في هاتفك، فاحذفيه من هناك.',
   // V1 spec 3.3 Daily Check in Review, said to the Individual.

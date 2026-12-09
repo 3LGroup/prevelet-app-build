@@ -44,6 +44,11 @@ export async function enqueueReadings(rows: Row[]): Promise<void> {
   await save([...queued, ...rows])
 }
 
+/** Forget everything queued (the account was deleted: there is nowhere to send it). */
+export async function clearReadingQueue(): Promise<void> {
+  await save([])
+}
+
 export async function queuedReadingCount(): Promise<number> {
   return (await load()).length
 }

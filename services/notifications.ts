@@ -66,6 +66,8 @@ class NotificationService {
       const res = await Notification.requestPermission()
       return res === 'granted'
     }
+    // Android 13+ shows the notification prompt only once the app has a channel, so it comes first.
+    await this.setupAndroidChannel().catch(() => {})
     const { status: existing } = await Notifications.getPermissionsAsync()
     let status = existing
     if (existing !== 'granted') {
@@ -98,7 +100,6 @@ class NotificationService {
     }
     const granted = await this.requestPermissions()
     if (!granted) return null
-    await this.setupAndroidChannel()
 
     try {
       const projectId =

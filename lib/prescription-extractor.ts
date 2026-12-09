@@ -18,16 +18,15 @@ interface ExtractionResult {
   rawText?: string // Include raw OCR text for debugging/manual review
 }
 
-// Request camera/library permissions
+// On a phone the scan uses the camera only, so only the camera is asked for. The photo library
+// needs no permission (the system picker), and Android blocks the storage permissions it would ask.
 export async function requestImagePermissions(): Promise<boolean> {
   if (Platform.OS === 'web') {
     return true // Web doesn't need explicit permissions
   }
 
-  const { status: cameraStatus } = await ImagePicker.requestCameraPermissionsAsync()
-  const { status: libraryStatus } = await ImagePicker.requestMediaLibraryPermissionsAsync()
-
-  return cameraStatus === 'granted' || libraryStatus === 'granted'
+  const { status } = await ImagePicker.requestCameraPermissionsAsync()
+  return status === 'granted'
 }
 
 // Pick image from camera or library

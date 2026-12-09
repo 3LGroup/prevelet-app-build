@@ -345,6 +345,19 @@ export default function SettingsScreen() {
         </ListSection>
       </View>
 
+      {/* Play / App Store rule: delete the account from inside the app (8 Dec 2026). */}
+      <View className="mt-7">
+        <ListSection>
+          <Row
+            label={t('acct.deleteAccount')}
+            icon="trash-outline"
+            iconColor={iOS.red}
+            destructive
+            onPress={() => router.push('/delete-account' as any)}
+          />
+        </ListSection>
+      </View>
+
       {/* Edit Profile Dialog */}
       <Dialog open={showEditProfile} onClose={() => setShowEditProfile(false)}>
         <DialogHeader onClose={() => setShowEditProfile(false)}>
