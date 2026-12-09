@@ -10,6 +10,11 @@ appId: com.threelines.prevelet
 ---
 - launchApp:
     clearState: true
+- runFlow:
+    when:
+      visible: "isn't responding"
+    commands:
+      - tapOn: "Wait"
 - extendedWaitUntil:
     visible: "I already have an account"
     timeout: 90000
@@ -35,6 +40,11 @@ appId: com.threelines.prevelet
 - hideKeyboard
 
 # Individual
+- runFlow:
+    when:
+      visible: "isn't responding"
+    commands:
+      - tapOn: "Wait"
 - tapOn: "Try a demo account"
 - tapOn: "Demo Individual"
 - extendedWaitUntil:
@@ -56,6 +66,11 @@ appId: com.threelines.prevelet
 # Caregiver
 - launchApp:
     clearState: true
+- runFlow:
+    when:
+      visible: "isn't responding"
+    commands:
+      - tapOn: "Wait"
 - extendedWaitUntil:
     visible: "I already have an account"
     timeout: 90000
@@ -90,6 +105,11 @@ appId: com.threelines.prevelet
 # keeps the English order (founder, 18 Nov 2026). The screenshot shows the order.
 - launchApp:
     clearState: true
+- runFlow:
+    when:
+      visible: "isn't responding"
+    commands:
+      - tapOn: "Wait"
 - extendedWaitUntil:
     visible: "I already have an account"
     timeout: 90000

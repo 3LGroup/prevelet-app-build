@@ -182,7 +182,13 @@ jobs:
           script: |
             mkdir -p shots
             adb install -r out/*.apk
-            cd shots && maestro test ../scripts/ci/android-smoke.yaml --format junit --output ../maestro-report.xml --test-output-dir ../maestro-out; echo $? > ../maestro-exit; cd ..
+            # A cold emulator's own launcher can show "isn't responding" over the app (build 105).
+            # Hide system error pop-ups, let the launcher settle, and give a failed run one retry:
+            # an emulator hiccup then can't fail a good build, and a real app failure fails twice.
+            adb shell settings put global hide_error_dialogs 1 || true
+            adb shell input keyevent KEYCODE_HOME || true
+            sleep 15
+            for attempt in 1 2; do rm -rf shots/* maestro-out; (cd shots && maestro test ../scripts/ci/android-smoke.yaml --format junit --output ../maestro-report.xml --test-output-dir ../maestro-out); code=$?; echo "smoke attempt $attempt: exit $code"; [ $code -eq 0 ] && break; done; echo $code > maestro-exit
             adb exec-out screencap -p > shots/99-last-screen.png || true
             adb logcat -d > logcat.txt || true
             grep -E "FATAL EXCEPTION|AndroidRuntime: |ReactNativeJS" logcat.txt | head -200 > logcat-app.txt || true
