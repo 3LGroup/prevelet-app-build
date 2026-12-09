@@ -1,3 +1,19 @@
+diff --git a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/gamma/tabs/TabsHost.kt b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/gamma/tabs/TabsHost.kt
+index 73ac57d..5453b5c 100644
+--- a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/gamma/tabs/TabsHost.kt
++++ b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/gamma/tabs/TabsHost.kt
+@@ -94,6 +94,11 @@ class TabsHost(
+     private val bottomNavigationView: BottomNavigationView =
+         BottomNavigationView(wrappedContext).apply {
+             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
++            // Prevelet: the tab bar keeps the same order in Arabic as in English (founder,
++            // 18 Nov 2026). Under the app's forced RTL the bar would inherit right-to-left
++            // and reverse its items; iOS does the same with UITabBar forceLeftToRight.
++            // Labels still render Arabic correctly (text direction is separate).
++            layoutDirection = android.view.View.LAYOUT_DIRECTION_LTR
+         }
+ 
+     private val contentView: FrameLayout =
 diff --git a/node_modules/react-native-screens/ios/RNSScreen.mm b/node_modules/react-native-screens/ios/RNSScreen.mm
 index b62a2e2..8072905 100644
 --- a/node_modules/react-native-screens/ios/RNSScreen.mm
