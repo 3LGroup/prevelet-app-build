@@ -68,3 +68,6 @@ build/
 # Veepoo (VB10 band) SDK binaries, fetched at build time by scripts/ci/fetch-veepoo-ios-sdk.sh
 modules/veepoo-band/ios/Frameworks/
 modules/iwown-band/ios/Frameworks/
+
+# Google Play service account keys (scripts/play-upload.mjs reads one from ~/.prevelet)
+*service-account*.json

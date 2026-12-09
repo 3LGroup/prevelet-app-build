@@ -13,6 +13,16 @@ appId: com.threelines.prevelet
 - extendedWaitUntil:
     visible: "I already have an account"
     timeout: 90000
+# Pick English on this phone (Arabic, then back), so the demo account's saved language doesn't
+# take over: the screenshots are the English store listing's, and both switches are tested.
+- tapOn: "العربية"
+- extendedWaitUntil:
+    visible: "لدي حساب بالفعل"
+    timeout: 90000
+- tapOn: "English"
+- extendedWaitUntil:
+    visible: "I already have an account"
+    timeout: 90000
 - tapOn: "I already have an account"
 - extendedWaitUntil:
     visible: "Try a demo account"
@@ -46,6 +56,16 @@ appId: com.threelines.prevelet
 # Caregiver
 - launchApp:
     clearState: true
+- extendedWaitUntil:
+    visible: "I already have an account"
+    timeout: 90000
+# Pick English on this phone (Arabic, then back), so the demo account's saved language doesn't
+# take over: the screenshots are the English store listing's, and both switches are tested.
+- tapOn: "العربية"
+- extendedWaitUntil:
+    visible: "لدي حساب بالفعل"
+    timeout: 90000
+- tapOn: "English"
 - extendedWaitUntil:
     visible: "I already have an account"
     timeout: 90000
@@ -91,3 +111,5 @@ appId: com.threelines.prevelet
 - tapOn: { text: "Allow", optional: true }
 - waitForAnimationToEnd: { timeout: 10000 }
 - takeScreenshot: 09-arabic-home
+- scroll
+- takeScreenshot: 10-arabic-home-scrolled

@@ -5,6 +5,8 @@
   "scripts": {
     "release:ios": "node scripts/release-ios.mjs",
     "release:android": "node scripts/release-ios.mjs --android",
+    "play:upload": "node scripts/play-upload.mjs",
+    "play:graphics": "node scripts/store/play-graphics.mjs",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",

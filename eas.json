@@ -16,7 +16,7 @@
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://vivora-db.3lines.com.sa",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk0MTIzMTM2LCJleHAiOjIxMDk0ODMxMzZ9.3VIQ_OmMompx5ex1m_5RhlOL1YhtONoXC3zxlQWfgTY",
-        "EXPO_PUBLIC_PROJECT_ID": "fc255b29-8ae6-493d-9f33-4387fa89a7d7"
+        "EXPO_PUBLIC_PROJECT_ID": "63229abe-fd21-42f9-9002-cb155fecef8b"
       }
     },
     "preview": {
@@ -27,7 +27,7 @@
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://vivora-db.3lines.com.sa",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk0MTIzMTM2LCJleHAiOjIxMDk0ODMxMzZ9.3VIQ_OmMompx5ex1m_5RhlOL1YhtONoXC3zxlQWfgTY",
-        "EXPO_PUBLIC_PROJECT_ID": "fc255b29-8ae6-493d-9f33-4387fa89a7d7"
+        "EXPO_PUBLIC_PROJECT_ID": "63229abe-fd21-42f9-9002-cb155fecef8b"
       }
     },
     "production": {
@@ -35,7 +35,7 @@
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://vivora-db.3lines.com.sa",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk0MTIzMTM2LCJleHAiOjIxMDk0ODMxMzZ9.3VIQ_OmMompx5ex1m_5RhlOL1YhtONoXC3zxlQWfgTY",
-        "EXPO_PUBLIC_PROJECT_ID": "fc255b29-8ae6-493d-9f33-4387fa89a7d7"
+        "EXPO_PUBLIC_PROJECT_ID": "63229abe-fd21-42f9-9002-cb155fecef8b"
       }
     }
   },
