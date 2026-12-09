@@ -185,8 +185,9 @@ jobs:
           disable-animations: true
           script: |
             mkdir -p shots
-            adb install -r out/*.apk
-            # A cold emulator's own launcher can show "isn't responding" over the app (build 105).
+            for i in 1 2 3 4 5 6; do adb install -r out/*.apk && break; echo "install attempt $i failed, retrying"; sleep 20; done; adb shell pm path com.threelines.prevelet
+            # The package installer can refuse an install right after boot (build 108: "Broken pipe"), and a
+            # cold emulator's own launcher can show "isn't responding" over the app (build 105).
             # Hide system error pop-ups, let the launcher settle, and give a failed run one retry:
             # an emulator hiccup then can't fail a good build, and a real app failure fails twice.
             adb shell settings put global hide_error_dialogs 1 || true
