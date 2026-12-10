@@ -1,7 +1,6 @@
 /**
- * Export Health Report (File 04 §08) — Last 3 months / Last 6 months /
- * Last year / Custom (any valid interval), optional original attachments,
- * Export PDF. The PDF is one locked English A4 template, whatever the app
+ * Export Health Report (V1 spec 5: 7 days, 1 month, 3 months, 6 months or
+ * 1 year), optional original attachments, Export PDF. The PDF is one locked English A4 template, whatever the app
  * language (lib/records/physicianReport.ts).
  */
 import React, { useState } from 'react'
@@ -9,27 +8,24 @@ import { View, Pressable, Switch, StyleSheet } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { Screen, Card, Button, AppText, iOS } from '../../components/ui'
 import { Notice } from '../../components/records/Notice'
-import { DateField } from '../../components/records/WhenFields'
 import { useAuthStore } from '../../stores/authStore'
 import { periodRange, type PeriodChoice } from '../../lib/records/physicianReport'
 import { exportPhysicianReport } from '../../lib/records/reportData'
-import { addMonths } from '../../lib/dates'
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
 import { TOUCH } from '../../constants/design'
 
 const CHOICES: { id: PeriodChoice; key: string }[] = [
+  { id: '7d', key: 'rec.period7d' },
+  { id: '1m', key: 'rec.period1m' },
   { id: '3m', key: 'rec.period3m' },
   { id: '6m', key: 'rec.period6m' },
   { id: '1y', key: 'rec.period1y' },
-  { id: 'custom', key: 'rec.periodCustom' },
 ]
 
 export default function ExportScreen() {
   const patient = useAuthStore((s) => s.patient)
   const [choice, setChoice] = useState<PeriodChoice>('3m')
-  const [start, setStart] = useState<Date>(() => addMonths(new Date(), -1))
-  const [end, setEnd] = useState<Date>(() => new Date())
   const [attachments, setAttachments] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -38,7 +34,7 @@ export default function ExportScreen() {
   const run = async () => {
     if (!patient) return
     setError(null); setReady(false)
-    const period = periodRange(choice, new Date(), choice === 'custom' ? { start, end } : undefined)
+    const period = periodRange(choice, new Date())
     if (!period) { setError(t('rec.errPeriod')); return }
     setBusy(true)
     try {
@@ -76,13 +72,6 @@ export default function ExportScreen() {
           })}
         </View>
 
-        {choice === 'custom' ? (
-          <View style={styles.custom}>
-            <DateField label={t('rec.customStart')} value={start} onChange={(d) => { setStart(d); setReady(false) }} />
-            <View style={styles.sep} />
-            <DateField label={t('rec.customEnd')} value={end} onChange={(d) => { setEnd(d); setReady(false) }} />
-          </View>
-        ) : null}
       </Card>
 
       <View style={{ height: 16 }} />
@@ -116,8 +105,6 @@ export default function ExportScreen() {
 
 const styles = StyleSheet.create({
   radio: { flexDirection: 'row', alignItems: 'center', minHeight: TOUCH.min },
-  custom: { marginTop: 8 },
-  sep: { height: StyleSheet.hairlineWidth, backgroundColor: iOS.separator },
   switchRow: { flexDirection: 'row', alignItems: 'center', minHeight: TOUCH.min, marginBottom: 4 },
   note: { marginTop: 12, marginHorizontal: 4 },
 })

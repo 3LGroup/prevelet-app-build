@@ -4,18 +4,21 @@
  * prints it to an A4 PDF and hands it to the share sheet.
  *
  * Only RELIABLE bracelet readings are read (quality = 'reliable'): unverified
- * extremes and artefacts never reach a physician document. Check-ins are not read
- * at all: the export excludes them.
+ * extremes and artefacts never reach a physician document. Daily check-ins are not
+ * read at all: the export excludes them. Completed monthly reviews are read from
+ * their stored snapshots (master spec 14).
  */
 import { Platform } from 'react-native'
 import { supabase } from '../supabase'
 import type {
-  Patient, Medication, MedicationLog, MedicationChange, Encounter, HealthObservation, LabResult,
+  Patient, Medication, MedicationLog, MedicationChange, Encounter, HealthObservation, LabResult, Reminder,
 } from '../../types/database'
 import {
   buildReportHtml, computeReport,
-  type Period, type ReportSource, type BraceletRow, type LabReportRow,
+  type Period, type ReportSource, type BraceletRow, type LabReportRow, type ReviewRow, type GlucoseSummary,
 } from './physicianReport'
+import { CGM_METRICS_ENABLED, CGM_RANGE, CGM_SLOT_MINUTES, cgmMetrics } from '../glucose/cgm'
+import { hasDiabetes } from '../account/conditions'
 import { resultDay } from './labTemplate'
 import { buildGlucoseHtml, type GlucoseRow, type GlucoseSource } from './glucoseReport'
 import { localDateKey } from '../dates'
@@ -64,10 +67,10 @@ export async function loadReportSource(patient: Patient, period: Period, include
   const pid = patient.id
   const fromIso = period.from.toISOString(), toIso = period.to.toISOString()
 
-  const [profile, bracelet, meds, logs, changes, reports, encounters, observations, results] = await Promise.all([
+  const [profile, bracelet, meds, logs, changes, reports, encounters, observations, results, appointments, reviews] = await Promise.all([
     supabase.from('profiles').select('name, phone').eq('id', patient.profile_id).maybeSingle(),
     all<BraceletRow>((a, b) => supabase.from('bracelet_readings')
-      .select('timestamp, heart_rate, spo2, body_temperature, steps, sleep_minutes')
+      .select('timestamp, heart_rate, spo2, body_temperature, systolic, diastolic')
       .eq('patient_id', pid).eq('quality', 'reliable')
       .gte('timestamp', fromIso).lt('timestamp', toIso).order('timestamp', { ascending: true }).range(a, b)),
     supabase.from('medications').select('*').eq('patient_id', pid),
@@ -80,8 +83,13 @@ export async function loadReportSource(patient: Patient, period: Period, include
     supabase.from('health_logs').select('*').eq('patient_id', pid).in('log_type', ['observation', 'symptom'])
       .gte('created_at', fromIso).lt('created_at', toIso).order('created_at', { ascending: true }),
     supabase.from('lab_results').select('*').eq('patient_id', pid).limit(2000),
+    supabase.from('reminders').select('*').eq('patient_id', pid).eq('kind', 'appointment').eq('attendance', 'attended')
+      .gte('appointment_at', fromIso).lt('appointment_at', toIso),
+    // The latest completed reviews, even outside the period (14.01); at most 3 are shown.
+    supabase.from('health_reviews').select('submitted_at, submitted_by, processing_status, displayed_text_snapshot')
+      .eq('patient_id', pid).eq('processing_status', 'COMPLETED').order('submitted_at', { ascending: false }).limit(3),
   ])
-  for (const r of [meds, changes, reports, encounters, observations, results]) {
+  for (const r of [meds, changes, reports, encounters, observations, results, appointments, reviews]) {
     if (r.error) throw new RecordsError('read')
   }
 
@@ -145,15 +153,36 @@ export async function loadReportSource(patient: Patient, period: Period, include
     labResults,
     encounters: encounterRows,
     observations: (observations.data as HealthObservation[]) ?? [],
+    appointments: (appointments.data as Reminder[]) ?? [],
+    reviews: (reviews.data as ReviewRow[]) ?? [],
+    glucose: await glucoseSummary(patient, period),
     logoDataUri: await logoDataUri(),
     attachments,
   }
 }
 
+/**
+ * Blood Glucose Summary (spec 5, section 3): diabetes and eligible CGM data only, the
+ * 2.6 metrics over the report period (no 14 day cycle), counted in SQL. Off with the
+ * rest of the CGM metrics until sensor validation (CGM_METRICS_ENABLED, BUILD_PLAN 17).
+ */
+async function glucoseSummary(patient: Patient, period: Period): Promise<GlucoseSummary | null> {
+  if (!CGM_METRICS_ENABLED || !hasDiabetes(patient.chronic_illnesses ?? [], patient.other_conditions ?? [])) return null
+  const { data, error } = await supabase.rpc('cgm_slot_counts', {
+    p_patient: patient.id, p_from: period.from.toISOString(), p_to: period.to.toISOString(),
+    p_slot_minutes: CGM_SLOT_MINUTES, p_low: CGM_RANGE.low, p_high: CGM_RANGE.high,
+  })
+  if (error) throw new RecordsError('read')
+  const r = (Array.isArray(data) ? data[0] : data) as Record<string, number | string> | undefined
+  const n = (k: string) => Number(r?.[k] ?? 0)
+  const m = cgmMetrics({ expected: n('expected'), valid: n('valid'), below: n('below'), inRange: n('in_range'), above: n('above'), sumMgdl: n('sum_mgdl') })
+  return m.validSlots > 0 ? m : null
+}
+
 /** Build, print and share. Resolves when the share sheet (or print dialog) closes. */
 export async function exportPhysicianReport(patient: Patient, period: Period, includeAttachments: boolean): Promise<void> {
   const src = await loadReportSource(patient, period, includeAttachments)
-  await printAndShare(buildReportHtml(src, computeReport(src)), 'Prevelet physician export')
+  await printAndShare(buildReportHtml(src, computeReport(src)), 'Prevelet health report')
 }
 
 /**
