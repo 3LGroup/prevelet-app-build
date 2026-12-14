@@ -28,7 +28,7 @@ import { t, fmtDate, fmtTime } from '../lib/i18n'
 import { safeZone } from '../lib/insights/weekly'
 import { RANGE_LABEL_KEY } from '../lib/vitalsHistory'
 import {
-  STEP_GOAL_DEFAULT, averageDaily, clampGoal, dayBars, dayTotalsBars, goalProgress, localMidnight, stepsToday,
+  STEP_GOAL_MIN, averageDaily, goalOf, sliderStart, clampGoal, dayBars, dayTotalsBars, goalProgress, localMidnight, stepsToday,
   weekAverageBars, type StepRow,
 } from '../lib/activity'
 
@@ -44,8 +44,9 @@ export default function ActivityScreen() {
   const [range, setRange] = useState(1) // Week
   const [selected, setSelected] = useState<number | null>(null)
   const [editing, setEditing] = useState(false)
-  const goal = patient?.step_goal ?? STEP_GOAL_DEFAULT
-  const [draft, setDraft] = useState(goal)
+  // No default goal (founder, 14 Dec 2026, Q9): steps alone until one is set.
+  const goal = goalOf(patient?.step_goal)
+  const [draft, setDraft] = useState(goal ?? STEP_GOAL_MIN)
   const [saving, setSaving] = useState(false)
   const [note, setNote] = useState('')
   const [refreshing, setRefreshing] = useState(false)
@@ -60,7 +61,7 @@ export default function ActivityScreen() {
     setRows((data as StepRow[]) ?? [])
   }, [patient?.id, tz])
   useEffect(() => { load() }, [load])
-  useEffect(() => { setDraft(goal) }, [goal])
+  useEffect(() => { if (goal != null) setDraft(goal) }, [goal])
 
   const now = new Date()
   const today = rows ? stepsToday(rows, now, tz) : 0
@@ -108,21 +109,23 @@ export default function ActivityScreen() {
         {/* Today's Activity */}
         <Card>
           <HomeSectionTitle>{t('ind.actToday')}</HomeSectionTitle>
-          <View style={styles.todayRow} accessible accessibilityLabel={`${n(today)} ${t('ind.actStepsToday')}. ${t('ind.actDailyGoal', { n: n(goal) })}. ${t(viewer === 'patient' ? 'ind.actRingA11y' : 'ind.actRingA11yOther', { pct: progress.pct })}`}>
-            <ProgressRing share={progress.share} label={`${progress.pct}%`} />
-            <View style={{ flex: 1, alignItems: 'flex-end' }}>
+          <View style={styles.todayRow} accessible accessibilityLabel={goal != null && progress
+            ? `${n(today)} ${t('ind.actStepsToday')}. ${t('ind.actDailyGoal', { n: n(goal) })}. ${t(viewer === 'patient' ? 'ind.actRingA11y' : 'ind.actRingA11yOther', { pct: progress.pct })}`
+            : `${n(today)} ${t('ind.actStepsToday')}`}>
+            {progress ? <ProgressRing share={progress.share} label={`${progress.pct}%`} /> : null}
+            <View style={{ flex: 1, alignItems: progress ? 'flex-end' : 'flex-start' }}>
               <AppText weight="600" style={styles.big}>{n(today)}</AppText>
               <Body color={iOS.secondaryLabel}>{t('ind.actStepsToday')}</Body>
-              <Footnote color={iOS.secondaryLabel}>{t('ind.actDailyGoal', { n: n(goal) })}</Footnote>
+              {goal != null ? <Footnote color={iOS.secondaryLabel}>{t('ind.actDailyGoal', { n: n(goal) })}</Footnote> : null}
             </View>
           </View>
           <View style={styles.goalRow}>
             {canEdit && !editing ? (
-              <Pressable onPress={() => { setDraft(goal); setEditing(true); setNote('') }} accessibilityRole="button" style={styles.editPill}>
-                <AppText variant="subhead" weight="600" color={theme.brand.tintText}>{t('ind.actEditGoal')}</AppText>
+              <Pressable onPress={() => { setDraft(goal ?? sliderStart(average)); setEditing(true); setNote('') }} accessibilityRole="button" style={styles.editPill}>
+                <AppText variant="subhead" weight="600" color={theme.brand.tintText}>{t(goal != null ? 'ind.actEditGoal' : 'ind.actSetGoal')}</AppText>
               </Pressable>
             ) : <View />}
-            <Footnote color={iOS.secondaryLabel}>{t('ind.actGoalProgress')}</Footnote>
+            {goal != null ? <Footnote color={iOS.secondaryLabel}>{t('ind.actGoalProgress')}</Footnote> : null}
           </View>
           {editing ? (
             <View style={styles.editor}>

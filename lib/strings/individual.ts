@@ -16,8 +16,6 @@ export const en: Record<string, string> = {
   // ---- greeting (in-app only, never a push) ----
   'ind.greeting': 'Hello, {name}.',
   'ind.greetingNoName': 'Hello.',
-  'ind.greetMorning': 'Hello, {name}.',
-  'ind.greetEvening': 'Hello, {name}.',
 
   // ---- monitoring overview ----
   'ind.overviewTitle': 'Your health overview',
@@ -119,6 +117,7 @@ export const en: Record<string, string> = {
   'ind.actStepsToday': 'steps today',
   'ind.actDailyGoal': 'Daily Goal: {n}',
   'ind.actEditGoal': 'Edit Goal',
+  'ind.actSetGoal': 'Set Goal',
   'ind.actSaveGoal': 'Save Goal',
   'ind.actGoalProgress': 'Goal Progress',
   'ind.actGoalSteps': 'steps {n}',
@@ -271,8 +270,6 @@ export const ar: Record<string, string> = {
   // ---- greeting ----
   'ind.greeting': 'مرحبا، {name}.',
   'ind.greetingNoName': 'مرحبا.',
-  'ind.greetMorning': 'صبحك الله بالخير، {name}',
-  'ind.greetEvening': 'مساك الله بالخير، {name}',
 
   // ---- monitoring overview ----
   'ind.overviewTitle': 'نظرة عامة على صحتك',
@@ -373,6 +370,7 @@ export const ar: Record<string, string> = {
   'ind.actStepsToday': 'خطوة اليوم',
   'ind.actDailyGoal': 'الهدف اليومي: {n}',
   'ind.actEditGoal': 'تعديل الهدف',
+  'ind.actSetGoal': 'تحديد الهدف',
   'ind.actSaveGoal': 'حفظ الهدف',
   'ind.actGoalProgress': 'التقدم نحو الهدف',
   'ind.actGoalSteps': '{n} خطوة',

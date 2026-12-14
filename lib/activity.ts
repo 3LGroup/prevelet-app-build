@@ -9,7 +9,10 @@
  * since the part before. Pure, so it is tested without React.
  */
 
-export const STEP_GOAL_DEFAULT = 6000
+/**
+ * No default goal (founder, 14 Dec 2026, Q9): steps are shown on their own until the person
+ * (or a caregiver allowed to) sets one; nothing is assigned by age, condition or mobility.
+ */
 export const STEP_GOAL_MIN = 1000
 export const STEP_GOAL_MAX = 20000
 export const STEP_GOAL_STEP = 500
@@ -39,11 +42,19 @@ export function clampGoal(n: number): number {
 }
 
 /** Share of the goal reached, 0–1 (capped), and the whole percent for the ring. */
-export function goalProgress(steps: number, goal: number): { share: number; pct: number } {
-  const g = goal > 0 ? goal : STEP_GOAL_DEFAULT
+/** The saved goal, or null when none is set. */
+export const goalOf = (g: number | null | undefined): number | null => (g != null && g > 0 ? g : null)
+
+/** Progress toward a set goal; null when there is no goal (no progress shown, Q9). */
+export function goalProgress(steps: number, goal: number | null | undefined): { share: number; pct: number } | null {
+  const g = goalOf(goal)
+  if (g == null) return null
   const share = Math.max(0, Math.min(1, steps / g))
   return { share, pct: Math.round(Math.max(0, steps) / g * 100) }
 }
+
+/** Where the goal slider starts when there is no goal yet: the recent daily average, not a goal. */
+export const sliderStart = (average: number | null | undefined) => clampGoal(average && average > 0 ? average : STEP_GOAL_MIN)
 
 /** Each local day's total: the largest count reported that day. */
 export function dailyTotals(rows: StepRow[], tz: string): Map<string, { start: Date; value: number }> {

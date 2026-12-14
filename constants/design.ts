@@ -291,7 +291,7 @@ export const CTA_RING = theme.button.ctaRing
 // ============================================
 /**
  * SF Pro is the system face on iOS and needs no loading; `FONT.SYSTEM` is the
- * platform default. Noto Sans Arabic is the Arabic face (chosen 16 Nov 2026):
+ * platform default. IBM Plex Sans Arabic is the Arabic face (founder, 14 Dec 2026):
  * lib/arabicType.ts picks the font for each weight, components/ui/Text.tsx applies it.
  *
  * ⚠️ PLAYFAIR DISPLAY IS RATIONED. The design system: "Only for one hero line

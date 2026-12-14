@@ -55,15 +55,18 @@ export default function NotificationsScreen() {
             const attention = ATTENTION_KINDS.has(n.kind)
             // The monthly review's completion notice opens the stored result (13.05).
             const reviewId = REVIEW_COMPLETION_KINDS.has(n.kind) && typeof n.params?.reviewId === 'string' ? n.params.reviewId : null
-            const Row = reviewId ? Pressable : View
+            // The subscription reminder opens My Subscription (founder, 14 Dec 2026, Q23).
+            const href = reviewId ? reviewResultHref(reviewId, n.audience === 'caregiver' ? n.patient_id : null)
+              : n.kind === 'membership_ending' ? '/account/subscription' : null
+            const Row = href ? Pressable : View
             return (
               <Row
                 key={n.id}
                 style={styles.row}
                 accessible
-                accessibilityRole={reviewId ? 'button' : undefined}
+                accessibilityRole={href ? 'button' : undefined}
                 accessibilityLabel={`${title}. ${body}. ${fmtWhen(n.created_at)}`}
-                {...(reviewId ? { onPress: () => router.push(reviewResultHref(reviewId, n.audience === 'caregiver' ? n.patient_id : null) as any) } : {})}
+                {...(href ? { onPress: () => router.push(href as any) } : {})}
               >
                 {/* V1 spec notice classes: help is Urgent red, the review's completion Attention amber, the rest Regular periwinkle. */}
                 <View style={[styles.icon, { backgroundColor: help ? theme.notice.urgent : attention ? theme.notice.attention : theme.notice.regular }]}>

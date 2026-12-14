@@ -7,8 +7,8 @@
  * RELIABLE readings are shown — an extreme still being re-checked keeps the
  * last reliable value with a "Rechecking" note. V1 backend spec 3: the value
  * only, never normal / outside range and no guidance note; no reading is "—",
- * never 0. An old reading turns grey once sensor freshness limits are approved
- * (spec 6.2; two hours is not a freshness rule).
+ * never 0. An outdated reading turns grey (founder, 14 Dec 2026, Q7: per-sensor limits in
+ * lib/vitalFreshness.ts, counted from the measurement time).
  *
  * The person chooses up to 4 readings for Home in Customize (founder's
  * handoff, 15 Nov 2026: "Four customizable Home cards"; lib/homeVitals.ts).
@@ -30,6 +30,7 @@ import type { BraceletReading } from '../../types/database'
 import { ESTIMATED_VITALS, VITAL_ICON, VITAL_KEYS, VITAL_LABEL, type VitalKey } from './vitalTiles'
 import { homeVitals, toSaved, HOME_VITALS_MAX } from '../../lib/homeVitals'
 import { SheetSafeArea } from '../ui/AndroidSafe'
+import { isOutdated, type FreshnessSensor } from '../../lib/vitalFreshness'
 
 const LABEL = VITAL_LABEL
 const ICON = VITAL_ICON
@@ -43,8 +44,13 @@ interface Tile {
   unit?: string
   at: string | null
   rechecking?: boolean
+  /** Older than its sensor's freshness limit: shown grey. */
+  outdated?: boolean
   onPress?: () => void
 }
+
+/** The tiles that have a freshness limit (Q7); sleep, steps and glucose have none. */
+const FRESHNESS: Partial<Record<VitalKey, FreshnessSensor>> = { hr: 'heart_rate', bp: 'blood_pressure', spo2: 'spo2', temp: 'temperature' }
 
 function latest<T>(rows: Row[], pick: (r: Row) => T | null | undefined): { v: T; at: string } | null {
   for (const r of rows) {
@@ -103,6 +109,11 @@ export function VitalsPanel({
     ]
     out.push({ key: 'glucose', value: glucose ? String(Math.round(glucose.value)) : null, unit: 'mg/dL', at: glucose?.at ?? null,
       onPress: onOpenGlucose })
+    const now = new Date()
+    for (const tile of out) {
+      const sensor = FRESHNESS[tile.key]
+      if (sensor && tile.value != null) tile.outdated = isOutdated(sensor, tile.at, now)
+    }
     return out
   }, [rows, glucose, onOpenVital, onOpenGlucose, onOpenInsights])
 
@@ -133,7 +144,7 @@ export function VitalsPanel({
             <Glass key={tile.key} material="thick" radius={radius.card} border={false} style={styles.tile} flat>
               <Pressable onPress={tile.onPress} disabled={!tile.onPress} style={styles.tileInner}
                 accessibilityRole="button"
-                accessibilityLabel={`${t(LABEL[tile.key])}, ${tile.value ?? t('ind.unavailable')} ${tile.value ? tile.unit ?? '' : ''}`}>
+                accessibilityLabel={`${t(LABEL[tile.key])}, ${tile.value ?? t('ind.unavailable')} ${tile.value ? tile.unit ?? '' : ''}${tile.outdated && tile.at ? `, ${fmtWhen(tile.at)}` : ''}`}>
                 <View style={styles.tileHead}>
                   <View style={styles.iconChip}>
                     <Ionicons name={ICON[tile.key]} size={15} color={theme.text.onTint} />
@@ -144,7 +155,7 @@ export function VitalsPanel({
                 </View>
                 {tile.value != null ? (
                   <View style={styles.valueRow}>
-                    <AppText weight="600" style={styles.value} numberOfLines={1} adjustsFontSizeToFit>{tile.value}</AppText>
+                    <AppText weight="600" style={[styles.value, tile.outdated ? { color: iOS.secondaryLabel } : null]} numberOfLines={1} adjustsFontSizeToFit>{tile.value}</AppText>
                     {tile.unit ? <AppText weight="400" style={[styles.small, { marginStart: 4 }]}>{tile.unit}</AppText> : null}
                   </View>
                 ) : (

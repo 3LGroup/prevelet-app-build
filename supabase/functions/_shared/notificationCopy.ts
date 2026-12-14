@@ -51,7 +51,7 @@ export type NotificationKind =
   | 'caregiver_connected'    // 15 an invitation was redeemed
   | 'caregiver_removed'      // 16 access revoked
   | 'weekly_missed_doses'    // W1 RETIRED (spec 1: no Monday push); kept so old rows still read
-  | 'membership_ending'      // M1 30 and 7 days before the membership ends, while renewal is not set up (25 Nov 2026; DRAFT copy)
+  | 'membership_ending'      // M1 30 and 7 days before the membership ends, while renewal is not set up (copy approved 14 Dec 2026, Q23)
   | 'care_update'            // R1 RETIRED (spec 4: changes are in-app only); kept so old rows still read
 
 type Text = { title: string; body: string }
@@ -302,10 +302,11 @@ export const NOTIFICATION_COPY: Record<NotificationKind, Partial<Record<Audience
   },
   // DRAFT (25 Nov 2026): awaiting the founder's approval of the wording ("If they say set up
   // later, before the subscription ends we send notification"). The Individual only.
+  // Founder's approved wording (14 Dec 2026, Q23): {days} is "30 days" / "7 days" (varsFor).
   membership_ending: {
     patient: {
-      en: { title: 'Your Membership Ends Soon', body: 'Your PREVELET Membership ends on {date}. Set up your renewal in My Subscription.' },
-      ar: { title: 'عضويتك تنتهي قريبا', body: 'تنتهي عضويتك في بريڤيلت في {date}. يمكنك إعداد التجديد من اشتراكي.' },
+      en: { title: 'Subscription Reminder', body: 'Your PREVELET subscription expires in {days}.' },
+      ar: { title: 'تذكير بتجديد الاشتراك', body: 'ينتهي اشتراكك في بريڤيلت بعد {days}.' },
     },
   },
   // DRAFT (24 Nov 2026): awaiting the founder's approval of the wording. Names the
@@ -458,7 +459,7 @@ export const anchorDirection = (s: string, rtlReader: boolean) =>
 export const stripIsolates = (s: string) => s.replace(/[\u2066-\u2069\u200E\u200F]/g, '')
 
 /** The words a push may carry; anything else in params is ignored. */
-export type NotificationVars = Partial<Record<'patient' | 'caregiver' | 'appointment' | 'task' | 'date' | 'time' | 'count', string>>
+export type NotificationVars = Partial<Record<'patient' | 'caregiver' | 'appointment' | 'task' | 'date' | 'time' | 'count' | 'days', string>>
 
 /**
  * Fill the words in. With the reader's language, a name in the other script is
@@ -521,5 +522,10 @@ export function varsFor(params: Record<string, unknown>, lang: Lang, patientName
   if (p.at) { vars.date = formatIn(p.at, tz, lang, 'date'); vars.time = formatIn(p.at, tz, lang, 'time') }
   if (p.lastAt) vars.time = formatIn(p.lastAt, tz, lang, 'datetime')
   if (p.count != null) vars.count = String(p.count)
+  // A count of days in words: Arabic counts 3-10 with أيام and 11+ with يوما (Q23: 30 يوما, 7 أيام).
+  if (p.days != null) {
+    const n = Number(p.days)
+    vars.days = lang === 'ar' ? `${n} ${n >= 3 && n <= 10 ? 'أيام' : 'يوما'}` : `${n} days`
+  }
   return vars
 }

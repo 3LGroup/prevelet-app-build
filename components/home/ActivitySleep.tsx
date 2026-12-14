@@ -16,7 +16,7 @@ import { router } from 'expo-router'
 import { Card, AppText, Footnote, iOS, ForwardChevron } from '../ui'
 import { HomeSectionTitle } from './HomeSectionTitle'
 import { ProgressRing } from '../ui/ProgressRing'
-import { STEP_GOAL_DEFAULT, goalProgress } from '../../lib/activity'
+import { goalOf, goalProgress } from '../../lib/activity'
 import { theme } from '../../lib/theme'
 import { t, fmtWhen } from '../../lib/i18n'
 import { fmtSleep } from '../../lib/sleep/format'
@@ -74,23 +74,26 @@ function Section({ title, label, value, unit, at, empty, href = '/insights', pat
  */
 export function ActivitySection({ rows, goal, patientId }: { rows: Row[]; goal?: number | null; patientId?: string }) {
   const s = stepsToday(rows)
-  const g = goal ?? STEP_GOAL_DEFAULT
+  // No default goal (founder, 14 Dec 2026, Q9): steps alone until one is set.
+  const g = goalOf(goal)
   const steps = s?.value ?? 0
   const p = goalProgress(steps, g)
-  const words = `${steps.toLocaleString('en-US')} ${t('ind.actStepsToday')}. ${t('ind.actDailyGoal', { n: g.toLocaleString('en-US') })}`
+  const words = g != null
+    ? `${steps.toLocaleString('en-US')} ${t('ind.actStepsToday')}. ${t('ind.actDailyGoal', { n: g.toLocaleString('en-US') })}`
+    : `${steps.toLocaleString('en-US')} ${t('ind.actStepsToday')}`
   return (
     <Card>
       <Pressable onPress={() => router.push(to('/activity', patientId) as any)} accessibilityRole="button"
-        accessibilityLabel={`${t('ind.vitalActivity')}. ${words}. ${t(patientId ? 'ind.actRingA11yOther' : 'ind.actRingA11y', { pct: p.pct })}`}>
+        accessibilityLabel={p ? `${t('ind.vitalActivity')}. ${words}. ${t(patientId ? 'ind.actRingA11yOther' : 'ind.actRingA11y', { pct: p.pct })}` : `${t('ind.vitalActivity')}. ${words}`}>
         <HomeSectionTitle trailing={<ForwardChevron size={14} color={iOS.tertiaryLabel} />}>{t('ind.vitalActivity')}</HomeSectionTitle>
         <View style={styles.activityRow}>
-          <ProgressRing share={p.share} label={`${p.pct}%`} size={72} />
+          {p ? <ProgressRing share={p.share} label={`${p.pct}%`} size={72} /> : null}
           <View style={{ flex: 1 }}>
             <View style={styles.valueRow}>
               <AppText weight="600" style={styles.value}>{steps.toLocaleString('en-US')}</AppText>
               <AppText weight="400" style={styles.unit}>{t('ind.actStepsToday')}</AppText>
             </View>
-            <Footnote color={iOS.secondaryLabel}>{t('ind.actDailyGoal', { n: g.toLocaleString('en-US') })}</Footnote>
+            {g != null ? <Footnote color={iOS.secondaryLabel}>{t('ind.actDailyGoal', { n: g.toLocaleString('en-US') })}</Footnote> : null}
           </View>
         </View>
       </Pressable>

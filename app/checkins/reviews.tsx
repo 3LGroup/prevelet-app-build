@@ -1,5 +1,5 @@
 /**
- * Monthly Health Reviews history (master spec 13.03): every submitted review, latest first,
+ * Monthly Health Reviews history (master spec 13.03): completed reviews only (founder, 14 Dec 2026), latest first,
  * each opening its original, versioned result read-only. For the person, or with ?patientId=
  * for a linked caregiver (RLS decides what they may read). Missed months are not listed.
  */
@@ -59,7 +59,10 @@ export default function ReviewHistoryScreen() {
           <Row
             key={r.id}
             label={reviewMonth(r.review_period)}
-            subtitle={r.submitted_by === 'ADMIN_CAREGIVER' ? `${summaryOf(r)}\n${t('rev.SOURCE_ADMIN')}` : summaryOf(r)}
+            subtitle={r.submitted_by === 'ADMIN_CAREGIVER'
+              // Founder, 14 Dec 2026, Q21: the submitter by name, in her gender-neutral wording.
+              ? `${summaryOf(r)}\n${r.submitted_by_name_snapshot?.trim() ? t('cgd.reviewCompletedBy', { name: r.submitted_by_name_snapshot.trim() }) : t('rev.SOURCE_ADMIN')}`
+              : summaryOf(r)}
             onPress={() => router.push({ pathname: '/checkins/review-result', params: { id: r.id, ...params } } as unknown as Href)}
           />
         ))}

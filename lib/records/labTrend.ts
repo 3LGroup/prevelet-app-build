@@ -5,13 +5,16 @@
  * only, and only when there are at least two dated numeric results. Nothing is
  * converted, combined or interpreted: no labels, directions, risk or advice.
  *
- * Off until SFDA confirms the display and the founder says so. Pure, so
- * `npm test` covers every rule.
+ * On since 14 Dec 2026 (founder, Q13: SFDA approval for descriptive lab trends only).
+ * Results from uploaded reports only, never typed in; the same test, the identical unit
+ * and the same method when both name one; actual specimen dates; at least two numeric
+ * results. Unmatched results stay in Records without a chart. Pure, so `npm test`
+ * covers every rule.
  */
 import type { LabResultLike } from './labTemplate'
 
-/** Switched on only on the founder's word, after SFDA's answer. */
-export const LAB_TREND_ENABLED = false
+/** Founder, 14 Dec 2026, Q13: SFDA approved descriptive lab trends. */
+export const LAB_TREND_ENABLED = true
 
 /** At least this many dated numeric results before a trend is drawn. */
 export const TREND_MIN_POINTS = 2
@@ -32,6 +35,12 @@ export interface TrendSeries {
   points: TrendPoint[]
 }
 
+/** Comparable method: either result names none, or both name the same one (Q13). */
+const sameMethod = (a: LabResultLike, b: LabResultLike) => {
+  const m = (x: LabResultLike) => (x.method ?? '').trim().toLowerCase()
+  return !m(a) || !m(b) || m(a) === m(b)
+}
+
 const usable = (r: LabResultLike) =>
   r.readable && r.value_num != null && Number.isFinite(Number(r.value_num)) && !!r.unit?.trim() && !!r.collected_on
 
@@ -47,7 +56,7 @@ export function trendFor(target: LabResultLike, all: LabResultLike[], importedRe
     if (seen.has(r.id)) continue
     seen.add(r.id)
     if (!usable(r) || !importedReportIds.has(r.report_id)) continue
-    if (r.analyte_code !== target.analyte_code || r.unit !== target.unit) continue
+    if (r.analyte_code !== target.analyte_code || r.unit !== target.unit || !sameMethod(r, target)) continue
     points.push({ day: String(r.collected_on).slice(0, 10), value: Number(r.value_num), resultId: r.id, reportId: r.report_id })
   }
   if (points.length < TREND_MIN_POINTS) return null

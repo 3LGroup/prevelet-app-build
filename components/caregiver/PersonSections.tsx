@@ -6,7 +6,7 @@
  * Vitals, Sleep and Activity open their own screens with ?patientId=; the
  * others open app/person/[id]/[section].tsx, which shows that part's card.
  */
-import React from 'react'
+import React, { useEffect } from 'react'
 import { View, StyleSheet } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
@@ -14,13 +14,14 @@ import { HealthCard } from './health-ui'
 import { AppText, iOS, ForwardChevron } from '../ui'
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
+import { useReviewStatusStore } from '../../stores/reviewStatusStore'
 
-export type PersonSection = 'tasks' | 'reminders' | 'records' | 'location' | 'caregivers'
-export const PERSON_SECTIONS: PersonSection[] = ['tasks', 'reminders', 'records', 'location', 'caregivers']
+export type PersonSection = 'tasks' | 'reminders' | 'review' | 'records' | 'location' | 'caregivers'
+export const PERSON_SECTIONS: PersonSection[] = ['tasks', 'reminders', 'review', 'records', 'location', 'caregivers']
 
 /** The string key of each section's title (cgd.secX / cgd.secXSub). */
 export const SECTION_KEY: Record<PersonSection, string> = {
-  tasks: 'Tasks', reminders: 'Reminders', records: 'Records', location: 'Location', caregivers: 'Caregivers',
+  tasks: 'Tasks', reminders: 'Reminders', review: 'Review', records: 'Records', location: 'Location', caregivers: 'Caregivers',
 }
 
 type RowDef = { key: string; icon: keyof typeof Ionicons.glyphMap; open: (id: string) => void }
@@ -38,15 +39,23 @@ const ROWS: RowDef[] = [
   { key: 'Activity', icon: 'footsteps-outline', open: screen('/activity') },
   // The person's full Reminders list (founder, 24 Nov 2026: caregivers can change them too).
   { key: 'Reminders', icon: 'notifications-outline', open: screen('/care-reminders') },
+  // Monthly Health Review (founder, 14 Dec 2026, Q3 option a): on each person's screen; the
+  // Care Admin may submit for them, other caregivers see results and history only.
+  { key: 'Review', icon: 'calendar-outline', open: section('review') },
   { key: 'Records', icon: 'folder-outline', open: section('records') },
   { key: 'Location', icon: 'location-outline', open: section('location') },
   { key: 'Caregivers', icon: 'people-outline', open: section('caregivers') },
 ]
 
 export function PersonSections({ patientId }: { patientId: string }) {
+  // The review row shows only where the server offers this person the review.
+  const review = useReviewStatusStore((x) => x.byPatient[patientId])
+  const refreshReview = useReviewStatusStore((x) => x.refresh)
+  useEffect(() => { refreshReview(patientId).catch(() => {}) }, [patientId, refreshReview])
+  const rows = ROWS.filter((r) => r.key !== 'Review' || (review && review.status !== 'OFF'))
   return (
     <View style={styles.list}>
-      {ROWS.map((r) => {
+      {rows.map((r) => {
         const title = t(`cgd.sec${r.key}`)
         const sub = t(`cgd.sec${r.key}Sub`)
         return (

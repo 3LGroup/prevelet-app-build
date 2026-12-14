@@ -1,21 +1,24 @@
 /**
- * "Medication adherence · this month" — Scheduled / On time / On-time
- * adherence, with the explicit numerator and denominator (File 04 §05).
- * Unconfirmed doses are never counted as missed. Opens My Medications.
+ * "Medication adherence · this month" — Scheduled / Confirmed / Adherence: confirmed ÷
+ * eligible scheduled doses, the same count as Insights and the physician report (founder,
+ * 14 Dec 2026, Q8; V1 spec 3.2). A dose is eligible once its 24 hours have passed, so one
+ * still unanswered is not counted yet. Opens My Medications.
  */
 import React, { useCallback, useEffect, useState } from 'react'
 import { View, Pressable, StyleSheet, ActivityIndicator } from 'react-native'
 import { useRouter } from 'expo-router'
 import { AppText, ForwardChevron, Glass, iOS, iOSRadius as radius } from '../ui'
 import { supabase } from '../../lib/supabase'
-import { adherenceSummary, withScheduleHistory, type AdherenceSummary } from '../../lib/meds/doses'
+import { weeklyAdherence, withScheduleHistory, type WeeklyAdherence } from '../../lib/meds/doses'
 import { monthBounds } from '../../lib/records/summaries'
 import type { Medication, MedicationChange, MedicationLog } from '../../types/database'
 import { t } from '../../lib/i18n'
 
 export function AdherenceCard({ patientId, refreshKey = 0 }: { patientId: string; refreshKey?: number }) {
   const router = useRouter()
-  const [sum, setSum] = useState<AdherenceSummary | null>(null)
+  // null with loaded = no eligible dose this month yet.
+  const [sum, setSum] = useState<WeeklyAdherence | null>(null)
+  const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   const [loading, setLoading] = useState(true)
 
@@ -36,21 +39,21 @@ export function AdherenceCard({ patientId, refreshKey = 0 }: { patientId: string
     } else {
       setFailed(false)
       const history = withScheduleHistory((meds.data as Medication[]) ?? [], (changes.data as MedicationChange[]) ?? [])
-      setSum(adherenceSummary(history, (logs.data as MedicationLog[]) ?? [], from, to))
+      setSum(weeklyAdherence(history, (logs.data as MedicationLog[]) ?? [], from, to))
+      setLoaded(true)
     }
     setLoading(false)
   }, [patientId])
 
   useEffect(() => { load() }, [load, refreshKey])
 
-  const pct = sum?.onTimePct
   const stats = [
-    { label: t('rec.adhScheduled'), value: sum ? String(sum.scheduled) : '—' },
-    { label: t('rec.adhOnTime'), value: sum ? String(sum.onTime) : '—' },
-    { label: t('rec.adhPct'), value: pct != null ? `${pct}%` : '—' },
+    { label: t('rec.adhScheduled'), value: sum ? String(sum.eligible) : '—' },
+    { label: t('rec.adhConfirmed'), value: sum ? String(sum.confirmed) : '—' },
+    { label: t('rec.adhPctAll'), value: sum ? `${sum.pct}%` : '—' },
   ]
-  const a11y = sum && sum.scheduled > 0
-    ? t('rec.adhA11y', { onTime: sum.onTime, scheduled: sum.scheduled, pct: pct ?? 0 })
+  const a11y = sum
+    ? t('rec.adhA11yAll', { confirmed: sum.confirmed, scheduled: sum.eligible, pct: sum.pct })
     : t('rec.adhTitle')
 
   return (
@@ -65,11 +68,11 @@ export function AdherenceCard({ patientId, refreshKey = 0 }: { patientId: string
           <AppText variant="headline" color={iOS.label} style={{ flex: 1 }}>{t('rec.adhTitle')}</AppText>
           <ForwardChevron size={18} color={iOS.quaternary} />
         </View>
-        {loading && !sum ? (
+        {loading && !loaded ? (
           <ActivityIndicator color={iOS.secondaryLabel} style={{ marginVertical: 16 }} />
         ) : failed ? (
           <AppText variant="callout" color={iOS.secondaryLabel} style={{ marginTop: 8 }}>{t('rec.loadFailed')}</AppText>
-        ) : sum && sum.scheduled === 0 ? (
+        ) : !sum ? (
           <AppText variant="callout" color={iOS.secondaryLabel} style={{ marginTop: 8 }}>{t('rec.adhNone')}</AppText>
         ) : (
           <View style={styles.stats}>

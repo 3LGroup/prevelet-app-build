@@ -1,15 +1,17 @@
 /**
  * One part of a person's screen for a caregiver (founder, 24 Nov 2026): the
  * person's screen is Overview plus a list of rows (components/caregiver/
- * PersonSections); Tasks, Reminders, Medical Records, Location and Caregivers
+ * PersonSections); Tasks, Reminders, Monthly Health Review, Medical Records, Location and Caregivers
  * open here (Medications opens the Individual's own My Medications screen), each with the card that used to sit on the long page.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { View, ScrollView, RefreshControl, StyleSheet } from 'react-native'
-import { useLocalSearchParams, Stack } from 'expo-router'
+import { useLocalSearchParams, Stack, router, type Href } from 'expo-router'
 import { iOS } from '../../../components/ui'
 import { ScreenGround } from '../../../components/ui/Aura'
 import { TaskManager } from '../../../components/caregiver'
+import { ReviewCard } from '../../../components/checkin/LandingCards'
+import { useReviewStatusStore } from '../../../stores/reviewStatusStore'
 import { RecordsCard, RemindersCard, LocationCard, CareTeamPanel } from '../../../components/caregiver/PatientDashboardCards'
 import { PERSON_SECTIONS, SECTION_KEY, type PersonSection } from '../../../components/caregiver/PersonSections'
 import { useCanEditCare } from '../../../hooks/useCanEditCare'
@@ -71,12 +73,29 @@ export default function PersonSectionScreen() {
       >
         {section === 'tasks' && id ? <TaskManager patientId={id} tasks={tasks} onUpdate={load} canEdit={canEdit} /> : null}
         {section === 'reminders' && id ? <RemindersCard patientId={id} refreshKey={refreshKey} /> : null}
+        {section === 'review' && id ? <PersonReview patientId={id} refreshKey={refreshKey} /> : null}
         {section === 'records' && id ? <RecordsCard patientId={id} refreshKey={refreshKey} /> : null}
         {section === 'location' ? <LocationCard lat={location.lat} lng={location.lng} at={location.at} /> : null}
         {section === 'caregivers' && id ? <CareTeamPanel patientId={id} patientName={who} refreshKey={refreshKey} /> : null}
         <View style={{ height: 24 }} />
       </ScrollView>
     </ScreenGround>
+  )
+}
+
+/** The person's Monthly Health Review, as the server reports it to this caregiver (start only for the Care Admin). */
+function PersonReview({ patientId, refreshKey }: { patientId: string; refreshKey: number }) {
+  const status = useReviewStatusStore((x) => x.byPatient[patientId])
+  const refresh = useReviewStatusStore((x) => x.refresh)
+  useEffect(() => { refresh(patientId).catch(() => {}) }, [patientId, refresh, refreshKey])
+  if (!status) return null
+  return (
+    <ReviewCard
+      status={status}
+      onStart={() => router.push({ pathname: '/checkins/review', params: { patientId } } as unknown as Href)}
+      onResult={(rid) => router.push({ pathname: '/checkins/review-result', params: { id: rid, patientId } } as unknown as Href)}
+      onHistory={() => router.push({ pathname: '/checkins/reviews', params: { patientId } } as unknown as Href)}
+    />
   )
 }
 

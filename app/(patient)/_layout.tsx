@@ -19,7 +19,7 @@ import { showsReviewDot, useReviewStatusStore } from '../../stores/reviewStatusS
  * Check-in icon while this month's review is open and not submitted. Asked on launch and
  * when the app returns; opening or drafting the review does not clear it.
  */
-function useReviewDot(patientId: string | null | undefined): boolean {
+function useReviewDot(patientId: string | null | undefined): { dot: boolean; offered: boolean } {
   const refresh = useReviewStatusStore((s) => s.refresh)
   const status = useReviewStatusStore((s) => (patientId ? s.byPatient[patientId] : undefined))
   useEffect(() => {
@@ -28,7 +28,9 @@ function useReviewDot(patientId: string | null | undefined): boolean {
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active') refresh(patientId).catch(() => {}) })
     return () => sub.remove()
   }, [patientId, refresh])
-  return showsReviewDot(status)
+  // Offered = the server shows this person the review (founder, 14 Dec 2026, Q1: the daily
+  // Check-in restriction for dementia does not change monthly review eligibility).
+  return { dot: showsReviewDot(status), offered: !!status && status.status !== 'OFF' }
 }
 
 const ARABIC_TAB_LABEL = { fontFamily: ARABIC_FACE.regular, fontWeight: '400' as const }
@@ -118,7 +120,9 @@ function PatientNativeTabs() {
         cognitiveStatus: patient.cognitive_status,
       })
     : false
-  const reviewDot = useReviewDot(patient?.id)
+  const { dot: reviewDot, offered: reviewOffered } = useReviewDot(patient?.id)
+  // The daily Check-in stays hidden for dementia, but the tab shows when the monthly review is offered.
+  const hideCheckinTab = skipCheckin && !reviewOffered
   // Labels in the system's own face and size in both languages: Noto's tall Arabic
   // lines made them big and close to the icons (founder, 18 Nov 2026). The order of
   // the tabs stays the same in Arabic (modules/prevelet-rtl).
@@ -141,7 +145,7 @@ function PatientNativeTabs() {
       </NativeTabs.Trigger>
       {/* Dementia / cognitive-impairment patients aren't asked to check in,
           so the tab disappears for them. */}
-      <NativeTabs.Trigger name="checkin" hidden={skipCheckin}>
+      <NativeTabs.Trigger name="checkin" hidden={hideCheckinTab}>
         <Icon sf={{ default: 'checklist', selected: 'checklist.checked' }} androidSrc={{ default: <VectorIcon family={Ionicons} name="clipboard-outline" />, selected: <VectorIcon family={Ionicons} name="clipboard" /> }} />
         <Label>{t('tab_checkin')}</Label>
         {reviewDot ? <Badge /> : null}
@@ -170,7 +174,9 @@ function PatientWebTabs() {
         cognitiveStatus: patient.cognitive_status,
       })
     : false
-  const reviewDot = useReviewDot(patient?.id)
+  const { dot: reviewDot, offered: reviewOffered } = useReviewDot(patient?.id)
+  // The daily Check-in stays hidden for dementia, but the tab shows when the monthly review is offered.
+  const hideCheckinTab = skipCheckin && !reviewOffered
 
   return (
     <Tabs
@@ -238,7 +244,7 @@ function PatientWebTabs() {
         options={{
           title: t('tab_checkin'),
           tabBarAccessibilityLabel: t('tab_checkin'),
-          href: skipCheckin ? null : undefined, // hidden for dementia/impaired patients
+          href: hideCheckinTab ? null : undefined, // hidden for dementia/impaired patients unless the monthly review is offered
           tabBarBadge: reviewDot ? '' : undefined,
           tabBarBadgeStyle: { backgroundColor: theme.notice.regular, minWidth: 10, maxHeight: 10, borderRadius: 5, top: 2 },
           tabBarIcon: ({ color, focused }) => (

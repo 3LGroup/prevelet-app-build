@@ -153,7 +153,6 @@ export interface Patient {
   monthly_review_due_on?: string | null
   ramadan_mode?: RamadanModeState | null
   /** A help request waits this long for one caregiver before the next is asked (5 by default, 20261123010000). */
-  help_step_minutes?: number | null
 }
 
 export interface RamadanModeState {

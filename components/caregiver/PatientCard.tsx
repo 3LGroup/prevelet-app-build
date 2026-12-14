@@ -23,12 +23,13 @@ import { HealthCard } from './health-ui'
 import type { PatientWithLatestReading } from '../../types/database'
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
+import { isOutdated, type FreshnessSensor } from '../../lib/vitalFreshness'
 import { formatRelativeTime } from '../../lib/utils'
 import { monitoringStatus, type MonitoringStatus } from '../../lib/monitoring-status'
 import { statusLabel } from '../../lib/monitoring-labels'
 import { homeVitals, type HomeVitalKey } from '../../lib/homeVitals'
 import { useCardVitalsStore } from '../../stores/cardVitalsStore'
-import { STEP_GOAL_DEFAULT } from '../../lib/activity'
+import { goalOf } from '../../lib/activity'
 
 /** Statuses backed by a recent reliable reading — the only ones that show values. */
 const FRESH: ReadonlySet<MonitoringStatus> = new Set(['stable', 'learning', 'review'])
@@ -52,6 +53,9 @@ const SHORT: Record<HomeVitalKey, string> = {
 function compact(n: number): string {
   return n >= 1000 ? `${(Math.round(n / 100) / 10).toString()}k` : String(n)
 }
+
+/** Founder, 14 Dec 2026, Q7: a reading past its sensor's limit shows grey (lib/vitalFreshness.ts). */
+const FRESHNESS: Partial<Record<HomeVitalKey, FreshnessSensor>> = { hr: 'heart_rate', bp: 'blood_pressure', spo2: 'spo2', temp: 'temperature' }
 
 function vitalValue(key: HomeVitalKey, p: PatientWithLatestReading, fresh: boolean): string {
   const r = fresh ? p.latest_reading : null
@@ -115,7 +119,8 @@ export function PatientCard({ patient, onPress }: PatientCardProps) {
   const vitals = mine?.length ? mine : homeVitals(patient.hidden_vitals ?? [], patient.glucose_on_home === true)
   const meds = patient.medication_adherence
   const tasks = patient.tasks_today
-  const goal = patient.step_goal && patient.step_goal > 0 ? patient.step_goal : STEP_GOAL_DEFAULT
+  // No default goal (founder, 14 Dec 2026, Q9): an empty ring with the step count until one is set.
+  const goal = goalOf(patient.step_goal)
   const steps = patient.steps_today ?? 0
 
   return (
@@ -142,9 +147,11 @@ export function PatientCard({ patient, onPress }: PatientCardProps) {
         <View style={styles.vitalsRow}>
           {vitals.map((k) => {
             const v = vitalValue(k, patient, fresh)
+            const sensor = FRESHNESS[k]
+            const old = v !== '—' && !!sensor && isOutdated(sensor, patient.latest_reading?.timestamp)
             return (
               <View key={k} style={styles.vitalCell} accessible accessibilityLabel={`${t(SHORT[k])}: ${v === '—' ? t('cgc.noValue') : v}`}>
-                <AppText variant="headline" weight="600" color={iOS.label} numberOfLines={1} style={styles.vitalValue}>{v}</AppText>
+                <AppText variant="headline" weight="600" color={old ? iOS.secondaryLabel : iOS.label} numberOfLines={1} style={styles.vitalValue}>{v}</AppText>
                 <Footnote color={iOS.secondaryLabel} numberOfLines={1}>{t(SHORT[k])}</Footnote>
               </View>
             )
@@ -163,7 +170,7 @@ export function PatientCard({ patient, onPress }: PatientCardProps) {
           text={tasks && tasks.total > 0 ? `${tasks.done}/${tasks.total}` : '—'}
           label={t('cgc.ringTasks')}
         />
-        <CardRing value={steps / goal} text={patient.steps_today != null ? compact(steps) : '—'} label={t('cgc.ringActivity')} />
+        <CardRing value={goal != null ? steps / goal : 0} text={patient.steps_today != null ? compact(steps) : '—'} label={t('cgc.ringActivity')} />
       </View>
     </HealthCard>
   )

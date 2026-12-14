@@ -32,7 +32,7 @@ export const en: Record<string, string> = {
   // ---- Caregiver: connect with a code ----
   'team.connectTitle': 'Add someone whose health you follow.',
   'team.connectIntro': 'Ask them for their invitation code. They can create one in Profile › Caregivers & Sharing.',
-  'team.codeLabel': 'Invitation code',
+  'team.codeLabel': 'Enter invitation code',
   'team.codePlaceholder': 'ABC123',
   'team.relationshipLabel': 'How are you related? (optional)',
   'team.relationshipPlaceholder': 'e.g. Daughter',
@@ -77,7 +77,7 @@ export const ar: Record<string, string> = {
 
   'team.connectTitle': 'أضف شخصا تتابع صحته.',
   'team.connectIntro': 'اطلب رمز الدعوة من الشخص الذي ترعاه. يمكن إنشاؤه من الملف › مقدمو الرعاية والمشاركة.',
-  'team.codeLabel': 'رمز الدعوة',
+  'team.codeLabel': 'إدخال رمز الدعوة',
   'team.codePlaceholder': 'ABC123',
   'team.relationshipLabel': 'ما صلة القرابة؟ (اختياري)',
   'team.relationshipPlaceholder': 'مثال: ابنة',

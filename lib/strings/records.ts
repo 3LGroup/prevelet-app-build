@@ -30,11 +30,11 @@ export const en: Record<string, string> = {
   'rec.exportCta': 'Export Health Report',
   'rec.adhTitle': 'Medication adherence · this month',
   'rec.adhScheduled': 'Scheduled',
-  'rec.adhOnTime': 'On time',
-  'rec.adhPct': 'On-time adherence',
+  'rec.adhConfirmed': 'Confirmed',
+  'rec.adhPctAll': 'Adherence',
+  'rec.adhA11yAll': 'Medication adherence this month: {confirmed} of {scheduled} scheduled doses confirmed, {pct}%.',
   'rec.adhFootnote': 'Based on confirmed doses. A dose with no answer within 24 hours counts as missed.',
   'rec.adhNone': 'No scheduled doses this month yet.',
-  'rec.adhA11y': 'Medication adherence this month: {onTime} of {scheduled} scheduled doses on time, {pct}%.',
   'rec.adhHint': 'Opens My Medications',
 
   // ── Shared ──
@@ -332,11 +332,11 @@ export const ar: Record<string, string> = {
   'rec.exportCta': 'تصدير التقرير الصحي',
   'rec.adhTitle': 'الالتزام بالأدوية · هذا الشهر',
   'rec.adhScheduled': 'المجدولة',
-  'rec.adhOnTime': 'في موعدها',
-  'rec.adhPct': 'نسبة الالتزام بالموعد',
+  'rec.adhConfirmed': 'المؤكدة',
+  'rec.adhPctAll': 'نسبة الالتزام',
+  'rec.adhA11yAll': 'الالتزام بالأدوية هذا الشهر: تم تأكيد {confirmed} من {scheduled} جرعة مجدولة، بنسبة {pct}%.',
   'rec.adhFootnote': 'بناء على الجرعات المؤكدة. تحتسب الجرعة فائتة إذا لم يسجل تناولها أو تخطيها خلال 24 ساعة.',
   'rec.adhNone': 'لا توجد جرعات مجدولة هذا الشهر حتى الآن.',
-  'rec.adhA11y': 'الالتزام بالأدوية هذا الشهر: {onTime} من {scheduled} جرعة مجدولة في موعدها، بنسبة {pct}%.',
   'rec.adhHint': 'يفتح صفحة أدويتي',
 
   // ── Shared ──

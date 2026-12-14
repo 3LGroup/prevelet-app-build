@@ -700,7 +700,7 @@ export function buildReportHtml(src: ReportSource, computed: ComputedReport = co
     blocks.push(note(ADHERENCE_NOTE))
   }
 
-  // 5 Laboratory Records (if any). Trend charts wait for SFDA (LAB_TREND_ENABLED, off).
+  // 5 Laboratory Records (if any). No trend charts in the export (spec 5 lists the records only).
   if (computed.labs.length > 0) {
     blocks.push(h2('Laboratory Records'))
     blocks.push(table(['Test', 'Latest Result', 'Unit', 'Date'], computed.labs.map((l) => [esc(l.test), esc(l.latest), esc(l.unit), esc(l.date)])))

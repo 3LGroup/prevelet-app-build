@@ -8,7 +8,7 @@ export const en: Record<string, string> = {
   'cgd.tabNotifications': 'Notifications',
   'cgd.filterEveryone': 'Everyone',
   'cgd.filterA11y': 'Show {name}',
-  'cgd.segUpdates': 'Regular',
+  'cgd.segUpdates': 'Regular', // founder, 14 Dec 2026, Q19
   'cgd.reminders': 'Reminders',
   'cgd.remindersNone': 'No upcoming reminders.',
   'cgd.remindersUnavailable': "Couldn't load reminders.",
@@ -64,7 +64,7 @@ export const en: Record<string, string> = {
   'cgd.chgStopped': 'stopped',
   'cgd.chgCompleted': 'course finished',
   'cgd.chgRemoved': 'removed (entered in error)',
-  'cgd.segAlertsCount': 'Attention ({count})',
+  'cgd.segAlertsCount': 'Needs Attention ({count})',
 
   // ---- Patient dashboard ----
   'cgd.clinicalTitle': 'Clinical detail',
@@ -100,6 +100,9 @@ export const en: Record<string, string> = {
   'cgd.secActivitySub': 'Steps and goal',
   'cgd.secReminders': 'Reminders',
   'cgd.secRemindersSub': 'Scheduled reminders',
+  'cgd.secReview': 'Monthly Health Review',
+  'cgd.secReviewSub': 'Results and history',
+  'cgd.reviewCompletedBy': 'Monthly Health Review completed by {name}',
   'cgd.secRecords': 'Medical Records',
   'cgd.secRecordsSub': 'Documents and history',
   'cgd.secLocation': 'Location',
@@ -152,7 +155,7 @@ export const ar: Record<string, string> = {
   'cgd.tabNotifications': 'الإشعارات',
   'cgd.filterEveryone': 'الجميع',
   'cgd.filterA11y': 'عرض {name}',
-  'cgd.segUpdates': 'عادية',
+  'cgd.segUpdates': 'الإشعارات العامة',
   'cgd.reminders': 'التذكيرات',
   'cgd.remindersNone': 'لا توجد تذكيرات قادمة.',
   'cgd.remindersUnavailable': 'تعذر تحميل التذكيرات.',
@@ -208,7 +211,7 @@ export const ar: Record<string, string> = {
   'cgd.chgStopped': 'إيقاف',
   'cgd.chgCompleted': 'انتهاء المدة',
   'cgd.chgRemoved': 'حذف (أدخل خطأ)',
-  'cgd.segAlertsCount': 'تستدعي الانتباه ({count})',
+  'cgd.segAlertsCount': 'الإشعارات المهمة ({count})',
 
   // ---- Patient dashboard ----
   'cgd.clinicalTitle': 'التفاصيل السريرية',
@@ -243,6 +246,9 @@ export const ar: Record<string, string> = {
   'cgd.secActivitySub': 'الخطوات والهدف',
   'cgd.secReminders': 'التذكيرات',
   'cgd.secRemindersSub': 'التذكيرات المجدولة',
+  'cgd.secReview': 'المراجعة الصحية الشهرية',
+  'cgd.secReviewSub': 'النتائج والسجل',
+  'cgd.reviewCompletedBy': 'تم إكمال المراجعة الصحية الشهرية بواسطة {name}',
   'cgd.secRecords': 'السجلات الطبية',
   'cgd.secRecordsSub': 'المستندات والسجل',
   'cgd.secLocation': 'الموقع',

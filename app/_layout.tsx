@@ -4,7 +4,7 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native
 import { useFonts } from 'expo-font'
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter'
 import { Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold } from '@expo-google-fonts/geist'
-import { NotoSansArabic_400Regular, NotoSansArabic_500Medium, NotoSansArabic_600SemiBold } from '@expo-google-fonts/noto-sans-arabic'
+import { IBMPlexSansArabic_400Regular, IBMPlexSansArabic_500Medium, IBMPlexSansArabic_600SemiBold } from '@expo-google-fonts/ibm-plex-sans-arabic'
 // The editorial voice. Rationed to one hero line per screen and one emotional
 // word per card — see components/ui/Editorial.tsx, the only place it is set.
 import {
@@ -93,12 +93,12 @@ export default function RootLayout() {
     // Prevelet brand type (Phase 7 / Phase 8).
     // Latin: Inter stands in for Avenir Next LT Pro (pending licensing) — see
     // constants/design.ts FONT for the single swap point.
-    // Arabic: Noto Sans Arabic (chosen 16 Nov 2026), one font per weight.
+    // Arabic: IBM Plex Sans Arabic (founder, 14 Dec 2026), one font per weight.
     Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold,
     // English app text (founder's handoff, 15 Nov 2026).
     Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold,
-    // Arabic app text (chosen 16 Nov 2026).
-    NotoSansArabic_400Regular, NotoSansArabic_500Medium, NotoSansArabic_600SemiBold,
+    // Arabic app text (founder, 14 Dec 2026, Q20).
+    IBMPlexSansArabic_400Regular, IBMPlexSansArabic_500Medium, IBMPlexSansArabic_600SemiBold,
     PlayfairDisplay_400Regular, PlayfairDisplay_400Regular_Italic, PlayfairDisplay_500Medium,
     Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold,
     ...FontAwesome.font,
@@ -143,7 +143,7 @@ function RootLayoutNav() {
   // 1.4 (140%), which silently violated that for anyone who never found the
   // in-app toggle. MAX_TEXT_SCALE is the floor; the toggle lifts it entirely.
   //
-  // Script: Arabic renders in Noto Sans Arabic; components/ui/Text.tsx picks
+  // Script: Arabic renders in IBM Plex Sans Arabic; components/ui/Text.tsx picks
   // the font for each weight, since a named font ignores fontWeight. LATIN TAKES
   // NO FAMILY AT ALL — design system v2 is built on SF Pro via Dynamic Type, and the way
   // to get SF Pro on iOS is to name no family and let the platform resolve its

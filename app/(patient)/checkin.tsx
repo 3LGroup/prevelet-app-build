@@ -36,12 +36,24 @@ export default function CheckinScreen() {
   }, [patientId, refreshReview]))
   const v1 = review && review.status !== 'OFF' ? review : null
 
-  // Dementia / cognitive impairment: we rely on vitals and the caregiver
-  // instead of asking (lib/checkin-questions.ts → shouldSkipCheckin).
+  const reviewCard = v1 ? (
+    <ReviewCard
+      status={v1}
+      onStart={() => router.push(REVIEW)}
+      onResult={(id) => router.push({ pathname: '/checkins/review-result', params: { id } } as unknown as Href)}
+      onHistory={() => router.push(REVIEWS)}
+    />
+  ) : null
+
+  // Dementia / cognitive impairment: no daily check-in; we rely on vitals and the caregiver
+  // instead of asking (lib/checkin-questions.ts → shouldSkipCheckin). The monthly review is
+  // still offered (founder, 14 Dec 2026, Q1): the Individual or the Care Admin completes it.
   if (s.skip) {
     return (
       <Screen title={t('ci.title')} maxWidth={720}>
-        <StatusView icon="shield-checkmark-outline" title={t('ci.noCheckinNeeded')} body={t('ci.noCheckinNeededBody')} announce={false} />
+        {reviewCard ?? (
+          <StatusView icon="shield-checkmark-outline" title={t('ci.noCheckinNeeded')} body={t('ci.noCheckinNeededBody')} announce={false} />
+        )}
       </Screen>
     )
   }
@@ -67,14 +79,7 @@ export default function CheckinScreen() {
         ) : null}
 
         <DailyCard done={s.dailyDone} loading={s.loading} onStart={() => router.push(DAILY)} />
-        {v1 ? (
-          <ReviewCard
-            status={v1}
-            onStart={() => router.push(REVIEW)}
-            onResult={(id) => router.push({ pathname: '/checkins/review-result', params: { id } } as unknown as Href)}
-            onHistory={() => router.push(REVIEWS)}
-          />
-        ) : (
+        {reviewCard ?? (
           <MonthlyCard monthly={s.monthly} loading={s.loading} onStart={() => router.push(MONTHLY)} />
         )}
         <SummaryCard onOpen={() => router.push(SUMMARY)} />

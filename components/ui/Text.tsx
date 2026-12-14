@@ -8,7 +8,7 @@ import { arabicFaceFor, arabicLineHeight, isArabicFace } from '../../lib/arabicT
 import { geistFaceFor, isGeistFace } from '../../lib/latinType'
 
 /**
- * Arabic text in Noto Sans Arabic, at the font its weight calls for, with lines tall
+ * Arabic text in IBM Plex Sans Arabic, at the font its weight calls for, with lines tall
  * enough for its marks. A face set on purpose (the logo, a monospace log, Geist
  * digits) keeps itself. letterSpacing is cleared because it pulls connected Arabic
  * letters apart.
@@ -53,7 +53,7 @@ if (!IS_RTL) {
 
 /**
  * Use these instead of react-native's Text and TextInput (a test enforces it):
- * Noto Sans Arabic in Arabic, Geist in English.
+ * IBM Plex Sans Arabic in Arabic, Geist in English.
  */
 export const Text = IS_RTL ? ArabicText : LatinText
 export const TextInput = IS_RTL ? ArabicTextInput : LatinTextInput
@@ -69,7 +69,7 @@ type Props = TextProps & {
 }
 
 /**
- * iOS type-ramp text in the app's face (Geist / Noto Sans Arabic). Defaults to `body` at the
+ * iOS type-ramp text in the app's face (Geist / IBM Plex Sans Arabic). Defaults to `body` at the
  * primary label color. e.g. <AppText variant="largeTitle">…</AppText>
  */
 export function AppText({ variant = 'body', color, weight, center, style, ...rest }: Props) {

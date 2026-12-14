@@ -102,7 +102,8 @@ export function MonthlyCard({ monthly, loading, onStart }: { monthly: MonthlySta
 /**
  * Monthly Health Review V1.0 (docs/v1-spec, master spec 06, 13): open this month until submitted,
  * then the stored result; the history once there is one. Shown only where the server offers the
- * review (release-blocked: test accounts), in place of MonthlyCard. The spec's own strings only.
+ * review, in place of MonthlyCard. The spec's own strings only. A caregiver who is not the Care
+ * Admin sees results and history only (founder, 14 Dec 2026, Q3): no Start while it is open.
  */
 export function ReviewCard({ status, onStart, onResult, onHistory }: {
   status: ReviewStatus
@@ -114,7 +115,7 @@ export function ReviewCard({ status, onStart, onResult, onHistory }: {
   return (
     <Card>
       <CardHead icon="calendar-outline" title={t('rev.SCREEN_REVIEW_TITLE')} />
-      {status.status === 'OPEN' ? (
+      {status.status === 'OPEN' && !status.canSubmit ? null : status.status === 'OPEN' ? (
         <>
           <Body color={iOS.label}>{t('rev.SCREEN_REVIEW_INTRO')}</Body>
           <View style={styles.cta}>

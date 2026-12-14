@@ -9,7 +9,8 @@
  *  - vital-sign and glucose thresholds and their notifications (lib/clinical/v1Rules.ts),
  *    since rewritten by the V1 Backend & Functional Specification (5 Dec 2026); its two
  *    notices awaiting validation are the last two switches below
- *  - lab result trends (LAB_TREND_ENABLED in lib/records/labTrend.ts)
+ *  - lab result trends (LAB_TREND_ENABLED in lib/records/labTrend.ts), switched on
+ *    14 Dec 2026 once SFDA approved descriptive trends (founder, Q13)
  *
  * Everything below is switched off, not deleted, so any part can come back
  * after SFDA by setting it to true. Automatic AI reading of lab reports is off

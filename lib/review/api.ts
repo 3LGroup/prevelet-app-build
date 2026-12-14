@@ -8,8 +8,8 @@ import type { ReviewAnswers, ReviewRoute } from './flow'
 
 export type ReviewStatus =
   /** The server answers for this person this month and nothing is submitted yet (the tab dot, 06.03). */
-  | { status: 'OPEN'; period: string; submittedBy: 'INDIVIDUAL' | 'ADMIN_CAREGIVER'; draft: boolean; hasHistory: boolean }
-  | { status: 'SUBMITTED'; period: string; review: { id: string }; hasHistory: boolean }
+  | { status: 'OPEN'; period: string; submittedBy: 'INDIVIDUAL' | 'ADMIN_CAREGIVER'; draft: boolean; hasHistory: boolean; canSubmit: boolean }
+  | { status: 'SUBMITTED'; period: string; review: { id: string }; hasHistory: boolean; canSubmit: boolean }
   /** Not available here: not released for this account, a condition waiting on founder question 1, or offline. */
   | { status: 'OFF' }
 
@@ -30,8 +30,10 @@ async function call(action: 'status' | 'route' | 'submit', patientId: string): P
 export async function fetchReviewStatus(patientId: string): Promise<ReviewStatus> {
   try {
     const r = await call('status', patientId)
-    if (r.ok && r.body?.status === 'OPEN') return { status: 'OPEN', period: r.body.period, submittedBy: r.body.submittedBy, draft: !!r.body.draft, hasHistory: !!r.body.hasHistory }
-    if (r.ok && r.body?.status === 'SUBMITTED') return { status: 'SUBMITTED', period: r.body.period, review: r.body.review, hasHistory: true }
+    // canSubmit: false for a caregiver who is not the Care Admin (view only, founder 14 Dec 2026, Q3).
+    const canSubmit = r.body?.canSubmit !== false
+    if (r.ok && r.body?.status === 'OPEN') return { status: 'OPEN', period: r.body.period, submittedBy: r.body.submittedBy, draft: !!r.body.draft, hasHistory: !!r.body.hasHistory, canSubmit }
+    if (r.ok && r.body?.status === 'SUBMITTED') return { status: 'SUBMITTED', period: r.body.period, review: r.body.review, hasHistory: !!r.body.hasHistory, canSubmit }
   } catch (e) {
     console.warn('[review] status failed:', e)
   }
@@ -119,9 +121,10 @@ export interface StoredReview {
   safety_message_ids: string[]
   displayed_text_snapshot: { en: SnapshotSide; ar: SnapshotSide } | null
   submitted_by: 'INDIVIDUAL' | 'ADMIN_CAREGIVER'
+  submitted_by_name_snapshot?: string | null
   submitted_at: string
 }
-const COLUMNS = 'id, patient_id, review_period, processing_status, patient_level, displayed_recommendations, reminder_ids, safety_message_ids, displayed_text_snapshot, submitted_by, submitted_at'
+const COLUMNS = 'id, patient_id, review_period, processing_status, patient_level, displayed_recommendations, reminder_ids, safety_message_ids, displayed_text_snapshot, submitted_by, submitted_by_name_snapshot, submitted_at'
 
 export async function fetchStoredReview(id: string): Promise<StoredReview | null> {
   const { data, error } = await supabase.from('health_reviews').select(COLUMNS).eq('id', id).maybeSingle()
@@ -129,10 +132,13 @@ export async function fetchStoredReview(id: string): Promise<StoredReview | null
   return (data as StoredReview | null) ?? null
 }
 
-/** Every submitted review, latest first (13.03). Readable by the person and linked caregivers (RLS). */
+/**
+ * Completed reviews only, latest first (13.03; founder, 14 Dec 2026, Q2: an incomplete or
+ * missed month is never listed). Readable by the person and linked caregivers (RLS).
+ */
 export async function fetchReviewHistory(patientId: string): Promise<StoredReview[]> {
   const { data, error } = await supabase.from('health_reviews').select(COLUMNS)
-    .eq('patient_id', patientId).in('processing_status', ['COMPLETED', 'INSUFFICIENT_DATA'])
+    .eq('patient_id', patientId).eq('processing_status', 'COMPLETED')
     .order('review_period', { ascending: false })
   if (error) throw error
   return (data ?? []) as StoredReview[]
