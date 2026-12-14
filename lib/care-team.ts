@@ -52,13 +52,6 @@ export async function removeCaregiver(patientId: string, caregiverId: string) {
   return { ok: true as const }
 }
 
-/** The Care Admin (or the person) lets another caregiver edit medicines and tasks, or stops it. */
-export async function setCaregiverEditAccess(patientId: string, caregiverId: string, allow: boolean) {
-  const { error } = await supabase.rpc('set_caregiver_edit_access', { p_patient_id: patientId, p_caregiver_id: caregiverId, p_allow: allow })
-  if (error) return { ok: false as const, errorKey: errorKey(error.message) }
-  return { ok: true as const }
-}
-
 export async function setCaregiverRole(patientId: string, caregiverId: string, role: 'care_admin' | 'caregiver') {
   const { error } = await supabase.rpc('set_caregiver_role', { p_patient_id: patientId, p_caregiver_id: caregiverId, p_role: role })
   if (error) return { ok: false as const, errorKey: errorKey(error.message) }

@@ -10,7 +10,7 @@ import { useRouter } from 'expo-router'
 import { AppText, ForwardChevron, Glass, iOS, iOSRadius as radius } from '../ui'
 import { supabase } from '../../lib/supabase'
 import { weeklyAdherence, withScheduleHistory, type WeeklyAdherence } from '../../lib/meds/doses'
-import { monthBounds } from '../../lib/records/summaries'
+import { partsIn, wallToDate } from '../../lib/meds/zone'
 import type { Medication, MedicationChange, MedicationLog } from '../../types/database'
 import { t } from '../../lib/i18n'
 
@@ -24,7 +24,12 @@ export function AdherenceCard({ patientId, refreshKey = 0 }: { patientId: string
 
   const load = useCallback(async () => {
     setLoading(true)
-    const { from, to } = monthBounds()
+    // This month on the person's own clock (their zone), like Insights and the dose schedule.
+    const { data: pz } = await supabase.from('patients').select('timezone').eq('id', patientId).maybeSingle()
+    const tz = (pz as { timezone?: string | null } | null)?.timezone ?? undefined
+    const p = partsIn(new Date(), tz)
+    const from = wallToDate(p.y, p.m, 1, 0, 0, tz)
+    const to = p.m === 12 ? wallToDate(p.y + 1, 1, 1, 0, 0, tz) : wallToDate(p.y, p.m + 1, 1, 0, 0, tz)
     const [meds, logs, changes] = await Promise.all([
       supabase.from('medications').select('*').eq('patient_id', patientId),
       supabase.from('medication_logs').select('*').eq('patient_id', patientId)
@@ -39,7 +44,7 @@ export function AdherenceCard({ patientId, refreshKey = 0 }: { patientId: string
     } else {
       setFailed(false)
       const history = withScheduleHistory((meds.data as Medication[]) ?? [], (changes.data as MedicationChange[]) ?? [])
-      setSum(weeklyAdherence(history, (logs.data as MedicationLog[]) ?? [], from, to))
+      setSum(weeklyAdherence(history, (logs.data as MedicationLog[]) ?? [], from, to, new Date(), tz))
       setLoaded(true)
     }
     setLoading(false)

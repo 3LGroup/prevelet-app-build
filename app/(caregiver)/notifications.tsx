@@ -99,6 +99,7 @@ function activityLine(a: CareActivity, names: PeopleNames): string {
     }
     case 'record_added':
       return a.payload?.record === 'visit' ? t('cgc.actVisit', { patient }) : t('cgc.actObservation', { patient })
+    case 'record_updated': return t('cgc.actRecordUpdated', { patient }) // Q11: "Medical Record Updated"
     case 'reading_entered': {
       const reading = t(READING_KEY[String(a.payload?.reading)] ?? 'cgd.readingGeneric')
       return byPatient ? tg('cgc.actReadingSelf', { patient, reading }, p?.gender) : t('cgc.actReadingBy', { patient, caregiver: actor, reading })
@@ -143,7 +144,7 @@ function valueText(f: string, v: string | null): string {
   switch (f) {
     case 'times': return v.split(',').filter(Boolean).map(clock).join(', ') || '—'
     case 'due_at': case 'appointment_at': return Number.isNaN(Date.parse(v)) ? v : fmtDateTime(v)
-    case 'start_date': case 'end_date': return day(v)
+    case 'start_date': case 'end_date': case 'report_date': return day(v)
     case 'repeat': { const c = repeatChoice(v); return c ? t(`med.repeat_${c}`) : v }
     case 'booked': case 'enabled': return v === 'true' ? t('cgd.yes') : t('cgd.no')
     case 'task_type': return taskTypeLabel(v)
@@ -184,6 +185,8 @@ function activityDetails(a: CareActivity): string[] {
   } else if (a.kind === 'lab_uploaded') {
     if (typeof p.file_name === 'string' && p.file_name) out.push(p.file_name)
     if (typeof p.report_date === 'string' && p.report_date) out.push(t('cgd.detReportDate', { date: day(p.report_date) }))
+  } else if (a.kind === 'record_updated') {
+    if (typeof p.file_name === 'string' && p.file_name) out.push(p.file_name)
   } else if (a.kind === 'record_added') {
     // Named by the imported file when there is one (founder, 24 Nov 2026).
     const name = (typeof p.file_name === 'string' && p.file_name) || (typeof p.title === 'string' && p.title) || ''

@@ -1,7 +1,8 @@
 /**
  * May the person on this phone add, change or remove someone's medicines and tasks?
- * (File 02; migrations 20261122020000, 20261123000000.) The person themself: yes. A
- * caregiver: as that person's Care Admin, or when the Care Admin gave them edit access.
+ * (File 02; migrations 20261122020000, 20261214030000.) The person themself: yes. A
+ * caregiver: only as that person's Care Admin (founder, 14 Dec 2026, Q16: no separate edit
+ * access; a Care Admin may make another caregiver Care Admin instead).
  * Everyone linked still confirms doses and marks tasks done.
  *
  * `null` while it is being looked up: screens hide edit controls until it says yes,
@@ -18,12 +19,12 @@ export function useCanEditCare(patientId: string | null | undefined, viewer: 'pa
   useEffect(() => {
     if (viewer !== 'caregiver' || !patientId || !me) return
     let live = true
-    supabase.from('caregiver_patients').select('role, can_edit_care')
+    supabase.from('caregiver_patients').select('role')
       .eq('patient_id', patientId).eq('caregiver_id', me).maybeSingle()
       .then(({ data, error }) => {
         if (error) console.warn('[care-role] not loaded:', error.message)
-        const row = data as { role?: string; can_edit_care?: boolean } | null
-        if (live) setAdmin(row?.role === 'care_admin' || row?.can_edit_care === true)
+        const row = data as { role?: string } | null
+        if (live) setAdmin(row?.role === 'care_admin')
       })
     return () => { live = false }
   }, [viewer, patientId, me])

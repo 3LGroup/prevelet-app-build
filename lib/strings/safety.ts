@@ -49,7 +49,7 @@ export const en: Record<string, string> = {
 export const ar: Record<string, string> = {
   'safety.urgentAlert': 'تنبيه عاجل',
   'safety.assistanceNeeded': 'مطلوب مساعدة',
-  'safety.pleaseCheckIn': 'يرجى الاطمئنان الآن',
+  'safety.pleaseCheckIn': 'يرجى إكمال المتابعة الآن',
   'safety.checkInBody': 'قد يحتاج {name} إلى انتباهك. يرجى التحقق من حالته.',
   'safety.assistanceRequest': 'طلب مساعدة من مقدم الرعاية',
   'safety.mayNeedHelp': 'قد تكون هناك حاجة لمساعدة {name}.',

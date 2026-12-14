@@ -243,7 +243,7 @@ export const en: Record<string, string> = {
   'ind.adhTitle': 'Medications',
   'ind.adhScheduled': 'Scheduled doses',
   'ind.adhConfirmed': 'Confirmed doses',
-  'ind.adhMissed': 'Missed doses',
+  'ind.adhMissed': 'Missed Doses', // Q25
   'ind.adhMedMissedOne': '{name} · 1 missed dose',
   'ind.adhMedMissedTwo': '{name} · 2 missed doses',
   'ind.adhMedMissedFew': '{name} · {count} missed doses',
@@ -311,7 +311,7 @@ export const ar: Record<string, string> = {
   'ind.gapBody': 'لم يسجل سوارك أي قراءات خلال الـ 24 ساعة الماضية، وقد يؤثر ذلك على اكتمال تقريرك الصحي. ما زالت الأدوية والمواعيد والسجلات متاحة.',
   'ind.gapTitle': 'تحديث المتابعة',
   'ind.gotIt': 'حسنا',
-  'ind.vitalCheckTitle': 'اطمئنان سريع على حالتك',
+  'ind.vitalCheckTitle': 'متابعة سريعة لحالتك',
 
   // ---- vitals ----
   'ind.vitalsTitle': 'المؤشرات الحيوية',

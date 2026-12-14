@@ -26,6 +26,7 @@ const ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
   daily_checkin_completed: 'clipboard-outline',
   appointment_added: 'calendar-outline',
   lab_uploaded: 'document-text-outline',
+  record_updated: 'document-text-outline',
   task_completed: 'checkbox-outline',
   appointment_booked: 'calendar-outline',
   appointment_attended: 'calendar-outline',
@@ -63,6 +64,8 @@ function line(a: CareActivity, names: PeopleNames): string {
       return tg('cgc.actCheckin', { patient }, p?.gender)
     case 'appointment_added':
       return t('cgc.actAppointment', { patient })
+    case 'record_updated':
+      return t('cgc.actRecordUpdated', { patient })
     case 'lab_uploaded':
       return t('cgc.actLab', { patient })
     case 'task_completed':

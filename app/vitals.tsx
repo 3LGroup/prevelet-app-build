@@ -220,7 +220,8 @@ function VitalTile({ vital: key, reading, loaded, viewer, patientId }: {
           </>
         ) : loaded ? (
           <>
-            <Body color={iOS.secondaryLabel} style={{ marginTop: 8 }}>{t('ind.unavailable')}</Body>
+            {/* Missing = "—" (founder, 14 Dec 2026, Q7); VoiceOver still says "Not available". */}
+            <AppText weight="600" style={[styles.value, { color: iOS.secondaryLabel, marginTop: 8 }]}>—</AppText>
             <Caption color={iOS.secondaryLabel} style={[styles.small, { marginTop: 3 }]}>
               {t(viewer === 'patient' ? 'ind.unavailableHint' : 'ind.unavailableHintOther')}
             </Caption>

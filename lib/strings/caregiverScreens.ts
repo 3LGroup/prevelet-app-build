@@ -458,7 +458,7 @@ export const ar: Record<string, string> = {
   'cg.monitoringControl': 'التحكم في المتابعة',
   'cg.total': 'الإجمالي',
   'cg.baseline': 'الأساس',
-  'cg.checkIn': 'الاطمئنان',
+  'cg.checkIn': 'المتابعة',
   'cg.daily': 'يوميا',
   'cg.every48hShort': 'كل 48 ساعة',
   'cg.weekly': 'أسبوعيا',

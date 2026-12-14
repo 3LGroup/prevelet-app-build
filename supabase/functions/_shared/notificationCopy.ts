@@ -358,7 +358,7 @@ export const TASK_TYPE_NAME: Record<string, Record<Lang, string>> = {
   food: { en: 'Meal', ar: 'الوجبة' },
   hydration: { en: 'Drink water', ar: 'شرب الماء' },
   toileting: { en: 'Bathroom', ar: 'دورة المياه' },
-  symptom_check: { en: 'Check-in', ar: 'الاطمئنان' },
+  symptom_check: { en: 'Check-in', ar: 'المتابعة' },
   exercise: { en: 'Exercise', ar: 'التمارين' },
   rest: { en: 'Rest', ar: 'الراحة' },
   personal: { en: 'Personal task', ar: 'مهمة شخصية' },

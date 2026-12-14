@@ -2,7 +2,7 @@
  * Arabic that matches the gender of the person acting (founder, 24 Nov 2026:
  * "Arabic grammar must match the gender of the person performing the action,
  * especially in notifications"; "عدلت أم سلطان تذكيرا", "أكدت أم سلطان تناول
- * دوائها", "أكملت أم سلطان الاطمئنان اليومي").
+ * دوائها", "أكملت أم سلطان المتابعة اليومية").
  *
  * The female form of each Arabic line whose subject is the Individual, read by
  * tg() in lib/i18n.ts when the app is in Arabic and the person's recorded gender
@@ -39,7 +39,7 @@ const APP: Record<string, string> = {
   'cgc.actAttendedSelf': 'أكدت {patient} حضور موعدها الطبي',
   'cgc.actNotAttendedSelf': 'أكدت {patient} عدم حضور موعدها الطبي',
   'cgc.actScheduleUpdatedSelf': 'تم تحديث جدول أدوية {patient} من حسابها الشخصي',
-  'cgc.actCheckin': 'أكملت {patient} الاطمئنان اليومي',
+  'cgc.actCheckin': 'أكملت {patient} المتابعة اليومية',
   'cgc.actMedSkippedSelf': 'تخطت {patient} جرعة مجدولة',
   'cgc.actTaskAddedSelf': 'أضافت {patient} مهمة',
   'cgc.actTaskEditedSelf': 'عدلت {patient} مهمة',

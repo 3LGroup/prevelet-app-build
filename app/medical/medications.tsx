@@ -20,8 +20,8 @@ import { LAYOUT, TOUCH } from '../../constants/design'
 import { useAuthStore } from '../../stores/authStore'
 import { getActiveRole } from '../../lib/role'
 import { t, fmtDate } from '../../lib/i18n'
-import { adherenceSummary, dayHistory, withScheduleHistory } from '../../lib/meds/doses'
-import { adherenceText, pctText } from '../../lib/meds/format'
+import { adherenceSummary, dayHistory, weeklyAdherence, withScheduleHistory } from '../../lib/meds/doses'
+import { adherenceText } from '../../lib/meds/format'
 import { medFmt } from '../../lib/meds/fmt'
 import { courseBucket, doseHistory } from '../../lib/meds/courses'
 import { fetchChanges, fetchLogs, fetchMedications } from '../../lib/meds/api'
@@ -72,6 +72,9 @@ export default function MedicationHistoryScreen() {
   const histMeds = useMemo(() => withScheduleHistory(meds, changes), [meds, changes])
   const summary = useMemo(() => adherenceSummary(histMeds, logs, start, end, now), [histMeds, logs, start, end]) // eslint-disable-line react-hooks/exhaustive-deps
   const text = adherenceText(summary, medFmt)
+  // The one adherence figure (founder, 14 Dec 2026, Q8): confirmed ÷ eligible scheduled doses, as in
+  // Records, Weekly Insights and the physician export. The dose classifications stay below it.
+  const adh = useMemo(() => weeklyAdherence(histMeds, logs, start, end, now), [histMeds, logs, start, end]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const months = useMemo(() => {
     const out: { label: string; value: string }[] = []
@@ -150,14 +153,14 @@ export default function MedicationHistoryScreen() {
           <Body color={iOS.secondaryLabel} style={{ marginTop: 12 }}>{t('med.adhNone')}</Body>
         ) : (
           <>
-            <View style={styles.tiles}>
-              <Tile label={t('med.adhScheduled')} value={String(summary.scheduled)} />
-              <Tile label={t('med.adhOnTime')} value={String(summary.onTime)} />
-              <Tile label={t('med.adhOnTimePct')} value={pctText(summary.onTimePct)} />
-            </View>
-            <Body style={{ marginTop: 12 }}>{text.onTime}</Body>
-            <Body>{text.detail}</Body>
-            <Body>{text.overall}</Body>
+            {adh ? (
+              <View style={styles.tiles}>
+                <Tile label={t('rec.adhScheduled')} value={String(adh.eligible)} />
+                <Tile label={t('rec.adhConfirmed')} value={String(adh.confirmed)} />
+                <Tile label={t('rec.adhPctAll')} value={`${adh.pct}%`} />
+              </View>
+            ) : null}
+            <Body style={{ marginTop: 12 }}>{text.detail}</Body>
           </>
         )}
         {!loading && !failed && summary.prnLogged > 0 ? (

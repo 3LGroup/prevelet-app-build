@@ -655,7 +655,7 @@ export const ar: Record<string, string> = {
   'acct.deleteIntro': 'سيؤدي حذف حسابك إلى إنهاء وصولك إلى بريڤيلت والخدمات المرتبطة به. سيتم حذف بياناتك الشخصية باستثناء البيانات التي يتطلب النظام الاحتفاظ بها. لا يمكن التراجع عن هذا الإجراء.',
   'acct.deleteWhatHeader': 'ما الذي سيتم حذفه',
   'acct.deleteItemLogin': 'حسابك وبيانات تسجيل الدخول',
-  'acct.deleteItemHealth': 'معلوماتك الصحية: القراءات والأدوية والمهام والتذكيرات والاطمئنان اليومي والمراجعات الشهرية',
+  'acct.deleteItemHealth': 'معلوماتك الصحية: القراءات والأدوية والمهام والتذكيرات والمتابعة اليومية والمراجعات الشهرية',
   'acct.deleteItemRecords': 'سجلاتك الطبية وصورك',
   'acct.deleteItemMembership': 'عضويتك',
   'acct.deleteItemCaregivers': 'وصول مقدمي الرعاية إلى معلوماتك',
@@ -723,7 +723,7 @@ export const ar: Record<string, string> = {
   'acct.unitKg': 'كغ',
   'acct.cmValue': '{n} سم',
   'acct.kgValue': '{n} كغ',
-  'acct.checkinStreak': 'أيام الاطمئنان المتتالية',
+  'acct.checkinStreak': 'أيام المتابعة المتتالية',
   'acct.personalFooter': 'يستخدم اسمك المفضل عند الترحيب بك، ويستخدم اسمك الكامل في التقارير المقدمة لطبيبك.',
 
   // ── My Health Profile ────────────────────────────────────────────────────
@@ -1041,7 +1041,7 @@ export const ar: Record<string, string> = {
   'acct.welcomeToPrevelet': 'مرحبا بك في بريڤيلت',
   'acct.howWillYouUse': 'كيف ستستخدم بريڤيلت؟',
   'acct.roleMonitorMyHealth': 'متابعة صحتي',
-  'acct.roleMonitorMyHealthDesc': 'تابع صحتك بنفسك من خلال السوار والأدوية والاطمئنان اليومي.',
+  'acct.roleMonitorMyHealthDesc': 'تابع صحتك بنفسك من خلال السوار والأدوية والمتابعة اليومية.',
   'acct.roleCareForSomeone': 'متابعة صحة شخص آخر',
   'acct.roleCareForSomeoneDesc': 'تابع صحة شخص تهتم برعايته واستلم تنبيهاته.',
   'acct.consentCheckbox': 'أوافق على أن يجمع بريڤيلت بياناتي الصحية ويستخدمها كما هو موضح.',

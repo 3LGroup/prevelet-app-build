@@ -27,7 +27,7 @@ import { mapsLink } from '../../services/location'
 import { formatGlucose } from '../../lib/glucose'
 import { isDailyCheckinDone, fetchLastReview } from '../../lib/checkin/data'
 import { monthlyStatus } from '../../lib/checkin/schedule'
-import { removeCaregiver, setCaregiverEditAccess, setCaregiverRole } from '../../lib/care-team'
+import { removeCaregiver, setCaregiverRole } from '../../lib/care-team'
 import { STATUS_ICON, STATUS_TONE, type MonitoringStatus } from '../../lib/monitoring-status'
 import { statusLabel, lastUpdatedText, locationLabel } from '../../lib/monitoring-labels'
 import type { Alert, BraceletReading, CareTeamMember, Reminder } from '../../types/database'
@@ -487,14 +487,6 @@ export function CareTeamPanel({ patientId, patientName, refreshKey }: {
     })
   }
 
-  // The Care Admin lets another caregiver edit medicines and tasks (founder, 23 Nov 2026).
-  const toggleEdit = async (m: CareTeamMember, allow: boolean) => {
-    setBusy(true)
-    const res = await setCaregiverEditAccess(patientId, m.caregiver_id, allow)
-    setBusy(false)
-    setMessage(res.ok ? null : t('cgd.editAccessFailed'))
-    load()
-  }
 
   const toggleRole = async (m: CareTeamMember) => {
     setBusy(true)
@@ -523,8 +515,7 @@ export function CareTeamPanel({ patientId, patientName, refreshKey }: {
                 {m.caregiver_id === me ? t('cgd.you', { name: m.name || t('team.caregiverFallback') }) : m.name || t('team.caregiverFallback')}
               </Body>
               <Footnote color={iOS.secondaryLabel} numberOfLines={1}>
-                {[m.relationship, m.linked_at ? t('team.since', { date: fmtDate(m.linked_at, { month: 'short', day: 'numeric', year: 'numeric' }) }) : null,
-                  m.role !== 'care_admin' && m.can_edit_care ? t('cgd.canEditShort') : null]
+                {[m.relationship, m.linked_at ? t('team.since', { date: fmtDate(m.linked_at, { month: 'short', day: 'numeric', year: 'numeric' }) }) : null]
                   .filter(Boolean).join(' · ')}
               </Footnote>
             </View>
@@ -544,19 +535,8 @@ export function CareTeamPanel({ patientId, patientName, refreshKey }: {
                   </Pressable>
                 </View>
               ) : null}
-              {iAmAdmin && m.caregiver_id !== me && m.role !== 'care_admin' ? (
-                <View style={styles.editAccess}>
-                  <Footnote color={iOS.secondaryLabel}>{t('cgd.canEdit')}</Footnote>
-                  <Switch
-                    value={!!m.can_edit_care}
-                    onValueChange={(v) => { void toggleEdit(m, v) }}
-                    disabled={busy}
-                    trackColor={{ false: iOS.fill, true: iOS.tint }}
-                    thumbColor={theme.surface.solid}
-                    accessibilityLabel={t('cgd.canEditA11y', { name: m.name ?? t('team.caregiverFallback') })}
-                  />
-                </View>
-              ) : null}
+              {/* No separate "edit access" (founder, 14 Dec 2026, Q16): only Care Admins among caregivers
+                  change medicines and tasks. To share editing, make the caregiver a Care Admin. */}
             </View>
           </View>
         ))
@@ -574,7 +554,6 @@ export function CareTeamPanel({ patientId, patientName, refreshKey }: {
 }
 
 const styles = StyleSheet.create({
-  editAccess: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
   reminderRow: { paddingVertical: 8 },
   cardHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 12, minHeight: TOUCH.min },
   cardIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: tintAlpha(0.12), marginEnd: 10 },
