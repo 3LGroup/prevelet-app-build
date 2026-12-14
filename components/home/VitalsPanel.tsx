@@ -30,7 +30,7 @@ import type { BraceletReading } from '../../types/database'
 import { ESTIMATED_VITALS, VITAL_ICON, VITAL_KEYS, VITAL_LABEL, type VitalKey } from './vitalTiles'
 import { homeVitals, toSaved, HOME_VITALS_MAX } from '../../lib/homeVitals'
 import { SheetSafeArea } from '../ui/AndroidSafe'
-import { isOutdated, type FreshnessSensor } from '../../lib/vitalFreshness'
+import { isOutdated, type FreshnessSensor, lastNightStart } from '../../lib/vitalFreshness'
 
 const LABEL = VITAL_LABEL
 const ICON = VITAL_ICON
@@ -90,7 +90,9 @@ export function VitalsPanel({
     const bp = latest(rows, (r) => (r.systolic != null && r.diastolic != null ? [r.systolic, r.diastolic] as const : null))
     const o2 = latest(rows, (r) => r.spo2)
     const tc = latest(rows, (r) => (r.body_temperature != null ? Number(r.body_temperature) : null))
-    const sl = latest(rows, (r) => (r.sleep_minutes && r.sleep_minutes > 0 ? r.sleep_minutes : null))
+    // Last night's only (founder, 14 Dec 2026): an older night is "—", not shown as current.
+    const nightFrom = lastNightStart().getTime()
+    const sl = latest(rows.filter((r) => Date.parse(r.timestamp) >= nightFrom), (r) => (r.sleep_minutes && r.sleep_minutes > 0 ? r.sleep_minutes : null))
     const midnight = new Date(); midnight.setHours(0, 0, 0, 0)
     const today = rows.filter((r) => Date.parse(r.timestamp) >= midnight.getTime() && r.steps != null)
     const steps = today.length ? { v: Math.max(...today.map((r) => Number(r.steps))), at: today[0].timestamp } : null

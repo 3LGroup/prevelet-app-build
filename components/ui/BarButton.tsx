@@ -13,7 +13,7 @@ import { theme } from '../../lib/theme'
 import { tintAlpha } from '../../constants/design'
 
 export function BarButton({
-  symbol, fallbackIcon, label, onPress, accessibilityLabel, color = theme.brand.tint,
+  symbol, fallbackIcon, label, onPress, accessibilityLabel, color = theme.brand.tint, round = false,
 }: {
   /** SF Symbol (iOS) + Ionicons stand-in (web/Android). Omit both for a text label. */
   symbol?: SFSymbol
@@ -23,9 +23,15 @@ export function BarButton({
   onPress: () => void
   accessibilityLabel: string
   color?: string
+  /**
+   * Narrow enough that iOS 26's glass around it is a 44-pt circle, like Apple's own back
+   * button, not a wider capsule (founder, 14 Dec 2026: the Arabic back button's size). The
+   * touch area stays 44 pt and more through hitSlop.
+   */
+  round?: boolean
 }) {
   return (
-    <Pressable onPress={onPress} hitSlop={8} style={styles.hit} accessibilityRole="button" accessibilityLabel={accessibilityLabel}>
+    <Pressable onPress={onPress} hitSlop={round ? 10 : 8} style={round && Platform.OS === 'ios' ? styles.round : styles.hit} accessibilityRole="button" accessibilityLabel={accessibilityLabel}>
       {label ? (
         // iOS 26 draws the glass circle round the bar button itself; elsewhere
         // the initial gets its own tinted disc, or it reads as a stray letter.
@@ -44,6 +50,8 @@ export function BarButton({
 
 const styles = StyleSheet.create({
   hit: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  // iOS 26 adds about 3 pt of glass on each side of a bar button's own view: 38 + 6 = 44.
+  round: { width: 38, height: 44, alignItems: 'center', justifyContent: 'center' },
   disc: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: tintAlpha(0.14) },
 })
 

@@ -22,8 +22,12 @@ import type {
   Task,
   Alert,
   MonitoringTier,
+  Medication,
+  MedicationLog,
 } from '../../types/database'
 import { goBack } from '../../lib/nav'
+import { dosesForDay } from '../../lib/meds/doses'
+import { dayKeyIn } from '../../lib/meds/zone'
 
 interface PatientDetail extends Patient {
   profiles: Profile | null
@@ -91,6 +95,8 @@ export default function PatientDetailScreen() {
   const [summary, setSummary] = useState<MonitoringSummary | null>(null)
   const [tasks, setTasks] = useState<Task[]>([])
   const [alerts, setAlerts] = useState<Alert[]>([])
+  // Today's doses and the person's clock, for the Overview card.
+  const [doseData, setDoseData] = useState<{ meds: Medication[]; logs: MedicationLog[]; tz?: string } | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [loading, setLoading] = useState(true)
 
@@ -154,14 +160,23 @@ export default function PatientDetailScreen() {
       // seconds on a phone). Readings are a window, coalesced: the MT4 watch
       // sends each vital in its own sparse packet, so the newest row alone is
       // usually a heartbeat with null HR/SpO2/temp/BP (see lib/vitals).
-      const [{ data: readings }, { data: taskData }, { data: alertData }, { count: openCount }, { data: sum }] = await Promise.all([
+      const [{ data: readings }, { data: taskData }, { data: alertData }, { count: openCount }, { data: sum }, { data: medRows }, { data: logRows }, { data: tzRow }] = await Promise.all([
         supabase.from('bracelet_readings').select('*').eq('patient_id', id).eq('quality', 'reliable').order('timestamp', { ascending: false }).limit(30),
         supabase.from('tasks').select('*').eq('patient_id', id).order('due_at', { ascending: false }).limit(20),
         supabase.from('alerts').select('*').eq('patient_id', id).neq('state', 'pending').order('created_at', { ascending: false }).limit(20),
         supabase.from('alerts').select('id', { count: 'exact', head: true })
           .eq('patient_id', id).eq('acknowledged', false).neq('state', 'pending'),
         supabase.rpc('get_monitoring_summary', { p_patient_ids: [id] }),
+        supabase.from('medications').select('*').eq('patient_id', id).eq('status', 'active'),
+        supabase.from('medication_logs').select('*').eq('patient_id', id)
+          .gte('scheduled_time', new Date(Date.now() - 2 * 864e5).toISOString()),
+        supabase.from('patients').select('timezone').eq('id', id).maybeSingle(),
       ])
+      setDoseData({
+        meds: (medRows as Medication[] | null) ?? [],
+        logs: (logRows as MedicationLog[] | null) ?? [],
+        tz: (tzRow as { timezone?: string | null } | null)?.timezone ?? undefined,
+      })
       setOpenAlertCount(openCount ?? null)
       setLatestReading(coalesceReadings(readings))
       setSummary(((sum as MonitoringSummary[] | null) ?? [])[0] ?? null)
@@ -283,7 +298,14 @@ export default function PatientDetailScreen() {
     openConcerns: summary?.open_concerns ?? openCount,
     baselineDays: summary?.baseline_days ?? undefined,
   })
-  const pendingTasks = tasks.filter((x) => x.status === 'pending').length
+  // Today only, on the person's clock: a task left pending days ago isn't today's (founder, 14 Dec 2026).
+  const tz = doseData?.tz
+  const todayKey = dayKeyIn(new Date(), tz)
+  const pendingTasks = tasks.filter((x) => x.status === 'pending' && x.due_at && dayKeyIn(new Date(x.due_at), tz) === todayKey).length
+  const todayDoses = doseData ? dosesForDay(doseData.meds, doseData.logs, new Date(), tz) : null
+  const medsToday = todayDoses
+    ? { taken: todayDoses.filter((d) => d.log?.status === 'taken').length, total: todayDoses.length }
+    : null
 
   return (
     <ScreenGround>
@@ -320,8 +342,7 @@ export default function PatientDetailScreen() {
           alerts={alerts}
           openCount={openCount}
           pendingTasks={pendingTasks}
-          nextCheckIn={patient.next_check_in}
-          lastCheckIn={patient.last_check_in}
+          meds={medsToday}
           onAcknowledge={handleAcknowledgeAlert}
         />
 

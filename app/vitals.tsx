@@ -6,7 +6,9 @@
  * Customize only changes Home.
  *
  * No reading means a plain "not available", never a made-up number, and an old
- * value carries its date and no verdict (File 06). A caregiver opens the same
+ * value carries its date and no verdict (File 06). An old value is grey, by the same per-sensor
+ * limits as Home (lib/vitalFreshness), and Sleep and Activity show only last night and today
+ * (founder, 14 Dec 2026: a different day under each vital "shouldn't be ok"). A caregiver opens the same
  * screen with ?patientId=… ; RLS decides what they can read.
  */
 import React, { useCallback, useEffect, useState } from 'react'
@@ -26,6 +28,7 @@ import { CustomizeSheet } from '../components/home/VitalsPanel'
 import { homeVitals, toSaved, type HomeVitalKey } from '../lib/homeVitals'
 import { useBandLink } from '../stores/bandLinkStore'
 import { useCardVitalsStore } from '../stores/cardVitalsStore'
+import { isOutdated, lastNightStart, todayStart, type FreshnessSensor } from '../lib/vitalFreshness'
 import { ESTIMATED_VITALS, VITAL_ICON, VITAL_KEYS, VITAL_LABEL, type VitalKey } from '../components/home/vitalTiles'
 
 type Reading = { value: string; at: string } | null
@@ -40,20 +43,22 @@ const fmtSleep = (min: number) => t('ind.sleepValue', { h: Math.floor(min / 60),
  * The newest reliable reading of each vital, one small query each. A rarely
  * measured vital would fall outside any "latest N rows" window.
  */
-async function loadLatest(patientId: string): Promise<Latest> {
-  const newest = async (column: string, select: string) => {
-    const { data } = await supabase.from('bracelet_readings').select(`${select}, timestamp`)
+async function loadLatest(patientId: string, tz?: string): Promise<Latest> {
+  const newest = async (column: string, select: string, since?: Date) => {
+    let q = supabase.from('bracelet_readings').select(`${select}, timestamp`)
       .eq('patient_id', patientId).eq('quality', 'reliable').gt(column, 0)
-      .order('timestamp', { ascending: false }).limit(1).maybeSingle()
+    if (since) q = q.gte('timestamp', since.toISOString())
+    const { data } = await q.order('timestamp', { ascending: false }).limit(1).maybeSingle()
     return data as Record<string, any> | null
   }
+  const now = new Date()
   const [hr, bp, o2, tc, sl, st, glu, any] = await Promise.all([
     newest('heart_rate', 'heart_rate'),
     newest('systolic', 'systolic, diastolic'),
     newest('spo2', 'spo2'),
     newest('body_temperature', 'body_temperature'),
-    newest('sleep_minutes', 'sleep_minutes'),
-    newest('steps', 'steps'),
+    newest('sleep_minutes', 'sleep_minutes', lastNightStart(now, tz)),
+    newest('steps', 'steps', todayStart(now, tz)),
     supabase.from('glucose_readings').select('value_mgdl, measured_at').eq('patient_id', patientId)
       .order('measured_at', { ascending: false }).limit(1).maybeSingle().then((r) => r.data as Record<string, any> | null),
     // The newest packet of any quality: when the band last synced.
@@ -73,6 +78,9 @@ async function loadLatest(patientId: string): Promise<Latest> {
     band: any?.device_name ?? null,
   }
 }
+
+/** The tiles with a freshness limit (Q7); sleep, steps and glucose have none. */
+const FRESHNESS: Partial<Record<VitalKey, FreshnessSensor>> = { hr: 'heart_rate', bp: 'blood_pressure', spo2: 'spo2', temp: 'temperature' }
 
 const UNIT: Partial<Record<VitalKey, string>> = { hr: 'bpm', bp: 'mmHg', spo2: '%', temp: '°C', glucose: 'mg/dL' }
 const DETAIL: Partial<Record<VitalKey, string>> = {
@@ -102,8 +110,8 @@ export default function AllVitals() {
   const cardSaved = toSaved(cardVitals)
 
   const loadAll = useCallback(async () => {
-    if (patient?.id) setLatest(await loadLatest(patient.id))
-  }, [patient?.id])
+    if (patient?.id) setLatest(await loadLatest(patient.id, (patient as any)?.timezone ?? undefined))
+  }, [patient?.id, (patient as any)?.timezone])
   useEffect(() => { loadAll() }, [loadAll])
 
   const onRefresh = async () => {
@@ -176,6 +184,9 @@ function VitalTile({ vital: key, reading, loaded, viewer, patientId }: {
   vital: VitalKey; reading: Reading; loaded: boolean; viewer: string | null | undefined; patientId?: string
 }) {
   const unit = key === 'activity' ? t('ind.steps') : UNIT[key]
+  // Past its sensor's limit: grey value, with its time, never a verdict.
+  const sensor = FRESHNESS[key]
+  const outdated = !!reading && !!sensor && isOutdated(sensor, reading.at)
   // Tapping opens the trend. A caregiver's tap carries ?patientId= so the detail
   // screen shows this person (22 Nov 2026); Insights is the person's own page only.
   const detail = viewer === 'patient' ? (DETAIL[key] ?? '/insights') : (DETAIL[key] && patientId ? { pathname: DETAIL[key], params: { patientId } } : undefined)
@@ -199,7 +210,7 @@ function VitalTile({ vital: key, reading, loaded, viewer, patientId }: {
         {reading ? (
           <>
             <View style={styles.valueRow}>
-              <AppText weight="600" style={styles.value} numberOfLines={1} adjustsFontSizeToFit>{reading.value}</AppText>
+              <AppText weight="600" style={[styles.value, outdated ? { color: iOS.secondaryLabel } : null]} numberOfLines={1} adjustsFontSizeToFit>{reading.value}</AppText>
               {unit ? <AppText weight="400" style={[styles.small, { marginStart: 4 }]}>{unit}</AppText> : null}
             </View>
             <Caption color={iOS.secondaryLabel} style={[styles.small, { marginTop: 3 }]}>

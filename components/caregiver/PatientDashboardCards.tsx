@@ -32,7 +32,6 @@ import { STATUS_ICON, STATUS_TONE, type MonitoringStatus } from '../../lib/monit
 import { statusLabel, lastUpdatedText, locationLabel } from '../../lib/monitoring-labels'
 import type { Alert, BraceletReading, CareTeamMember, Reminder } from '../../types/database'
 import { displayTitle, kindLabel } from '../../lib/reminders/format'
-import { checkInLine } from '../../lib/checkin/daily'
 
 /** Statuses backed by a recent reliable reading — the only ones that show values. */
 const FRESH: ReadonlySet<MonitoringStatus> = new Set(['stable', 'learning', 'review'])
@@ -94,17 +93,8 @@ function Line({ label, value }: { label: string; value: string }) {
 
 // ─── Overview ────────────────────────────────────────────────────────────────
 
-function formatResponseTime(createdAt: string, acknowledgedAt: string): string {
-  const ms = new Date(acknowledgedAt).getTime() - new Date(createdAt).getTime()
-  if (ms < 0) return '--'
-  const mins = Math.round(ms / 60000)
-  if (mins < 1) return t('cg.underAMinute')
-  if (mins < 60) return t('cg.durationMinutes', { mins })
-  return t('cg.durationHoursMinutes', { h: Math.floor(mins / 60), m: mins % 60 })
-}
-
 export function OverviewCard({
-  patientId, status, lastReliableAt, admitted, alerts, openCount, pendingTasks, nextCheckIn, lastCheckIn, onAcknowledge,
+  patientId, status, lastReliableAt, admitted, alerts, openCount, pendingTasks, meds, onAcknowledge,
 }: {
   patientId: string
   status: MonitoringStatus
@@ -113,15 +103,14 @@ export function OverviewCard({
   /** The newest alerts, open and acknowledged. */
   alerts: Alert[]
   openCount: number
+  /** Today's tasks still pending, on the person's own clock. */
   pendingTasks: number
-  nextCheckIn: string | null
-  lastCheckIn: string | null
+  /** Today's scheduled doses (null while loading). */
+  meds: { taken: number; total: number } | null
   onAcknowledge: (alertId: string) => void
 }) {
-  const [showHistory, setShowHistory] = useState(false)
   const open = alerts.filter((a) => !a.acknowledged && a.state !== 'pending')
   const updated = lastUpdatedText(lastReliableAt)
-  const checkIn = checkInLine(nextCheckIn, lastCheckIn)
 
   return (
     <DashCard icon="pulse-outline" title={t('cgd.overview')}>
@@ -166,45 +155,21 @@ export function OverviewCard({
         </View>
       ) : null}
 
-      {/* Upcoming needs */}
+      {/* Today only (founder, 14 Dec 2026): medications and tasks. No "Next check-in" and no
+          Alert History here: old alerts were noise on a card meant for today. Alerts live in the
+          Notifications tab. */}
       <View style={styles.section}>
-        {checkIn ? <Line label={t(checkIn.kind === 'next' ? 'cgd.nextCheckIn' : 'cgd.lastCheckin')} value={fmtWhen(checkIn.at)} /> : null}
+        {meds ? (
+          <Line
+            label={t('cgd.medsLabel')}
+            value={meds.total > 0 ? t('cgd.medsTaken', { taken: meds.taken, total: meds.total }) : t('cgd.noMedsToday')}
+          />
+        ) : null}
         <Line
           label={t('cgd.tasksLabel')}
           value={pendingTasks > 0 ? tCount('cgd.tasksPending', pendingTasks) : t('cgd.nothingScheduled')}
         />
       </View>
-
-      {/* Deeper detail */}
-      <View style={styles.section}>
-        {/* No "Clinical detail" (founder, 24 Nov 2026): its scores and risk are off in V1.
-            app/clinical/[id] is kept, unlinked, for when they come back. */}
-        {/* No "Alert settings" either (founder, 25 Nov 2026: "very confusing… it talks about AI"):
-            the AI review is off in V1 and the vital thresholds are paused for SFDA.
-            app/thresholds/[id] is kept, unlinked. */}
-        {alerts.length > 0 ? (
-          <LinkRow
-            icon="time-outline"
-            label={showHistory ? t('cgd.hideAlertHistory') : t('cg.alertHistory')}
-            onPress={() => setShowHistory((v) => !v)}
-            trailing={<Ionicons name={showHistory ? 'chevron-up' : 'chevron-down'} size={16} color={iOS.quaternary} />}
-          />
-        ) : null}
-      </View>
-
-      {showHistory ? (
-        <View>
-          {alerts.map((a, i) => (
-            <View key={a.id} style={[{ paddingVertical: 10, opacity: a.acknowledged ? 0.7 : 1 }, i < alerts.length - 1 ? styles.sep : null]}>
-              <Body>{alertText(a.reason)}</Body>
-              <Footnote color={iOS.secondaryLabel}>
-                {formatRelativeTime(a.created_at)}
-                {a.acknowledged && a.acknowledged_at ? ` · ${t('cg.respondedIn', { duration: formatResponseTime(a.created_at, a.acknowledged_at) })}` : ''}
-              </Footnote>
-            </View>
-          ))}
-        </View>
-      ) : null}
     </DashCard>
   )
 }

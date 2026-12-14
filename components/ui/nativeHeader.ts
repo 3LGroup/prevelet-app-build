@@ -52,7 +52,7 @@ export function nativeHeader(opts: { largeTitle?: boolean } = {}): NativeStackNa
       headerLeft: ({ canGoBack }: { canGoBack?: boolean }) => canGoBack
         ? React.createElement(BarButton, {
             symbol: 'chevron.right', fallbackIcon: 'chevron-forward', onPress: () => router.back(),
-            accessibilityLabel: t('back'),
+            accessibilityLabel: t('back'), round: true,
           })
         : null,
     } : {}),

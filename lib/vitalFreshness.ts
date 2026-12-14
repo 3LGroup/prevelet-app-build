@@ -1,3 +1,5 @@
+import { startOfDayIn } from './meds/zone'
+
 /**
  * When a wearable reading on Home turns grey (founder, 14 Dec 2026, Q7): display only, never an
  * alert. Initial limits per sensor, to be confirmed or adjusted after testing the Wonlex band's
@@ -23,4 +25,18 @@ export function isOutdated(sensor: FreshnessSensor, measuredAt: string | null | 
   const t = Date.parse(measuredAt)
   if (!Number.isFinite(t)) return false
   return now.getTime() - t > FRESHNESS_HOURS[sensor] * 3_600_000
+}
+
+/**
+ * Daily totals show only for the day they belong to (founder, 14 Dec 2026: "why do we have
+ * different days under each vital?"): steps count from midnight today, and sleep is last night's,
+ * a sleep record from noon yesterday on. Anything older is "—", never shown as if current.
+ * Days are the person's own (their IANA zone), like the dose schedule.
+ */
+export function todayStart(now: Date = new Date(), tz?: string): Date {
+  return startOfDayIn(now, tz)
+}
+
+export function lastNightStart(now: Date = new Date(), tz?: string): Date {
+  return new Date(startOfDayIn(now, tz).getTime() - 12 * 3_600_000)
 }
