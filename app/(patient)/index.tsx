@@ -26,7 +26,7 @@ import { speak } from '../../lib/voice'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { theme } from '../../lib/theme'
 import { homeGreeting } from '../../lib/home/greeting'
-import { displayName } from '../../lib/actor'
+import { greetingName } from '../../lib/actor'
 import { deviceTimeZone } from '../../lib/dates'
 import { getCheckinStatus, syncCheckinNotifications } from '../../lib/checkin'
 import { refreshReminderNotifications } from '../../lib/reminders/api'
@@ -206,7 +206,7 @@ export default function PatientDashboard() {
     refreshReminderNotifications(patient.id).catch(() => {})
   }, [patient, refreshKey])
 
-  const name = displayName(profile)
+  const name = greetingName(profile)
   const greeting = homeGreeting(name)
 
   // Name-based voice greeting (opt-in).

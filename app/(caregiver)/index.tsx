@@ -15,7 +15,7 @@ import { useRealtimeAlerts, useResponsive } from '../../hooks'
 import { supabase } from '../../lib/supabase'
 import { initAudioContext } from '../../lib/alert-sound'
 import { coalesceReadings } from '../../lib/vitals'
-import { displayName } from '../../lib/actor'
+import { greetingName } from '../../lib/actor'
 import { theme } from '../../lib/theme'
 import type { PatientWithLatestReading, Alert, Profile, MonitoringTier, Medication, MedicationLog } from '../../types/database'
 import { hasLateDose } from '../../lib/meds/doses'
@@ -439,7 +439,7 @@ export default function CaregiverDashboard() {
     )
   }, [loading])
 
-  const greeting = homeGreeting(displayName(profile))
+  const greeting = homeGreeting(greetingName(profile))
   // Upper right: the Switch button alone (founder's caregiver handoff, 23 Nov
   // 2026): one tap to My Health, or its onboarding the first time.
   const switchButton = useMemo(() => <RoleSwitchButton side="caregiver" />, [])

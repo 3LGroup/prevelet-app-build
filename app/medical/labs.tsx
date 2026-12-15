@@ -29,7 +29,7 @@ function statusLine(r: Row): { text: string; icon: keyof typeof Ionicons.glyphMa
   if (r.extraction_status === 'unreadable' || r.extraction_status === 'partial' || results.some((x) => !x.readable)) {
     return { text: t('rec.statusPartial'), icon: 'help-circle-outline' }
   }
-  if (results.length === 0) return { text: t('rec.statusNoResults'), icon: 'create-outline' }
+  if (results.length === 0) return { text: t('rec.originalReport'), icon: 'document-text-outline' }
   if (!LAB_INTERPRETATION_ENABLED) return { text: tCount('rec.statusResults', results.length), icon: 'document-text-outline' }
   const flags = results.map((x) => computeFlag(x.value_num, x.ref_low, x.ref_high, x.readable))
   const out = flags.filter((f) => f === 'low' || f === 'high').length

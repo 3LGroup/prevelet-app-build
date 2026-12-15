@@ -4,23 +4,23 @@
  *
  * Just uploaded (`extract=1`): the report is read by the `lab-extract` Edge
  * Function while this screen shows "Reading your report…". When automatic
- * reading is unavailable (the current production state: no AI key) the
- * person adds the results from the report by hand — the same template then
- * renders them. Nothing is guessed; a partly read report never claims that
- * everything is normal.
+ * reading is unavailable (the current production state: no AI key) the report
+ * shows its original file only: results are never typed in (founder, 14 Dec
+ * 2026). Values typed before that stay here, marked "Entered manually", and can
+ * be removed; they never reach a trend or the Health Report. Nothing is guessed;
+ * a partly read report never claims that everything is normal.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, RefreshControl, ActivityIndicator, StyleSheet, Platform, Alert } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
-import { Screen, Card, Button, AppText, iOS } from '../../../components/ui'
+import { Screen, Card, AppText, iOS } from '../../../components/ui'
 import { Notice } from '../../../components/records/Notice'
 import { OverviewSection, ConsultSection, ResultsSection, OriginalSection, TrendSection } from '../../../components/records/LabSections'
-import { ManualResultForm } from '../../../components/records/ManualResultForm'
 import {
   loadReport, runExtraction, persistTemplate, templateFor, removeResult, EXTRACTION_STALE_MS, type LoadedReport,
 } from '../../../lib/records/labs'
 import { LAB_TEMPLATE_VERSION } from '../../../lib/records/labTemplate'
-import { LAB_TREND_ENABLED, trendsForReport } from '../../../lib/records/labTrend'
+import { LAB_TREND_ENABLED, isImportedLabReport, trendsForReport } from '../../../lib/records/labTrend'
 import { openStored } from '../../../lib/records/files'
 import { recordsErrorText } from '../../../lib/records/messages'
 import { fmtDay } from '../../../lib/records/appLang'
@@ -34,7 +34,6 @@ export default function LabReportScreen() {
   const [loadError, setLoadError] = useState(false)
   const [extracting, setExtracting] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
-  const [formOpen, setFormOpen] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const started = useRef(false)
 
@@ -118,10 +117,8 @@ export default function LabReportScreen() {
   const status = report?.extraction_status
   const stalePending = status === 'pending' && !extracting && report
     && Date.now() - new Date(report.created_at).getTime() > EXTRACTION_STALE_MS
-  const canAddManually = !!report && !extracting && (
-    status === 'unavailable' || status === 'manual' || status === 'partial' || status === 'unreadable' || !!stalePending)
   const noResults = (loaded?.results.length ?? 0) === 0
-  const showForm = canAddManually && (formOpen || (noResults && (status === 'unavailable' || !!stalePending)))
+  const typed = !!report && !isImportedLabReport(report)
   const title = report?.lab_name || t('rec.labReport')
 
   return (
@@ -155,41 +152,29 @@ export default function LabReportScreen() {
         </Card>
       ) : null}
 
-      {!extracting && noResults && (status === 'unavailable' || stalePending) ? (
-        <Notice tone="info" title={t('rec.manualTitle')} body={t('rec.manualIntro')}>
-          <Button variant="plain" size="sm" onPress={extract}>{t('rec.tryReadingAgain')}</Button>
-        </Notice>
-      ) : null}
-
       {tpl && !extracting ? (
         <>
           <OverviewSection tpl={tpl} />
           <ConsultSection tpl={tpl} />
-          <ResultsSection tpl={tpl} onRemove={status === 'manual' ? confirmRemove : undefined} />
+          <ResultsSection tpl={tpl} typed={typed} onRemove={status === 'manual' ? confirmRemove : undefined} />
           {LAB_TREND_ENABLED && loaded ? (
             <TrendSection series={trendsForReport(loaded.results, loaded.history, loaded.importedReportIds)} />
           ) : null}
         </>
       ) : null}
 
-      {canAddManually ? (
-        <View style={{ marginTop: 20 }}>
-          {showForm ? (
-            <ManualResultForm report={report!} usedCodes={loaded!.results.map((r) => r.analyte_code)} onSaved={() => { setFormOpen(true); void afterChange() }} />
-          ) : (
-            <Button variant="gray" icon="plus" fullWidth onPress={() => setFormOpen(true)}>{t('rec.addResult')}</Button>
-          )}
-        </View>
-      ) : null}
-
       {actionError ? <Notice tone="warning" body={actionError} style={{ marginTop: 12 }} /> : null}
 
       {report?.file_path ? <OriginalSection fileName={report.file_name} onOpen={openOriginal} /> : null}
+      {report?.file_path && noResults ? (
+        <AppText variant="subhead" color={iOS.secondaryLabel} style={styles.hint}>{t('rec.uploadHint')}</AppText>
+      ) : null}
     </Screen>
   )
 }
 
 const styles = StyleSheet.create({
   meta: { marginBottom: 12, marginHorizontal: 4 },
+  hint: { marginTop: 6, marginHorizontal: 16 },
   reading: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
 })

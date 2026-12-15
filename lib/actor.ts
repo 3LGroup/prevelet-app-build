@@ -24,6 +24,14 @@ export function displayName(profile: { preferred_name?: string | null; name?: st
   return first || null
 }
 
+/**
+ * The name on the Home greeting: the preferred name, else the registered name exactly
+ * as entered (founder, 14 Dec 2026, Q18), never only its first word.
+ */
+export function greetingName(profile: { preferred_name?: string | null; name?: string | null } | null | undefined): string | null {
+  return profile?.preferred_name?.trim() || profile?.name?.trim() || null
+}
+
 export function currentActor(): Actor {
   const { profile } = useAuthStore.getState()
   return {

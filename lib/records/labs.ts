@@ -3,16 +3,16 @@
  * original → lab_reports row → `lab-extract` Edge Function → fixed template.
  *
  * Automatic reading may be unavailable (no AI key configured — the current
- * production state). Then the report is marked 'unavailable' and the person
- * adds the results by hand, test by test, with the laboratory's own range.
- * Either way the same template (lib/records/labTemplate.ts) renders them, and
- * its English overview, specialties and version are persisted on the report.
+ * production state). Then the report is marked 'unavailable' and shows its
+ * original file only: results are never typed in (founder, 14 Dec 2026). What is
+ * read is rendered by the template (lib/records/labTemplate.ts), whose English
+ * overview, specialties and version are persisted on the report.
  */
 import { supabase } from '../supabase'
 import { currentActor } from '../actor'
 import type { LabReport, LabResult, LabExtractionStatus } from '../../types/database'
 import { prepare, uploadOriginal, discardUpload, RecordsError, type PickedFile } from './files'
-import { analyteByCode } from './analytes'
+import { isImportedLabReport } from './labTrend'
 import {
   buildLabTemplate, computeFlag, findPrevious, compareValues, renderOverview, ENGLISH, LAB_TEMPLATE_VERSION,
   type LabTemplate,
@@ -60,8 +60,8 @@ export async function uploadLabReport(patientId: string, file: PickedFile): Prom
 
 /**
  * Ask the Edge Function to read the report. Any failure — no AI key, the
- * function not deployed, a network error — leaves the report 'unavailable' so
- * the person can add results by hand; nothing is ever guessed.
+ * function not deployed, a network error — leaves the report 'unavailable',
+ * with its original file only; nothing is ever guessed.
  */
 export async function runExtraction(reportId: string): Promise<LabExtractionStatus> {
   let status: LabExtractionStatus = 'unavailable'
@@ -86,7 +86,7 @@ export interface LoadedReport {
   results: LabResult[]
   /** Every other result of this patient (for comparisons). */
   history: LabResult[]
-  /** Reports with an original file, this one included: only they can make a trend. */
+  /** Reports read from an original file, this one included: only they can make a trend. */
   importedReportIds: Set<string>
 }
 
@@ -97,14 +97,14 @@ export async function loadReport(reportId: string): Promise<LoadedReport | null>
   const r = report as LabReport
   const [{ data: results, error: e1 }, { data: history, error: e2 }] = await Promise.all([
     supabase.from('lab_results').select('*').eq('report_id', reportId),
-    supabase.from('lab_results').select('*, lab_reports(file_name, file_path)').eq('patient_id', r.patient_id).neq('report_id', reportId)
+    supabase.from('lab_results').select('*, lab_reports(file_name, file_path, extraction_status)').eq('patient_id', r.patient_id).neq('report_id', reportId)
       .order('collected_on', { ascending: false }).limit(500),
   ])
   if (e1 || e2) throw new RecordsError('read')
-  type WithReport = LabResult & { lab_reports?: { file_name: string | null; file_path: string | null } | null }
+  type WithReport = LabResult & { lab_reports?: { file_name: string | null; file_path: string | null; extraction_status: string | null } | null }
   const rows = (history as WithReport[]) ?? []
-  const importedReportIds = new Set(rows.filter((h) => h.lab_reports?.file_name || h.lab_reports?.file_path).map((h) => h.report_id))
-  if (r.file_name || r.file_path) importedReportIds.add(r.id)
+  const importedReportIds = new Set(rows.filter((h) => h.lab_reports && isImportedLabReport(h.lab_reports)).map((h) => h.report_id))
+  if (isImportedLabReport(r)) importedReportIds.add(r.id)
   return {
     report: r,
     results: (results as LabResult[]) ?? [],
@@ -143,54 +143,8 @@ export async function persistTemplate(l: LoadedReport): Promise<void> {
   for (const res of results) if (res && (res as any).error) console.warn('[labs] template not persisted:', (res as any).error.message)
 }
 
-export interface ManualResultInput {
-  code: string
-  /** The printed name, for a test outside the catalog. */
-  name?: string
-  value: number
-  unit: string
-  refLow: number | null
-  refHigh: number | null
-  /** 'YYYY-MM-DD' */
-  collectedOn: string
-}
-
-/** Add (or replace) one result typed from the report. */
-export async function saveManualResult(report: LabReport, input: ManualResultInput): Promise<void> {
-  const a = analyteByCode(input.code)
-  const { error } = await supabase.from('lab_results').upsert({
-    report_id: report.id,
-    patient_id: report.patient_id,
-    analyte_code: input.code,
-    analyte_name: a?.en ?? (input.name?.trim() || 'Test'),
-    value_num: input.value,
-    value_text: null,
-    unit: input.unit.trim() || null,
-    ref_low: input.refLow,
-    ref_high: input.refHigh,
-    ref_text: null,
-    method: null,
-    collected_on: input.collectedOn,
-    readable: true,
-    flag: computeFlag(input.value, input.refLow, input.refHigh),
-  }, { onConflict: 'report_id,analyte_code' })
-  if (error) throw new RecordsError('save')
-
-  if (report.extraction_status === 'pending' || report.extraction_status === 'unavailable') {
-    const { error: e2 } = await supabase.from('lab_reports').update({
-      extraction_status: 'manual', extraction_source: 'manual',
-      report_date: report.report_date ?? input.collectedOn,
-    }).eq('id', report.id)
-    if (e2) throw new RecordsError('save')
-  }
-}
-
+/** Remove one value typed in before 14 Dec 2026. */
 export async function removeResult(resultId: string): Promise<void> {
   const { error } = await supabase.from('lab_results').delete().eq('id', resultId)
-  if (error) throw new RecordsError('save')
-}
-
-export async function saveLabName(reportId: string, labName: string): Promise<void> {
-  const { error } = await supabase.from('lab_reports').update({ lab_name: labName.trim() || null }).eq('id', reportId)
   if (error) throw new RecordsError('save')
 }

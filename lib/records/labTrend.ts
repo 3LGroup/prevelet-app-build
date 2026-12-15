@@ -13,6 +13,14 @@
  */
 import type { LabResultLike } from './labTemplate'
 
+/**
+ * A report whose results came from its uploaded file. One with no file, or whose
+ * results someone typed in (even onto an uploaded file), is not: typed values never
+ * reach a trend or the Health Report (founder, 14 Dec 2026).
+ */
+export const isImportedLabReport = (r: { file_name?: string | null; file_path?: string | null; extraction_status?: string | null }): boolean =>
+  !!(r.file_name || r.file_path) && r.extraction_status !== 'manual'
+
 /** Founder, 14 Dec 2026, Q13: SFDA approved descriptive lab trends. */
 export const LAB_TREND_ENABLED = true
 

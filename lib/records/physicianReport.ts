@@ -23,6 +23,7 @@ import { isPrn, weeklyAdherence, withScheduleHistory } from '../meds/doses'
 import { ageFrom, addMonths, localDateKey, startOfDay, addDays } from '../dates'
 import { analyteByCode } from './analytes'
 import { resultDay, type LabResultLike } from './labTemplate'
+import { isImportedLabReport } from './labTrend'
 import { en as REVIEW_EN } from '../strings/review'
 
 export const REPORT_TEMPLATE_VERSION = 'physician-export-v1.0-2026-12'
@@ -367,9 +368,6 @@ export interface LabRow {
   date: string
   latestDay: string
 }
-
-/** A lab report someone uploaded, as opposed to results typed in with no file. */
-export const isImportedLabReport = (r: Pick<LabReportRow, 'file_name' | 'file_path'>) => !!(r.file_name || r.file_path)
 
 const isNumeric = (r: LabResultLike) => r.readable && r.value_num != null && Number.isFinite(Number(r.value_num))
 

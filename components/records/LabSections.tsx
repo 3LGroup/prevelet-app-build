@@ -79,7 +79,8 @@ export function ConsultSection({ tpl }: { tpl: LabTemplate }) {
   )
 }
 
-export function ResultsSection({ tpl, onRemove }: { tpl: LabTemplate; onRemove?: (resultId: string) => void }) {
+/** `typed`: values someone typed in before 14 Dec 2026, so never described as imported. */
+export function ResultsSection({ tpl, typed, onRemove }: { tpl: LabTemplate; typed?: boolean; onRemove?: (resultId: string) => void }) {
   if (tpl.rows.length === 0) return null
   return (
     <View style={styles.section}>
@@ -87,7 +88,7 @@ export function ResultsSection({ tpl, onRemove }: { tpl: LabTemplate; onRemove?:
       <View style={styles.list}>
         {tpl.rows.map((row, i) => <ResultRow key={row.result.id} row={row} first={i === 0} onRemove={onRemove} />)}
       </View>
-      <AppText variant="subhead" color={iOS.secondaryLabel} style={styles.foot}>{t(LAB_INTERPRETATION_ENABLED ? 'rec.rangesNote' : 'rec.labHistoricalNote')}</AppText>
+      <AppText variant="subhead" color={iOS.secondaryLabel} style={styles.foot}>{t(typed ? 'rec.srcManual' : LAB_INTERPRETATION_ENABLED ? 'rec.rangesNote' : 'rec.labHistoricalNote')}</AppText>
     </View>
   )
 }
