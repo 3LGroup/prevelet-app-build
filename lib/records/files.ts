@@ -11,7 +11,7 @@ import * as DocumentPicker from 'expo-document-picker'
 import * as ImagePicker from 'expo-image-picker'
 import * as Crypto from 'expo-crypto'
 import * as WebBrowser from 'expo-web-browser'
-import { supabase } from '../supabase'
+import { supabase, supabaseAnonKey, supabaseUrl } from '../supabase'
 
 export const BUCKET = 'medical-records'
 /** Larger originals are refused with a kind message (and the AI request limit). */
@@ -161,16 +161,45 @@ export async function prepare(file: PickedFile): Promise<{ bytes: Uint8Array; ha
   return { bytes, hash: await sha256Hex(bytes) }
 }
 
+/**
+ * Send a file from the phone's storage, natively. Through fetch, React Native turns the whole
+ * file into base64 text on the JS thread first: the screen freezes and a 10 MB PDF needs about
+ * 65 MB, which is how a PDF upload most likely ended with the app closing (15 Dec 2026).
+ * The request is the one supabase-js makes. A FOREGROUND session: a background one keeps
+ * retrying for ever instead of failing, and this expo-file-system can crash on its first use.
+ */
+async function sendFromDisk(uri: string, path: string, mimeType: string): Promise<void> {
+  const FS = require('expo-file-system/legacy') as typeof import('expo-file-system/legacy')
+  const { data } = await supabase.auth.getSession()
+  const token = data.session?.access_token
+  if (!token) throw new Error('no session')
+  const res = await FS.uploadAsync(`${supabaseUrl}/storage/v1/object/${BUCKET}/${path}`, uri, {
+    httpMethod: 'POST',
+    uploadType: FS.FileSystemUploadType.BINARY_CONTENT,
+    sessionType: FS.FileSystemSessionType.FOREGROUND,
+    headers: {
+      Authorization: `Bearer ${token}`, apikey: supabaseAnonKey,
+      'content-type': mimeType, 'cache-control': 'max-age=3600', 'x-upsert': 'false',
+    },
+  })
+  if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}`)
+}
+
 /** Upload to `<patientId>/<folder>/<uuid>.<ext>`; returns the object path. */
 export async function uploadOriginal(
-  patientId: string, folder: 'labs' | 'visits' | 'observations', bytes: Uint8Array, mimeType: string, name?: string,
+  patientId: string, folder: 'labs' | 'visits' | 'observations', file: PickedFile, bytes: Uint8Array,
 ): Promise<string> {
-  const path = `${patientId}/${folder}/${newId()}.${extFor(mimeType, name)}`
-  // An ArrayBuffer body is what supabase-js sends reliably from React Native.
-  const body = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
-  const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: mimeType, upsert: false })
-  if (error) {
-    console.warn('[records] upload failed:', error.message)
+  const path = `${patientId}/${folder}/${newId()}.${extFor(file.mimeType, file.name)}`
+  try {
+    if (Platform.OS !== 'web' && file.uri.startsWith('file:')) {
+      await sendFromDisk(file.uri, path, file.mimeType)
+    } else {
+      const body = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
+      const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: file.mimeType, upsert: false })
+      if (error) throw error
+    }
+  } catch (e) {
+    console.warn('[records] upload failed:', e instanceof Error ? e.message : String(e))
     throw new RecordsError('upload')
   }
   return path

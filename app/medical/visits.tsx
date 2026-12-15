@@ -109,7 +109,7 @@ export default function VisitsScreen() {
         const prepared = await prepare(file)
         hash = prepared.hash
         path = await existingAttachment(patient.id, hash)
-        if (!path) { path = await uploadOriginal(patient.id, 'visits', prepared.bytes, file.mimeType, file.name); uploaded = path }
+        if (!path) { path = await uploadOriginal(patient.id, 'visits', file, prepared.bytes); uploaded = path }
       }
       const actor = currentActor()
       const { error: e } = await supabase.from('encounters').insert({

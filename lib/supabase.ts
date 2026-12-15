@@ -68,8 +68,8 @@ const StorageAdapter = {
   },
 }
 
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || ''
-const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || ''
+export const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || ''
+export const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || ''
 
 // Warn instead of throwing to prevent white screen on web if env vars are missing
 if (!supabaseUrl || !supabaseAnonKey) {

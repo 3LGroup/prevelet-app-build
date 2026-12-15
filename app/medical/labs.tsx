@@ -4,9 +4,10 @@
  * already saved.") and opened instead of being stored twice. No push
  * notifications for routine lab results.
  */
-import React, { useCallback, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { View, Pressable, RefreshControl, StyleSheet, ActivityIndicator } from 'react-native'
 import { useRouter, useFocusEffect } from 'expo-router'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Ionicons } from '@expo/vector-icons'
 import { Screen, Button, SectionLabel, AppText, ForwardChevron, iOS, iOSRadius as radius } from '../../components/ui'
 import { Notice } from '../../components/records/Notice'
@@ -14,6 +15,7 @@ import { useTargetPatient } from '../../hooks/useTargetPatient'
 import { supabase } from '../../lib/supabase'
 import { chooseSource, pickDocument, pickPhoto } from '../../lib/records/files'
 import { uploadLabReport } from '../../lib/records/labs'
+import { clearUpload, markUpload, takeInterruptedUpload } from '../../lib/records/uploadTrail'
 import { LAB_INTERPRETATION_ENABLED, computeFlag } from '../../lib/records/labTemplate'
 import { fmtDay } from '../../lib/records/appLang'
 import { recordsErrorText } from '../../lib/records/messages'
@@ -67,6 +69,17 @@ export default function LabsScreen() {
 
   useFocusEffect(useCallback(() => { load() }, [load]))
 
+  // The app was closed in the middle of an upload: say so, with the step it stopped in.
+  const patientId = patient?.id
+  useEffect(() => {
+    if (!patientId) return
+    takeInterruptedUpload(AsyncStorage, patientId).then((step) => {
+      if (step == null) return
+      console.warn('[labs] the last upload was cut off at step', step)
+      setError(`${t('rec.errUpload')} (${step})`)
+    })
+  }, [patientId])
+
   const onRefresh = async () => { setRefreshing(true); await load(); setRefreshing(false) }
 
   const upload = async () => {
@@ -79,14 +92,19 @@ export default function LabsScreen() {
         files: t('rec.chooseFile'), cancel: t('rec.cancel'),
       })
       if (!source) return
+      await markUpload(AsyncStorage, patient.id, 'picking')
+      // A picker that closes without answering must not leave the button dead.
+      busy.current = false
       const file = source === 'files' ? await pickDocument() : await pickPhoto(source)
-      if (!file) return
+      if (!file || busy.current) return
+      busy.current = true
       setUploading(true)
-      const { reportId, duplicate } = await uploadLabReport(patient.id, file)
+      const { reportId, duplicate } = await uploadLabReport(patient.id, file, (step) => markUpload(AsyncStorage, patient.id, step))
       router.push({ pathname: '/medical/lab/[id]', params: duplicate ? { id: reportId, notice: 'duplicate' } : { id: reportId, extract: '1' } } as any)
     } catch (e) {
       setError(recordsErrorText(e))
     } finally {
+      await clearUpload(AsyncStorage)
       setUploading(false)
       busy.current = false
     }

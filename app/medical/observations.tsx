@@ -80,7 +80,7 @@ export default function ObservationsScreen() {
     try {
       if (photo) {
         const { bytes } = await prepare(photo)
-        path = await uploadOriginal(patient.id, 'observations', bytes, photo.mimeType, photo.name)
+        path = await uploadOriginal(patient.id, 'observations', photo, bytes)
       }
       const actor = currentActor()
       const { error: e } = await supabase.from('health_logs').insert({

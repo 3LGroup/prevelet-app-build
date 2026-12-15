@@ -13,6 +13,7 @@ import { currentActor } from '../actor'
 import type { LabReport, LabResult, LabExtractionStatus } from '../../types/database'
 import { prepare, uploadOriginal, discardUpload, RecordsError, type PickedFile } from './files'
 import { isImportedLabReport } from './labTrend'
+import type { UploadStep } from './uploadTrail'
 import {
   buildLabTemplate, computeFlag, findPrevious, compareValues, renderOverview, ENGLISH, LAB_TEMPLATE_VERSION,
   type LabTemplate,
@@ -23,8 +24,11 @@ export const EXTRACTION_STALE_MS = 3 * 60_000
 
 export interface UploadResult { reportId: string; duplicate: boolean }
 
-/** Save a new lab report (or find the identical one already saved). */
-export async function uploadLabReport(patientId: string, file: PickedFile): Promise<UploadResult> {
+/** Save a new lab report (or find the identical one already saved). `onStep` is told before each step. */
+export async function uploadLabReport(
+  patientId: string, file: PickedFile, onStep: (step: UploadStep) => Promise<void> = async () => {},
+): Promise<UploadResult> {
+  await onStep('reading')
   const { bytes, hash } = await prepare(file)
 
   const existing = await supabase.from('lab_reports').select('id')
@@ -32,7 +36,9 @@ export async function uploadLabReport(patientId: string, file: PickedFile): Prom
   if (existing.error) throw new RecordsError('save')
   if (existing.data) return { reportId: (existing.data as { id: string }).id, duplicate: true }
 
-  const path = await uploadOriginal(patientId, 'labs', bytes, file.mimeType, file.name)
+  await onStep('sending')
+  const path = await uploadOriginal(patientId, 'labs', file, bytes)
+  await onStep('saving')
   const actor = currentActor()
   const { data, error } = await supabase.from('lab_reports').insert({
     patient_id: patientId,
