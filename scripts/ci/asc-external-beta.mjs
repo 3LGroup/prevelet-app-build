@@ -139,9 +139,18 @@ if (NOTES) {
 }
 
 // 4. Into the External Beta group.
-await asc('POST', `/betaGroups/${GROUP_ID}/relationships/builds`, {
-  data: [{ type: 'builds', id: build.id }],
-});
+// Apple can list a build as VALID minutes before its tester side knows it, and answers 404
+// "no resource of type 'builds'" until then (build 445, 15 Dec 2026): wait, up to 25 minutes.
+for (let i = 0; ; i++) {
+  const add = await asc('POST', `/betaGroups/${GROUP_ID}/relationships/builds`, {
+    data: [{ type: 'builds', id: build.id }],
+  }, i < 50 ? [404] : []);
+  if (add.status !== 404) break;
+  const detail = add.json.errors?.[0]?.detail ?? '';
+  if (!detail.includes(build.id)) throw new Error(`External Beta group: ${detail || '404'}`);
+  console.log('Waiting for Apple to make the build available to testers');
+  await sleep(30_000);
+}
 console.log('Added to External Beta');
 
 // 5. Beta App Review (skipped when already submitted).
