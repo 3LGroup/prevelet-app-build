@@ -17,8 +17,9 @@ import { initAudioContext } from '../../lib/alert-sound'
 import { coalesceReadings } from '../../lib/vitals'
 import { greetingName } from '../../lib/actor'
 import { theme } from '../../lib/theme'
-import type { PatientWithLatestReading, Alert, Profile, MonitoringTier, Medication, MedicationLog } from '../../types/database'
+import type { PatientWithLatestReading, Alert, Profile, MonitoringTier, Medication, MedicationLog, Task } from '../../types/database'
 import { hasLateDose } from '../../lib/meds/doses'
+import { medsToday, tasksToday, tasksWindow } from '../../lib/careToday'
 import { cardNotice, noticeClass, CARD_URGENT_WINDOW_MS } from '../../lib/caregiverInbox'
 import { t } from '../../lib/i18n'
 import { PreveletWordmark } from '../../components/brand/PreveletMark'
@@ -169,21 +170,16 @@ export default function CaregiverDashboard() {
             // no vitals at all while HR, BP and SpO2 were arriving fine. The other
             // two vitals screens already coalesce; this one was the last holdout.
             // The five lookups are independent — run them together.
-            const today = new Date()
-            today.setHours(0, 0, 0, 0)
-            const tomorrow = new Date(today.getTime() + 864e5)
-            const [{ data: readingRows }, { data: glucose }, { count: tasksCount }, { data: medications }, { count: takenCount }, { data: todayTasks }, { data: help }, { data: doseMeds }, { data: doseLogs }] = await Promise.all([
+            const around = tasksWindow()
+            const [{ data: readingRows }, { data: glucose }, { count: tasksCount }, { data: todayTasks }, { data: help }, { data: doseMeds }, { data: doseLogs }] = await Promise.all([
               supabase.from('bracelet_readings').select('*').eq('patient_id', rpcPatient.id).eq('quality', 'reliable')
                 .order('timestamp', { ascending: false }).limit(30),
               supabase.from('glucose_readings').select('*').eq('patient_id', rpcPatient.id)
                 .order('measured_at', { ascending: false }).limit(1).maybeSingle(),
               supabase.from('tasks').select('*', { count: 'exact', head: true })
                 .eq('patient_id', rpcPatient.id).eq('status', 'pending'),
-              supabase.from('medications').select('id, times').eq('patient_id', rpcPatient.id).eq('status', 'active'),
-              supabase.from('medication_logs').select('*', { count: 'exact', head: true })
-                .eq('patient_id', rpcPatient.id).eq('status', 'taken').gte('created_at', today.toISOString()),
-              supabase.from('tasks').select('status').eq('patient_id', rpcPatient.id)
-                .gte('due_at', today.toISOString()).lt('due_at', tomorrow.toISOString()),
+              supabase.from('tasks').select('status, due_at').eq('patient_id', rpcPatient.id)
+                .gte('due_at', around.from).lt('due_at', around.to),
               // Open alerts for the card's dot (V1 backend spec 4: urgent red, attention
               // amber), over the Notifications tab's 30 days; an urgent one counts only
               // within the hour, so an old test alert left open can't keep it red.
@@ -191,7 +187,8 @@ export default function CaregiverDashboard() {
                 .eq('patient_id', rpcPatient.id).in('state', ['open', 'escalated']).is('responder_id', null)
                 .eq('acknowledged', false).gte('created_at', new Date(Date.now() - 30 * 864e5).toISOString())
                 .order('created_at', { ascending: false }).limit(50),
-              // A dose 30 min late with no answer: the Regular (purple) dot.
+              // Today's doses (the Medications ring), and the Regular (purple) dot: a dose
+              // 30 min late with no answer.
               supabase.from('medications').select('*').eq('patient_id', rpcPatient.id).eq('status', 'active'),
               supabase.from('medication_logs').select('*').eq('patient_id', rpcPatient.id)
                 .gte('scheduled_time', new Date(Date.now() - 2 * 864e5).toISOString()),
@@ -200,19 +197,14 @@ export default function CaregiverDashboard() {
             const openAlerts = (help as (Pick<Alert, 'id' | 'category' | 'severity' | 'state' | 'acknowledged' | 'responder_id' | 'push' | 'created_at'>)[] | null) ?? []
             const openHelp = openAlerts.find((a) => noticeClass(a) === 'urgent' && (a.category === 'assistance' || a.category === 'critical')
               && Date.now() - Date.parse(a.created_at) <= CARD_URGENT_WINDOW_MS)
-            const lateDose = hasLateDose((doseMeds as Medication[] | null) ?? [], (doseLogs as MedicationLog[] | null) ?? [], new Date(), choice?.timezone ?? undefined)
-            const taskList = (todayTasks as { status: string }[] | null) ?? []
+            const now = new Date()
+            const tz = choice?.timezone ?? undefined
+            const medRows = (doseMeds as Medication[] | null) ?? []
+            const logRows = (doseLogs as MedicationLog[] | null) ?? []
+            const lateDose = hasLateDose(medRows, logRows, now, tz)
+            // The same counts as the person's Overview card (lib/careToday.ts).
+            const meds = medsToday(medRows, logRows, now, tz)
             const reading = coalesceReadings(readingRows as any)
-
-            // Total scheduled doses today (a medication can have several times;
-            // one with no times counts as one dose).
-            let totalScheduledDoses = 0
-            if (medications) {
-              for (const med of medications) {
-                const times = med.times as string[] | null
-                totalScheduledDoses += times && times.length > 0 ? times.length : 1
-              }
-            }
 
             // Build the patient object matching PatientWithLatestReading
             const patient: PatientWithLatestReading = {
@@ -251,12 +243,8 @@ export default function CaregiverDashboard() {
               },
               unacknowledged_alerts_count: rpcPatient.unacknowledged_alerts_count || 0,
               pending_tasks_count: tasksCount || 0,
-              medication_adherence: totalScheduledDoses > 0 ? {
-                taken: takenCount || 0,
-                total: totalScheduledDoses,
-                percentage: Math.round(((takenCount || 0) / totalScheduledDoses) * 100),
-              } : null,
-              tasks_today: { done: taskList.filter((x) => x.status === 'completed').length, total: taskList.length },
+              medication_adherence: meds.total > 0 ? { ...meds, percentage: Math.round((meds.taken / meds.total) * 100) } : null,
+              tasks_today: tasksToday((todayTasks as Pick<Task, 'status' | 'due_at'>[] | null) ?? [], now, tz),
               steps_today: stepsToday((readingRows as any[]) ?? [])?.value ?? null,
               step_goal: choice?.step_goal ?? null,
               hidden_vitals: choice?.hidden_vitals ?? [],

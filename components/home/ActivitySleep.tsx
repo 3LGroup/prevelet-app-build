@@ -20,6 +20,7 @@ import { goalOf, goalProgress } from '../../lib/activity'
 import { theme } from '../../lib/theme'
 import { t, fmtWhen } from '../../lib/i18n'
 import { fmtSleep } from '../../lib/sleep/format'
+import { lastNightSleep } from '../../lib/vitalFreshness'
 import type { BraceletReading } from '../../types/database'
 
 type Row = BraceletReading & { quality?: string | null }
@@ -32,12 +33,6 @@ export function stepsToday(rows: Row[], now = new Date()): { value: number; at: 
   const today = rows.filter((r) => reliable(r) && r.steps != null && Date.parse(r.timestamp) >= midnight.getTime())
   if (!today.length) return null
   return { value: Math.max(...today.map((r) => Number(r.steps))), at: today[0].timestamp }
-}
-
-/** The newest recorded sleep. */
-export function latestSleep(rows: Row[]): { minutes: number; at: string } | null {
-  const r = rows.find((x) => reliable(x) && x.sleep_minutes != null && x.sleep_minutes > 0)
-  return r ? { minutes: Number(r.sleep_minutes), at: r.timestamp } : null
 }
 
 /** The route, for another person when a caregiver opens it. */
@@ -102,7 +97,8 @@ export function ActivitySection({ rows, goal, patientId }: { rows: Row[]; goal?:
 }
 
 export function SleepSection({ rows, patientId }: { rows: Row[]; patientId?: string }) {
-  const s = latestSleep(rows)
+  // Last night's only: an older night is never shown as if current (founder, 14 Dec 2026).
+  const s = lastNightSleep(rows.filter(reliable).map((r) => ({ at: r.timestamp, minutes: r.sleep_minutes })))
   return (
     <Section title={t('ind.vitalSleep')} label={t('ind.sleepRecorded')}
       value={s ? fmtSleep(s.minutes) : null} at={s?.at ?? null}

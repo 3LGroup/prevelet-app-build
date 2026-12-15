@@ -30,6 +30,7 @@ import { RANGE_LABEL_KEY } from '../lib/vitalsHistory'
 import { dayKey, localMidnight } from '../lib/activity'
 import { nightlySleep, averageSleep, sleepWeekBars, parseHHMM, type SleepRow } from '../lib/sleep/cycles'
 import { fmtSleep } from '../lib/sleep/format'
+import { lastNightSleep } from '../lib/vitalFreshness'
 
 const RANGES = ['Month', 'Week'] as const // her order
 const clock = (x: { h: number; m: number }) => fmtTime(new Date(2000, 0, 1, x.h, x.m))
@@ -57,11 +58,8 @@ export default function SleepScreen() {
 
   const now = new Date()
   const key = (d: Date) => dayKey(d, tz)
-  const last = useMemo(() => {
-    const r = (rows ?? []).filter((x) => Number(x.sleep_minutes ?? 0) > 0)
-      .sort((a, b) => Date.parse(b.bucket) - Date.parse(a.bucket))[0]
-    return r ? { minutes: Number(r.sleep_minutes), at: r.bucket } : null
-  }, [rows])
+  // Only last night under "Last Night"; older nights are in the trends below.
+  const last = lastNightSleep((rows ?? []).map((r) => ({ at: r.bucket, minutes: r.sleep_minutes })), now, tz)
   const bed = parseHHMM(patient?.sleep_bedtime)
   const wake = parseHHMM(patient?.sleep_wake_time)
 

@@ -179,7 +179,7 @@ const ar: Dict = {
   tab_home: 'الرئيسية',
   tab_glucose: 'السكر',
   tab_health: 'صحتي',
-  tab_checkin: 'الاطمئنان',
+  tab_checkin: 'المتابعة',
   tab_profile: 'الملف',
   tab_family: 'العائلة',
   tab_alerts: 'التنبيهات',

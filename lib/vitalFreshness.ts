@@ -40,3 +40,13 @@ export function todayStart(now: Date = new Date(), tz?: string): Date {
 export function lastNightStart(now: Date = new Date(), tz?: string): Date {
   return new Date(startOfDayIn(now, tz).getTime() - 12 * 3_600_000)
 }
+
+/** Last night's sleep: the newest record from that night, or null ("No Sleep Data Available"). */
+export function lastNightSleep(
+  rows: { at: string; minutes: number | null | undefined }[], now: Date = new Date(), tz?: string,
+): { minutes: number; at: string } | null {
+  const from = lastNightStart(now, tz).getTime()
+  const r = rows.filter((x) => Number(x.minutes ?? 0) > 0 && Date.parse(x.at) >= from)
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0]
+  return r ? { minutes: Number(r.minutes), at: r.at } : null
+}

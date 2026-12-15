@@ -32,6 +32,7 @@ import { STATUS_ICON, STATUS_TONE, type MonitoringStatus } from '../../lib/monit
 import { statusLabel, lastUpdatedText, locationLabel } from '../../lib/monitoring-labels'
 import type { Alert, BraceletReading, CareTeamMember, Reminder } from '../../types/database'
 import { displayTitle, kindLabel } from '../../lib/reminders/format'
+import type { TasksToday } from '../../lib/careToday'
 
 /** Statuses backed by a recent reliable reading — the only ones that show values. */
 const FRESH: ReadonlySet<MonitoringStatus> = new Set(['stable', 'learning', 'review'])
@@ -94,22 +95,20 @@ function Line({ label, value }: { label: string; value: string }) {
 // ─── Overview ────────────────────────────────────────────────────────────────
 
 export function OverviewCard({
-  patientId, status, lastReliableAt, admitted, alerts, openCount, pendingTasks, meds, onAcknowledge,
+  patientId, status, lastReliableAt, admitted, alerts: open, tasks, meds, onAcknowledge,
 }: {
   patientId: string
   status: MonitoringStatus
   lastReliableAt: string | null
   admitted: boolean
-  /** The newest alerts, open and acknowledged. */
+  /** Alerts from the last 24 hours nobody has answered (lib/careToday.ts). */
   alerts: Alert[]
-  openCount: number
-  /** Today's tasks still pending, on the person's own clock. */
-  pendingTasks: number
+  /** Today's tasks on the person's own clock, the same count as the Home ring. */
+  tasks: TasksToday
   /** Today's scheduled doses (null while loading). */
   meds: { taken: number; total: number } | null
   onAcknowledge: (alertId: string) => void
 }) {
-  const open = alerts.filter((a) => !a.acknowledged && a.state !== 'pending')
   const updated = lastUpdatedText(lastReliableAt)
 
   return (
@@ -134,7 +133,7 @@ export function OverviewCard({
       {open.length > 0 ? (
         <View style={styles.section}>
           <Footnote weight="600" color={iOS.secondaryLabel} style={{ marginBottom: 4 }}>
-            {tCount('cgd.needsLook', openCount || open.length)}
+            {tCount('cgd.needsLook', open.length)}
           </Footnote>
           {open.slice(0, 3).map((a) => (
             <View key={a.id} style={styles.alertRow}>
@@ -167,7 +166,11 @@ export function OverviewCard({
         ) : null}
         <Line
           label={t('cgd.tasksLabel')}
-          value={pendingTasks > 0 ? tCount('cgd.tasksPending', pendingTasks) : t('cgd.nothingScheduled')}
+          value={
+            tasks.pending > 0 ? tCount('cgd.tasksPending', tasks.pending)
+              : tasks.total > 0 ? t('cgd.tasksDone', { done: tasks.done, total: tasks.total })
+              : t('cgd.nothingScheduled')
+          }
         />
       </View>
     </DashCard>

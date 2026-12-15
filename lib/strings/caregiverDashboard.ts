@@ -84,6 +84,7 @@ export const en: Record<string, string> = {
   'cgd.tasksPendingTwo': '2 pending',
   'cgd.tasksPendingFew': '{count} pending',
   'cgd.tasksPendingMany': '{count} pending',
+  'cgd.tasksDone': '{done} of {total} completed',
   'cgd.nothingScheduled': 'Nothing scheduled for today.',
   // Today's doses on the Overview card (founder, 14 Dec 2026: "where's the medication?").
   'cgd.medsLabel': 'Medications',
@@ -232,6 +233,7 @@ export const ar: Record<string, string> = {
   'cgd.tasksPendingTwo': 'مهمتان معلقتان',
   'cgd.tasksPendingFew': '{count} مهام معلقة',
   'cgd.tasksPendingMany': '{count} مهمة معلقة',
+  'cgd.tasksDone': 'تم إكمال {done} من {total}',
   'cgd.nothingScheduled': 'لا توجد مهام مجدولة اليوم.',
   'cgd.medsLabel': 'الأدوية',
   'cgd.medsTaken': 'تم تناول {taken} من {total}',

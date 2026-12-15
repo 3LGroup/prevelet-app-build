@@ -26,8 +26,7 @@ import type {
   MedicationLog,
 } from '../../types/database'
 import { goBack } from '../../lib/nav'
-import { dosesForDay } from '../../lib/meds/doses'
-import { dayKeyIn } from '../../lib/meds/zone'
+import { medsToday, overviewAlerts, tasksToday, tasksWindow } from '../../lib/careToday'
 
 interface PatientDetail extends Patient {
   profiles: Profile | null
@@ -160,9 +159,10 @@ export default function PatientDetailScreen() {
       // seconds on a phone). Readings are a window, coalesced: the MT4 watch
       // sends each vital in its own sparse packet, so the newest row alone is
       // usually a heartbeat with null HR/SpO2/temp/BP (see lib/vitals).
+      const around = tasksWindow()
       const [{ data: readings }, { data: taskData }, { data: alertData }, { count: openCount }, { data: sum }, { data: medRows }, { data: logRows }, { data: tzRow }] = await Promise.all([
         supabase.from('bracelet_readings').select('*').eq('patient_id', id).eq('quality', 'reliable').order('timestamp', { ascending: false }).limit(30),
-        supabase.from('tasks').select('*').eq('patient_id', id).order('due_at', { ascending: false }).limit(20),
+        supabase.from('tasks').select('*').eq('patient_id', id).gte('due_at', around.from).lt('due_at', around.to),
         supabase.from('alerts').select('*').eq('patient_id', id).neq('state', 'pending').order('created_at', { ascending: false }).limit(20),
         supabase.from('alerts').select('id', { count: 'exact', head: true })
           .eq('patient_id', id).eq('acknowledged', false).neq('state', 'pending'),
@@ -300,12 +300,8 @@ export default function PatientDetailScreen() {
   })
   // Today only, on the person's clock: a task left pending days ago isn't today's (founder, 14 Dec 2026).
   const tz = doseData?.tz
-  const todayKey = dayKeyIn(new Date(), tz)
-  const pendingTasks = tasks.filter((x) => x.status === 'pending' && x.due_at && dayKeyIn(new Date(x.due_at), tz) === todayKey).length
-  const todayDoses = doseData ? dosesForDay(doseData.meds, doseData.logs, new Date(), tz) : null
-  const medsToday = todayDoses
-    ? { taken: todayDoses.filter((d) => d.log?.status === 'taken').length, total: todayDoses.length }
-    : null
+  const now = new Date()
+  const meds = doseData ? medsToday(doseData.meds, doseData.logs, now, tz) : null
 
   return (
     <ScreenGround>
@@ -339,10 +335,9 @@ export default function PatientDetailScreen() {
           status={status}
           lastReliableAt={lastReliableAt}
           admitted={patient.state === 'admitted'}
-          alerts={alerts}
-          openCount={openCount}
-          pendingTasks={pendingTasks}
-          meds={medsToday}
+          alerts={overviewAlerts(alerts, now)}
+          tasks={tasksToday(tasks, now, tz)}
+          meds={meds}
           onAcknowledge={handleAcknowledgeAlert}
         />
 
