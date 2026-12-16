@@ -202,6 +202,13 @@ function catalogIndex(code: string): number {
 
 const FLAG_RANK: Record<LabFlag, number> = { high: 0, low: 0, normal: 1, unknown: 2 }
 
+/** The results of each test together: one row for an ordinary report, several dates for a history. */
+export function byTest(rows: TemplateRow[]): TemplateRow[][] {
+  const groups = new Map<string, TemplateRow[]>()
+  for (const r of rows) groups.set(r.result.analyte_code, [...(groups.get(r.result.analyte_code) ?? []), r])
+  return [...groups.values()]
+}
+
 export function buildLabTemplate(input: {
   status: LabExtractionStatus
   results: LabResultLike[]
@@ -224,7 +231,18 @@ export function buildLabTemplate(input: {
     return catalogIndex(a.result.analyte_code) - catalogIndex(b.result.analyte_code)
   })
 
-  const readable = rows.filter((r) => r.result.readable)
+  // A history report holds a test on many dates: its results stand together, newest first.
+  const place = new Map<string, number>()
+  for (const r of rows) if (!place.has(r.result.analyte_code)) place.set(r.result.analyte_code, place.size)
+  const repeats = place.size < rows.length
+  if (repeats) {
+    rows.sort((a, b) => place.get(a.result.analyte_code)! - place.get(b.result.analyte_code)!
+      || resultDay(b.result).localeCompare(resultDay(a.result)))
+  }
+
+  const seen = new Set<string>()
+  // The overview speaks of each test once, by its newest result.
+  const readable = rows.filter((r) => r.result.readable && !seen.has(r.result.analyte_code) && !!seen.add(r.result.analyte_code))
   const anyUnreadable = rows.some((r) => !r.result.readable)
   const partial = status === 'partial' || status === 'unreadable' || anyUnreadable
 
@@ -241,7 +259,7 @@ export function buildLabTemplate(input: {
   const unknown = readable.filter((r) => r.flag === 'unknown')
 
   // All normal: complete report, every reviewed result has a range and is inside it.
-  if (abnormal.length === 0 && unknown.length === 0 && !partial && normal.length > 0) {
+  if (abnormal.length === 0 && unknown.length === 0 && !partial && !repeats && normal.length > 0) {
     return { kind: 'all_normal', overview: [{ key: 'rec.labAllNormal' }], consult: [], rows, partial: false }
   }
 

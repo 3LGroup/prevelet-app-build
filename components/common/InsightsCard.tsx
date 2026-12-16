@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
   empty: { paddingVertical: 8 },
   statsRow: { flexDirection: 'row', marginBottom: 16 },
   statCol: { flex: 1, paddingEnd: 16 },
-  statColDivider: { paddingStart: 16, paddingEnd: 0, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: iOS.separator },
+  statColDivider: { paddingStart: 16, paddingEnd: 0, borderStartWidth: StyleSheet.hairlineWidth, borderStartColor: iOS.separator },
   statLabelRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   statLabel: { marginStart: 4 },
   factors: { marginBottom: 4 },

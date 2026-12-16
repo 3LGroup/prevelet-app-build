@@ -4,7 +4,7 @@ import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg'
 import { AppText } from '../ui/Text'
 import { iOS } from '../ui/ios'
 import { SPACE, TOUCH } from '../../constants/design'
-import { CHART_DIRECTION } from '../../lib/direction'
+import { CHART_DIRECTION, WEB_LTR } from '../../lib/direction'
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
 import { niceMax } from '../../lib/admin/kpi'
@@ -97,6 +97,7 @@ export function TrendChart({ title, data, kind = 'bar' }: { title: string; data:
         </View>
       ) : (
         <View
+          {...WEB_LTR}
           style={[{ height: HEIGHT, alignSelf: 'stretch', marginTop: SPACE[2] }, CHART_DIRECTION]}
           onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
           accessible

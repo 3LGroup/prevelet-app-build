@@ -14,7 +14,7 @@
  *
  * Everything below is switched off, not deleted, so any part can come back
  * after SFDA by setting it to true. Automatic AI reading of lab reports is off
- * on the server (no ANTHROPIC_API_KEY), so the app offers manual entry.
+ * on the server (LAB_READING_RELEASED, docs/lab-reading.md): a report shows its original file only.
  */
 export const V1_SCOPE = {
   /** Drug-interaction warnings and medicine tips (lib/meds/knowledge.ts). */

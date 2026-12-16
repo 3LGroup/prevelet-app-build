@@ -71,8 +71,8 @@ const TAB_SURFACE = {
   rail: {
     width: 240,
     backgroundColor: MATERIAL.thick.flat,   // rail: light-only, it is a web layout
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: SYSTEM.separator,
+    borderEndWidth: StyleSheet.hairlineWidth,
+    borderEndColor: SYSTEM.separator,
     borderTopWidth: 0,
     paddingTop: 24,
     paddingHorizontal: 12,

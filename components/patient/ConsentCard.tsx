@@ -57,7 +57,7 @@ export function ConsentCard({ className }: { className?: string }) {
           className="flex-row items-center"
           style={{ paddingVertical: 11, borderBottomWidth: i < CONSENTS.length - 1 ? StyleSheet.hairlineWidth : 0, borderBottomColor: iOS.separator }}
         >
-          <View className="flex-1 pr-3">
+          <View className="flex-1 pe-3">
             <Body weight="600">{tr(c.label)}</Body>
             <Callout color={iOS.secondaryLabel}>{tr(c.desc)}</Callout>
           </View>

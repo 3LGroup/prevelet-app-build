@@ -2,7 +2,7 @@
  * Lab Results data flow (File 04 §07): upload → duplicate check → store the
  * original → lab_reports row → `lab-extract` Edge Function → fixed template.
  *
- * Automatic reading may be unavailable (no AI key configured — the current
+ * Automatic reading may be unavailable (switched off — the current
  * production state). Then the report is marked 'unavailable' and shows its
  * original file only: results are never typed in (founder, 14 Dec 2026). What is
  * read is rendered by the template (lib/records/labTemplate.ts), whose English
@@ -18,6 +18,13 @@ import {
   buildLabTemplate, computeFlag, findPrevious, compareValues, renderOverview, ENGLISH, LAB_TEMPLATE_VERSION,
   type LabTemplate,
 } from './labTemplate'
+
+/**
+ * An Arabic-only report, which is kept but never read: `lab-extract` leaves this
+ * reason on it, and the report says so (founder, 16 Dec 2026).
+ */
+export const isArabicOnlyReport = (r: Pick<LabReport, 'extraction_status' | 'extraction_source'>): boolean =>
+  r.extraction_status === 'unavailable' && r.extraction_source === 'arabic_only'
 
 /** A report still 'pending' after this long is treated as not being read. */
 export const EXTRACTION_STALE_MS = 3 * 60_000
@@ -65,7 +72,7 @@ export async function uploadLabReport(
 }
 
 /**
- * Ask the Edge Function to read the report. Any failure — no AI key, the
+ * Ask the Edge Function to read the report. Any failure — switched off, the
  * function not deployed, a network error — leaves the report 'unavailable',
  * with its original file only; nothing is ever guessed.
  */
@@ -104,7 +111,7 @@ export async function loadReport(reportId: string): Promise<LoadedReport | null>
   const [{ data: results, error: e1 }, { data: history, error: e2 }] = await Promise.all([
     supabase.from('lab_results').select('*').eq('report_id', reportId),
     supabase.from('lab_results').select('*, lab_reports(file_name, file_path, extraction_status)').eq('patient_id', r.patient_id).neq('report_id', reportId)
-      .order('collected_on', { ascending: false }).limit(500),
+      .order('collected_on', { ascending: false }).limit(1000),
   ])
   if (e1 || e2) throw new RecordsError('read')
   type WithReport = LabResult & { lab_reports?: { file_name: string | null; file_path: string | null; extraction_status: string | null } | null }

@@ -15,7 +15,7 @@ import { View, Animated, Easing, Platform, StyleSheet } from 'react-native'
 import Svg, { Circle } from 'react-native-svg'
 import { AppText } from './Text'
 import { theme } from '../../lib/theme'
-import { CHART_DIRECTION } from '../../lib/direction'
+import { CHART_DIRECTION, WEB_LTR } from '../../lib/direction'
 import { useReduceMotion } from './motion'
 import { GEIST_FACE } from '../../lib/latinType'
 
@@ -47,6 +47,7 @@ export function WeeklyRing({ days }: { days: number }) {
 
   return (
     <Animated.View
+      {...WEB_LTR}
       style={[{ width: size, height: size, transform: [{ scale }] }, CHART_DIRECTION]}
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
     >

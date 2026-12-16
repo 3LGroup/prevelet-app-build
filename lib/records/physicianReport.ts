@@ -22,7 +22,7 @@ import type { Medication, MedicationLog, MedicationChange, Encounter, HealthObse
 import { isPrn, weeklyAdherence, withScheduleHistory } from '../meds/doses'
 import { ageFrom, addMonths, localDateKey, startOfDay, addDays } from '../dates'
 import { analyteByCode } from './analytes'
-import { resultDay, type LabResultLike } from './labTemplate'
+import type { LabResultLike } from './labTemplate'
 import { isImportedLabReport } from './labTrend'
 import { en as REVIEW_EN } from '../strings/review'
 
@@ -369,6 +369,13 @@ export interface LabRow {
   latestDay: string
 }
 
+/**
+ * The date printed for a result: when it was collected, else the report's own date, else ''. Never
+ * the day the file was uploaded: an old test would look recent to the doctor reading this.
+ */
+export const printedDay = (r: Pick<LabResultLike, 'collected_on'>, reportDate: string | null | undefined): string =>
+  (r.collected_on || reportDate || '').slice(0, 10)
+
 const isNumeric = (r: LabResultLike) => r.readable && r.value_num != null && Number.isFinite(Number(r.value_num))
 
 /**
@@ -380,6 +387,8 @@ const isNumeric = (r: LabResultLike) => r.readable && r.value_num != null && Num
  */
 export function labRows(src: ReportSource): LabRow[] {
   const imported = new Set(src.labReports.filter(isImportedLabReport).map((r) => r.id))
+  const reportDates = new Map(src.labReports.map((r) => [r.id, r.report_date]))
+  const day = (r: LabResultLike) => printedDay(r, reportDates.get(r.report_id))
   const results = src.labResults.filter((r) => imported.has(r.report_id) && r.readable)
   const groups = new Map<string, LabResultLike[]>()
   for (const r of results) {
@@ -389,13 +398,13 @@ export function labRows(src: ReportSource): LabRow[] {
   }
   const rows: LabRow[] = []
   for (const list of groups.values()) {
-    const latest = [...list].sort((a, b) => resultDay(a).localeCompare(resultDay(b)))[list.length - 1]
+    const latest = [...list].sort((a, b) => day(a).localeCompare(day(b)))[list.length - 1]
     rows.push({
       test: analyteByCode(latest.analyte_code)?.en ?? latest.analyte_name,
       latest: String(isNumeric(latest) ? latest.value_num : latest.value_text ?? DASH),
       unit: latest.unit || DASH,
-      date: fmtShortDate(resultDay(latest)),
-      latestDay: resultDay(latest),
+      date: day(latest) ? fmtShortDate(day(latest)) : DASH,
+      latestDay: day(latest),
     })
   }
   return rows.sort((a, b) => a.test.localeCompare(b.test) || b.latestDay.localeCompare(a.latestDay))

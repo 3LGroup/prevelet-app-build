@@ -25,7 +25,8 @@ import { BRAND, PLAIN, SYSTEM } from '../../constants/design'
 import { theme } from '../../lib/theme'
 import { t as tr, fmtDate, fmtTime } from '../../lib/i18n'
 import { IS_RTL } from '../../lib/locale'
-import { CHART_DIRECTION, FIXED_SIDES } from '../../lib/direction'
+import { CHART_DIRECTION, FIXED_SIDES, WEB_LTR } from '../../lib/direction'
+import { labelsThatFit, timeFractions } from '../../lib/chartAxis'
 
 const IOS = Platform.OS === 'ios'
 
@@ -346,7 +347,7 @@ export function DateWheel({
     const setHM = (h: number, m: number) => { const n = new Date(t0); n.setHours(h, m, 0, 0); onChange(n) }
     const hours = Array.from({ length: 24 }, (_, h) => fmtTime(new Date(2000, 0, 1, h, 0), { hour: 'numeric' }))
     return (
-      <View style={[{ flexDirection: 'row', gap: 6 }, FIXED_SIDES, style]}>
+      <View {...WEB_LTR} style={[{ flexDirection: 'row', gap: 6 }, FIXED_SIDES, style]}>
         <View style={{ flex: 1.2 }}>
           <JsWheel labels={hours} index={t0.getHours()}
             onIndex={(h) => setHM(h, t0.getMinutes())} accessibilityLabel={tr('common.hour')} />
@@ -367,7 +368,7 @@ export function DateWheel({
     onChange(new Date(y, m, Math.min(day, last)))
   }
   return (
-    <View style={[{ flexDirection: 'row', gap: 6 }, FIXED_SIDES, style]}>
+    <View {...WEB_LTR} style={[{ flexDirection: 'row', gap: 6 }, FIXED_SIDES, style]}>
       <View style={{ flex: 1 }}>
         <JsWheel labels={Array.from({ length: 31 }, (_, i) => String(i + 1))} index={d.getDate() - 1}
           onIndex={(i) => set(d.getFullYear(), d.getMonth(), i + 1)} accessibilityLabel={tr('common.day')} />
@@ -423,7 +424,7 @@ export function DateTimeWheel({
   }
   const mi = Math.max(0, mins.indexOf(Math.floor(value.getMinutes() / 15) * 15))
   return (
-    <View style={[{ flexDirection: 'row', gap: 6 }, FIXED_SIDES, style]}>
+    <View {...WEB_LTR} style={[{ flexDirection: 'row', gap: 6 }, FIXED_SIDES, style]}>
       <View style={{ flex: 1.6 }}>
         <JsWheel labels={dayLabels} index={dayIndex}
           onIndex={(i) => set(i, value.getHours(), mins[mi])} accessibilityLabel={tr('common.day')} />
@@ -442,26 +443,33 @@ export function DateTimeWheel({
 
 // ── NativeChart ─────────────────────────────────────────────────────────────
 
-export interface ChartPoint { x: string; y: number }
+export interface ChartPoint {
+  x: string
+  y: number
+  /** The point's real time (ms). When every point has one, the drawn chart spaces them by it. */
+  at?: number
+}
 
 /**
  * Swift Charts on iOS. The fallback draws the same line or bar chart in SVG,
  * scaled to the data, with the same labels.
  */
 export function NativeChart({
-  data, type = 'line', height = 170, color = BRAND.indigo, style,
+  data, type = 'line', height = 170, color = BRAND.indigo, drawn, style,
 }: {
   data: ChartPoint[]
   type?: 'line' | 'bar' | 'area'
   height?: number
   color?: string
+  /** Use the drawn chart on iOS too: it leaves out labels that would overlap (a lab test's many dates). */
+  drawn?: boolean
   style?: StyleProp<ViewStyle>
 }) {
   // Charts never mirror: time runs left-to-right in both languages (the
   // design rule, lib/direction.ts). Swift Charts follows the app's RTL
   // direction and has no way to opt out, so in Arabic the chart is drawn by
   // the SVG version, pinned left-to-right.
-  if (SwiftUI && data.length > 0 && !IS_RTL) {
+  if (SwiftUI && data.length > 0 && !IS_RTL && !drawn) {
     const { Host, Chart } = SwiftUI
     return (
       <Host style={[{ height, alignSelf: 'stretch' }, style]}>
@@ -490,20 +498,32 @@ function SvgChart({
   const ys = data.map((d) => d.y)
   const lo = Math.min(...ys, type === 'bar' ? 0 : Infinity), hi = Math.max(...ys)
   const span = hi - lo || 1
-  const ticks = [lo, lo + span / 2, hi].map((t) => Math.round(t))
+  // Small values keep their decimals, so 0.91 to 1.02 isn't labelled 1, 1, 1.
+  const digits = ys.every(Number.isInteger) || span >= 4 ? 0 : span >= 0.4 ? 1 : 2
+  const ticks = [...new Set([lo, lo + span / 2, hi].map((t) => Number(t.toFixed(digits))))]
   // The left margin fits the widest value (steps run to five digits).
   const padL = Math.max(30, Math.max(...ticks.map((t) => String(t).length)) * AXIS_CHAR + 10), padB = 26, padT = 10
   const iw = Math.max(0, w - padL - 6), ih = height - padB - padT
-  // Bigger labels take more room: show every nth so they never overlap, counted
+  // Bigger labels take more room: show every nth so they never overlap (the last one ends
+  // at the edge, so it reaches half a label further left), counted
   // back from the newest so the latest point always has its label.
   const labelW = Math.max(0, ...data.map((d) => d.x.length)) * AXIS_CHAR
-  const every = data.length > 1 ? Math.max(1, Math.ceil((labelW + 6) / (iw / (data.length - 1) || 1))) : 1
-  const X = (i: number) => padL + (data.length <= 1 ? iw / 2 : (i / (data.length - 1)) * iw)
+  const every = data.length > 1 ? Math.max(1, Math.ceil((labelW * 1.5 + 6) / (iw / (data.length - 1) || 1))) : 1
+  const byTime = timeFractions(data.map((d) => d.at))
+  const X = (i: number) => padL + (byTime ? byTime[i] * iw : data.length <= 1 ? iw / 2 : (i / (data.length - 1)) * iw)
+  // A label is centred under its point, except the newest, which ends at the edge.
+  const last = data.length - 1
+  const labelX = (i: number) => Math.max(X(i), data[i].x.length * AXIS_CHAR / 2)
+  const fits = byTime ? labelsThatFit(data.map((d, i) => {
+    const wide = d.x.length * AXIS_CHAR, x = labelX(i)
+    return i === last ? { left: x - wide, right: x } : { left: x - wide / 2, right: x + wide / 2 }
+  })) : null
+  const showLabel = (i: number) => (fits ? fits.has(i) : (last - i) % every === 0)
   const Y = (v: number) => padT + ih - ((v - lo) / span) * ih
   const line = data.map((d, i) => `${i ? 'L' : 'M'}${X(i)},${Y(d.y)}`).join(' ')
   const bw = Math.min(18, iw / Math.max(1, data.length) * 0.5)
   return (
-    <View style={[{ height, alignSelf: 'stretch' }, CHART_DIRECTION, style]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+    <View {...WEB_LTR} style={[{ height, alignSelf: 'stretch' }, CHART_DIRECTION, style]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       {w > 0 && data.length > 0 ? (
         <Svg width={w} height={height}>
           <Defs>
@@ -529,8 +549,8 @@ function SvgChart({
                 {data.map((d, i) => <Circle key={i} cx={X(i)} cy={Y(d.y)} r={3.5} fill={theme.surface.solid} stroke={color} strokeWidth={2} />)}
               </>
             )}
-          {data.map((d, i) => ((data.length - 1 - i) % every === 0 ? (
-            <SvgText key={`x${i}`} x={Math.max(X(i), d.x.length * AXIS_CHAR / 2)} y={height - 6} fontSize={AXIS_SIZE} fill={PLAIN.secondaryLabel} textAnchor={i > 0 && i === data.length - 1 ? 'end' : 'middle'}>{d.x}</SvgText>
+          {data.map((d, i) => (showLabel(i) ? (
+            <SvgText key={`x${i}`} x={labelX(i)} y={height - 6} fontSize={AXIS_SIZE} fill={PLAIN.secondaryLabel} textAnchor={i > 0 && i === last ? 'end' : 'middle'}>{d.x}</SvgText>
           ) : null))}
         </Svg>
       ) : null}

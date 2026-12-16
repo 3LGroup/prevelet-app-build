@@ -206,7 +206,7 @@ export function TierBadgeExtended({
     <View className={cn('flex-row items-center', className)}>
       <TierBadge tier={tier} size={size} showIcon={showIcon} />
       {showFrequency && (
-        <Text className="ml-2 text-sm text-muted-foreground dark:text-dark-ink-dim" style={RTL_TEXT}>
+        <Text className="ms-2 text-sm text-muted-foreground dark:text-dark-ink-dim" style={RTL_TEXT}>
           {frequencyText[tier]}
         </Text>
       )}

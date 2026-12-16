@@ -30,6 +30,7 @@ import { Colors } from '../constants/Colors'
 import { useSettingsStore } from '../stores/settingsStore'
 import { bootstrapDirection } from '../lib/i18n'
 import { LANG } from '../lib/locale'
+import { WEB_DIRECTION } from '../lib/direction'
 import { installLogCapture } from '../lib/diagnostics'
 import { FONT, MAX_TEXT_SCALE } from '../constants/design'
 import { UrgentAlertHost } from '../components/caregiver/UrgentAlertHost'
@@ -168,7 +169,7 @@ function RootLayoutNav() {
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? PreveletDarkTheme : PreveletLightTheme}>
-      <View style={[{ flex: 1 }, THEME_VARS]} className={highContrast ? 'bg-white' : undefined}>
+      <View {...WEB_DIRECTION} style={[{ flex: 1 }, THEME_VARS]} className={highContrast ? 'bg-white' : undefined}>
         {/* Android draws edge-to-edge, so its window no longer shrinks for the keyboard:
             this does it for every screen (iOS adjusts its scroll views itself). */}
         <AndroidKeyboard>

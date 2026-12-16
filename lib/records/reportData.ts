@@ -14,12 +14,11 @@ import type {
   Patient, Medication, MedicationLog, MedicationChange, Encounter, HealthObservation, LabResult, Reminder,
 } from '../../types/database'
 import {
-  buildReportHtml, computeReport,
+  buildReportHtml, computeReport, printedDay,
   type Period, type ReportSource, type BraceletRow, type LabReportRow, type ReviewRow, type GlucoseSummary,
 } from './physicianReport'
 import { CGM_METRICS_ENABLED, CGM_RANGE, CGM_SLOT_MINUTES, cgmMetrics } from '../glucose/cgm'
 import { hasDiabetes } from '../account/conditions'
-import { resultDay } from './labTemplate'
 import { buildGlucoseHtml, type GlucoseRow, type GlucoseSource } from './glucoseReport'
 import { localDateKey } from '../dates'
 import { isImage, storedImageDataUri, RecordsError } from './files'
@@ -82,7 +81,8 @@ export async function loadReportSource(patient: Patient, period: Period, include
     supabase.from('encounters').select('*').eq('patient_id', pid),
     supabase.from('health_logs').select('*').eq('patient_id', pid).in('log_type', ['observation', 'symptom'])
       .gte('created_at', fromIso).lt('created_at', toIso).order('created_at', { ascending: true }),
-    supabase.from('lab_results').select('*').eq('patient_id', pid).limit(2000),
+    // Newest first: the API returns 1,000 rows at most, and a history report can hold hundreds.
+    supabase.from('lab_results').select('*').eq('patient_id', pid).order('collected_on', { ascending: false, nullsFirst: true }).limit(1000),
     supabase.from('reminders').select('*').eq('patient_id', pid).eq('kind', 'appointment').eq('attendance', 'attended')
       .gte('appointment_at', fromIso).lt('appointment_at', toIso),
     // The latest completed reviews, even outside the period (14.01); at most 3 are shown.
@@ -98,9 +98,11 @@ export async function loadReportSource(patient: Patient, period: Period, include
   const inPeriod = (day: string | null | undefined) => !!day && day >= startKey && day <= endKey
 
   // Only the chosen period: a previous result outside it stays out of this file.
-  const labResults = ((results.data as LabResult[]) ?? []).filter((r) => inPeriod(resultDay(r)))
-  const usedReports = new Set(labResults.map((r) => r.report_id))
   const reportRows = ((reports.data as (LabReportRow & { file_path: string | null })[]) ?? [])
+  const reportDates = new Map(reportRows.map((r) => [r.id, r.report_date]))
+  const labResults = ((results.data as LabResult[]) ?? [])
+    .filter((r) => inPeriod(printedDay(r, reportDates.get(r.report_id)) || r.created_at.slice(0, 10)))
+  const usedReports = new Set(labResults.map((r) => r.report_id))
   const labReports = reportRows.filter((r) => usedReports.has(r.id) || inPeriod(r.report_date ?? r.created_at.slice(0, 10)))
 
   const encounterRows = ((encounters.data as Encounter[]) ?? []).filter((e) =>

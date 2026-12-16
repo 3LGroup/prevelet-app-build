@@ -9,7 +9,7 @@ import React from 'react'
 import { View, Pressable, StyleSheet } from 'react-native'
 import { AppText } from '../ui'
 import { theme } from '../../lib/theme'
-import { CHART_DIRECTION } from '../../lib/direction'
+import { CHART_DIRECTION, WEB_LTR } from '../../lib/direction'
 
 export interface Bar { key: string; label: string; value: number; a11y: string }
 
@@ -18,7 +18,7 @@ const HEIGHT = 120
 export function StepBars({ bars, selected, onSelect }: { bars: Bar[]; selected: number; onSelect: (i: number) => void }) {
   const max = Math.max(1, ...bars.map((b) => b.value))
   return (
-    <View style={[styles.wrap, CHART_DIRECTION]}>
+    <View {...WEB_LTR} style={[styles.wrap, CHART_DIRECTION]}>
       <View style={styles.grid} pointerEvents="none">
         {[0, 1, 2].map((i) => <View key={i} style={styles.gridLine} />)}
       </View>

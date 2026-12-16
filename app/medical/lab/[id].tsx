@@ -4,9 +4,10 @@
  *
  * Just uploaded (`extract=1`): the report is read by the `lab-extract` Edge
  * Function while this screen shows "Reading your report…". When automatic
- * reading is unavailable (the current production state: no AI key) the report
+ * reading is unavailable (switched off, the current production state) the report
  * shows its original file only: results are never typed in (founder, 14 Dec
- * 2026). Values typed before that stay here, marked "Entered manually", and can
+ * 2026), and an Arabic-only report says its results could not be extracted
+ * (founder, 16 Dec 2026). Values typed before that stay here, marked "Entered manually", and can
  * be removed; they never reach a trend or the Health Report. Nothing is guessed;
  * a partly read report never claims that everything is normal.
  */
@@ -17,7 +18,7 @@ import { Screen, Card, AppText, iOS } from '../../../components/ui'
 import { Notice } from '../../../components/records/Notice'
 import { OverviewSection, ConsultSection, ResultsSection, OriginalSection, TrendSection } from '../../../components/records/LabSections'
 import {
-  loadReport, runExtraction, persistTemplate, templateFor, removeResult, EXTRACTION_STALE_MS, type LoadedReport,
+  loadReport, runExtraction, persistTemplate, templateFor, removeResult, isArabicOnlyReport, EXTRACTION_STALE_MS, type LoadedReport,
 } from '../../../lib/records/labs'
 import { LAB_TEMPLATE_VERSION } from '../../../lib/records/labTemplate'
 import { LAB_TREND_ENABLED, isImportedLabReport, trendsForReport } from '../../../lib/records/labTrend'
@@ -69,7 +70,8 @@ export default function LabReportScreen() {
     ;(async () => {
       const l = await load()
       if (!l) return
-      if (l.report.extraction_status === 'pending' && params.extract === '1') {
+      // 'unavailable' too: choosing the same file again reads a report saved before reading was on.
+      if ((l.report.extraction_status === 'pending' || l.report.extraction_status === 'unavailable') && params.extract === '1') {
         await extract()
       } else if (l.results.length > 0 && l.report.template_version !== LAB_TEMPLATE_VERSION) {
         await settle(l)
@@ -150,6 +152,10 @@ export default function LabReportScreen() {
             <AppText variant="body" color={iOS.label} style={{ flex: 1 }} accessibilityLiveRegion="polite">{t('rec.statusReading')}</AppText>
           </View>
         </Card>
+      ) : null}
+
+      {report && !extracting && noResults && isArabicOnlyReport(report) ? (
+        <Notice tone="info" body={t('rec.labNotExtracted')} style={{ marginBottom: 12 }} />
       ) : null}
 
       {tpl && !extracting ? (

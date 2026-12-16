@@ -8,7 +8,7 @@ import { useResponsive } from '../../hooks/useResponsive'
 import { LinearGradient } from 'expo-linear-gradient'
 import { GRADIENT, LAYOUT, DARK_MODE_SUPPORTED, BRAND } from '../../constants/design'
 import { t } from '../../lib/i18n'
-import { FIXED_SIDES } from '../../lib/direction'
+import { FIXED_SIDES, WEB_LTR } from '../../lib/direction'
 import { Stack } from 'expo-router'
 
 type Props = {
@@ -92,7 +92,7 @@ export function Screen({ title, subtitle, eyebrow, back, headerRight, headerLeft
     // Arabic, like any Arabic text (16 Nov 2026 review).
     <View style={styles.headerWrap}>
       {headerRight || headerLeft ? (
-        <View style={[styles.navRow, greeting ? FIXED_SIDES : null]}>
+        <View {...(greeting ? WEB_LTR : null)} style={[styles.navRow, greeting ? FIXED_SIDES : null]}>
           {headerLeft ? <View style={greeting ? styles.navLeadingFixed : styles.navLeading}>{headerLeft}</View> : <View />}
           {headerRight ?? <View />}
         </View>

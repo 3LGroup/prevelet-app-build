@@ -1,7 +1,7 @@
 import React from 'react'
 import { View, Image } from 'react-native'
 import { Text } from '../ui/Text'
-import { LOGO_DIRECTION } from '../../lib/direction'
+import { LOGO_DIRECTION, WEB_LTR } from '../../lib/direction'
 import { theme } from '../../lib/theme'
 import { FONT } from '../../constants/design'
 import { IS_RTL } from '../../lib/locale'
@@ -67,7 +67,7 @@ export function PreveletLockup({
   const size = wordSize ?? Math.max(30, markSize * 0.5)
   return (
     // The logo is NEVER mirrored — pin its direction regardless of locale.
-    <View style={[{ alignItems: 'center' }, LOGO_DIRECTION]}>
+    <View {...WEB_LTR} style={[{ alignItems: 'center' }, LOGO_DIRECTION]}>
       {showMark ? <PreveletMark size={markSize} tone={tone} /> : null}
       <Text
         allowFontScaling={false}
@@ -111,6 +111,7 @@ export function PreveletWordmark({ height = 24, wordSize }: {
       accessible
       accessibilityRole="image"
       accessibilityLabel="Prevelet"
+      {...WEB_LTR}
       style={[{ flexDirection: 'row', alignItems: 'center' }, LOGO_DIRECTION]}
     >
       <Image source={RIBBON} style={{ width: wordSize ? height : height * RIBBON_ASPECT, height }} resizeMode="contain" />

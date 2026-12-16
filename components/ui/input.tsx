@@ -1,5 +1,5 @@
 import React, { forwardRef, useState } from 'react'
-import { View, TextInputProps, Pressable, Platform } from 'react-native'
+import { View, TextInputProps, Pressable } from 'react-native'
 import { IS_RTL } from '../../lib/locale'
 import { Text, TextInput } from './Text'
 import { cn } from '../../lib/utils'
@@ -92,7 +92,7 @@ export const Input = forwardRef<TextInput, InputProps>(function Input({
         }}
       >
         {leftIcon ? (
-          <View className="pl-4">
+          <View className="ps-4">
             <Ionicons
               name={leftIcon}
               size={22}
@@ -129,7 +129,7 @@ export const Input = forwardRef<TextInput, InputProps>(function Input({
         {isPassword && (
           <Pressable
             onPress={() => setIsPasswordVisible(!isPasswordVisible)}
-            className="pr-4 min-h-12 min-w-12 items-center justify-center"
+            className="pe-4 min-h-12 min-w-12 items-center justify-center"
             accessible={true}
             accessibilityRole="button"
             accessibilityLabel={isPasswordVisible ? t('common.hidePassword') : t('common.showPassword')}

@@ -273,7 +273,7 @@ export function PatientTaskManager() {
         <Card>
           <View className={task.status !== 'pending' ? 'flex-row items-center opacity-60' : 'flex-row items-center'}>
             {/* Icon */}
-            <View style={{ width: 32 }} className="items-center justify-center mr-2">
+            <View style={{ width: 32 }} className="items-center justify-center me-2">
               <Ionicons name={icon} size={20} color={iOS.secondaryLabel} />
             </View>
 

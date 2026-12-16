@@ -7,7 +7,7 @@
 import React, { useRef, useState } from 'react'
 import { View, PanResponder, StyleSheet, type LayoutChangeEvent, type GestureResponderEvent } from 'react-native'
 import { theme } from '../../lib/theme'
-import { CHART_DIRECTION } from '../../lib/direction'
+import { CHART_DIRECTION, WEB_LTR } from '../../lib/direction'
 import { clampGoal, STEP_GOAL_MAX, STEP_GOAL_MIN, STEP_GOAL_STEP } from '../../lib/activity'
 
 const THUMB = 28
@@ -35,6 +35,7 @@ export function GoalSlider({ value, onChange, label }: { value: number; onChange
 
   return (
     <View
+      {...WEB_LTR}
       style={[styles.wrap, CHART_DIRECTION]}
       onLayout={(e: LayoutChangeEvent) => { widthRef.current = e.nativeEvent.layout.width; setWidth(e.nativeEvent.layout.width) }}
       accessible

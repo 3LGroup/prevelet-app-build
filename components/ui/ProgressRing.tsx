@@ -9,7 +9,7 @@ import { View, StyleSheet } from 'react-native'
 import Svg, { Circle } from 'react-native-svg'
 import { AppText } from './Text'
 import { theme } from '../../lib/theme'
-import { CHART_DIRECTION } from '../../lib/direction'
+import { CHART_DIRECTION, WEB_LTR } from '../../lib/direction'
 import { GEIST_FACE } from '../../lib/latinType'
 
 export function ProgressRing({ share, label, size = 96, stroke = 7 }: {
@@ -23,7 +23,7 @@ export function ProgressRing({ share, label, size = 96, stroke = 7 }: {
   const r = (size - stroke) / 2
   const circ = 2 * Math.PI * r
   return (
-    <View style={[{ width: size, height: size }, CHART_DIRECTION]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View {...WEB_LTR} style={[{ width: size, height: size }, CHART_DIRECTION]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={theme.progress.track} strokeWidth={stroke} fill="none" />
         {v > 0 ? (

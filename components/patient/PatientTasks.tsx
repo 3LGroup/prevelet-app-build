@@ -108,7 +108,7 @@ function TaskItem({ task, last, onCompleted }: TaskItemProps) {
       </View>
 
       {/* Icon */}
-      <View style={{ width: 28 }} className="items-center justify-center mr-2">
+      <View style={{ width: 28 }} className="items-center justify-center me-2">
         <Ionicons name={icon} size={19} color={iOS.secondaryLabel} />
       </View>
 

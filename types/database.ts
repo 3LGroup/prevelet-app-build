@@ -728,6 +728,7 @@ export interface LabReport {
   lab_name: string | null
   report_date: string | null
   extraction_status: LabExtractionStatus
+  /** The model that read it, or 'arabic_only' when it was not read for that reason. */
   extraction_source: string | null
   overview: string | null
   consult_specialties: string[]

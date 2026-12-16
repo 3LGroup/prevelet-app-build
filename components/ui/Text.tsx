@@ -1,5 +1,5 @@
 import React, { forwardRef } from 'react'
-import { Text as RNText, TextInput as RNTextInput, TextProps, TextInputProps, StyleSheet, StyleProp, TextStyle } from 'react-native'
+import { Platform, Text as RNText, TextInput as RNTextInput, TextProps, TextInputProps, StyleSheet, StyleProp, TextStyle } from 'react-native'
 import { cssInterop } from 'nativewind'
 import { iOS, type as T } from './ios'
 import { RTL_TEXT } from '../../lib/direction'
@@ -23,7 +23,9 @@ function withArabicFace<S extends TextStyle>(style: StyleProp<S>): StyleProp<Tex
 
 const ArabicText = forwardRef<RNText, TextProps>(({ style, ...rest }, ref) => <RNText ref={ref} style={withArabicFace(style)} {...rest} />)
 ArabicText.displayName = 'Text'
-const ArabicTextInput = forwardRef<RNTextInput, TextInputProps>(({ style, ...rest }, ref) => <RNTextInput ref={ref} style={withArabicFace(style)} {...rest} />)
+// A browser starts an empty Arabic field from the left; iOS and Android place it themselves.
+const WEB_FIELD = Platform.OS === 'web' ? RTL_TEXT : null
+const ArabicTextInput = forwardRef<RNTextInput, TextInputProps>(({ style, ...rest }, ref) => <RNTextInput ref={ref} style={[WEB_FIELD, withArabicFace(style)]} {...rest} />)
 ArabicTextInput.displayName = 'TextInput'
 if (IS_RTL) {
   cssInterop(ArabicText, { className: 'style' })

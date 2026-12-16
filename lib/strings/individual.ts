@@ -416,7 +416,7 @@ export const ar: Record<string, string> = {
   'ind.sleepBarA11y': '{day}: {value}',
   'ind.sleepNoRecording': 'لا يوجد تسجيل',
   'ind.sleepEarlier': 'أبكر بـ 15 دقيقة',
-  'ind.sleepLater': 'أتأخر بـ 15 دقيقة',
+  'ind.sleepLater': 'تأخير 15 دقيقة',
   'ind.sleepOfSleep': '{value} من النوم',
   'ind.sleepCyclesNote': 'تعتمد على دورات نوم مدتها 90 دقيقة ونحو 15 دقيقة حتى تغفو. تختلف حاجة النوم من شخص لآخر.',
   'ind.sleepAlarmTitle': 'حان وقت الاستيقاظ',

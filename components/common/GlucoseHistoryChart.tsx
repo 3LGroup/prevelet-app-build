@@ -7,7 +7,7 @@ import { supabase } from '../../lib/supabase'
 import { glucoseStatus, resolveThresholds } from '../../lib/glucose'
 import type { GlucoseReading, GlucoseSettings } from '../../types/database'
 import type { GlucoseSourceKind } from '../../lib/glucose/sources'
-import { CHART_DIRECTION } from '../../lib/direction'
+import { CHART_DIRECTION, WEB_LTR } from '../../lib/direction'
 import { PLAIN, tintAlpha } from '../../constants/design'
 import { theme } from '../../lib/theme'
 import { t as tr, fmtTime } from '../../lib/i18n'
@@ -109,7 +109,7 @@ export function GlucoseHistoryChart({ patientId, source, hours = 24 }: Props) {
       {/* Charts never mirror: a trend line reads left-to-right as
           time-forward in both RTL and LTR (Phase 8). */}
       {labels.length > 1 ? (
-        <View style={[styles.chartWrap, CHART_DIRECTION]}>
+        <View {...WEB_LTR} style={[styles.chartWrap, CHART_DIRECTION]}>
           <LineChart
             data={{ labels: labels.length > 6 ? labels.filter((_, i) => i % 2 === 0) : labels, datasets: [{ data, strokeWidth: 2 }] }}
             width={CHART_WIDTH} height={CHART_HEIGHT} chartConfig={chartConfig} bezier

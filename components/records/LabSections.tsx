@@ -10,7 +10,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { Card, SectionLabel, AppText, Button, ListSection, Row, NativeChart, iOS, iOSRadius as radius } from '../ui'
 import { STATUS } from '../../constants/design'
 import {
-  LAB_INTERPRETATION_ENABLED, renderOverview, renderConsult, resultDay, type LabTemplate, type TemplateRow, type LabFlag,
+  LAB_INTERPRETATION_ENABLED, renderOverview, renderConsult, resultDay, byTest, type LabTemplate, type TemplateRow, type LabFlag,
 } from '../../lib/records/labTemplate'
 import { APP_LANG, analyteLabel, fmtDay, fmtDayShort } from '../../lib/records/appLang'
 import type { TrendSeries } from '../../lib/records/labTrend'
@@ -86,9 +86,41 @@ export function ResultsSection({ tpl, typed, onRemove }: { tpl: LabTemplate; typ
     <View style={styles.section}>
       <SectionLabel>{t('rec.allResults')}</SectionLabel>
       <View style={styles.list}>
-        {tpl.rows.map((row, i) => <ResultRow key={row.result.id} row={row} first={i === 0} onRemove={onRemove} />)}
+        {byTest(tpl.rows).map((rows, i) => (rows.length > 1
+          ? <DatedResults key={rows[0].result.analyte_code} rows={rows} first={i === 0} />
+          : <ResultRow key={rows[0].result.id} row={rows[0]} first={i === 0} onRemove={onRemove} />))}
       </View>
       <AppText variant="subhead" color={iOS.secondaryLabel} style={styles.foot}>{t(typed ? 'rec.srcManual' : LAB_INTERPRETATION_ENABLED ? 'rec.rangesNote' : 'rec.labHistoricalNote')}</AppText>
+    </View>
+  )
+}
+
+const valueText = (r: TemplateRow['result']) => (r.readable
+  ? ltr(`${r.value_num != null ? r.value_num : (r.value_text ?? '—')}${r.unit ? ` ${r.unit}` : ''}`)
+  : t('rec.notReadable'))
+
+/** One test of a history report: its name once, then each date with its result, newest first. */
+function DatedResults({ rows, first }: { rows: TemplateRow[]; first: boolean }) {
+  const r = rows[0].result
+  const read = rows.filter((x) => x.result.readable)
+  const ranges = new Set((read.length ? read : rows).map((x) => rangeText(x.result)))
+  const [range] = ranges
+  return (
+    <View style={[styles.result, first ? null : styles.sep]}>
+      <AppText variant="body" weight="600" color={iOS.label}>{analyteLabel(r.analyte_code, r.analyte_name)}</AppText>
+      {ranges.size === 1 ? (
+        <AppText variant="subhead" color={iOS.secondaryLabel} style={{ marginTop: 2 }}>{range ? t('rec.labRange', { range }) : t('rec.noLabRange')}</AppText>
+      ) : null}
+      {rows.map(({ result }) => {
+        const day = result.collected_on ? fmtDay(result.collected_on) : '—'
+        return (
+          <View key={result.id} style={styles.dated} accessible accessibilityLabel={`${day}. ${valueText(result)}`}>
+            <AppText variant="body" color={iOS.label} style={{ flex: 1 }}>{day}</AppText>
+            <View style={{ width: 8 }} />
+            <AppText variant="body" weight={result.readable ? '600' : undefined} color={iOS.label}>{valueText(result)}</AppText>
+          </View>
+        )
+      })}
     </View>
   )
 }
@@ -97,9 +129,7 @@ function ResultRow({ row, first, onRemove }: { row: TemplateRow; first: boolean;
   const r = row.result
   const name = analyteLabel(r.analyte_code, r.analyte_name)
   const f = FLAG[r.readable ? row.flag : 'unknown']
-  const value = r.readable
-    ? ltr(`${r.value_num != null ? r.value_num : (r.value_text ?? '—')}${r.unit ? ` ${r.unit}` : ''}`)
-    : t('rec.notReadable')
+  const value = valueText(r)
   const range = rangeText(r)
   const day = resultDay(r)
   let cmp: string | null = null
@@ -160,7 +190,7 @@ export function TrendSection({ series }: { series: TrendSeries[] }) {
               accessibilityRole="image"
               accessibilityLabel={t('rec.trendA11y', { name, points: s.points.map((p) => `${fmtDay(p.day)}: ${p.value} ${s.unit}`).join('; ') })}
             >
-              <NativeChart type="line" height={170} data={s.points.map((p) => ({ x: fmtDayShort(p.day), y: p.value }))} />
+              <NativeChart drawn type="line" height={170} data={s.points.map((p) => ({ x: fmtDayShort(p.day), y: p.value, at: Date.parse(p.day) }))} />
             </View>
             <View style={{ marginTop: 8 }}>
               {s.points.map((p, i) => (
@@ -190,6 +220,7 @@ export function OriginalSection({ fileName, onOpen }: { fileName: string | null;
 
 const styles = StyleSheet.create({
   trendRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingVertical: 6 },
+  dated: { flexDirection: 'row', alignItems: 'center', minHeight: 36, paddingTop: 6 },
   section: { marginTop: 20 },
   rowTop: { flexDirection: 'row', alignItems: 'flex-start' },
   list: { backgroundColor: iOS.card, borderRadius: radius.card, overflow: 'hidden' },

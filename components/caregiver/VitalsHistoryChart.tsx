@@ -7,7 +7,7 @@ import { Headline, Footnote, Caption, AppText } from '../ui/Text'
 import { Card } from '../ui/card'
 import { supabase } from '../../lib/supabase'
 import type { BraceletReading } from '../../types/database'
-import { CHART_DIRECTION } from '../../lib/direction'
+import { CHART_DIRECTION, WEB_LTR } from '../../lib/direction'
 import { PLAIN, tintAlpha } from '../../constants/design'
 import { t, fmtTime } from '../../lib/i18n'
 
@@ -226,7 +226,7 @@ export function VitalsHistoryChart({ patientId, hours = 24 }: VitalsHistoryChart
       {/* Charts never mirror: a trend line reads left-to-right as
           time-forward in both RTL and LTR (Phase 8). */}
       {labels.length > 1 ? (
-        <View style={[{ alignItems: 'center', marginLeft: -16 }, CHART_DIRECTION]}>
+        <View {...WEB_LTR} style={[{ alignItems: 'center', marginLeft: -16 }, CHART_DIRECTION]}>
           <LineChart
             data={{
               labels: labels.length > 6 ? labels.filter((_, i) => i % 2 === 0) : labels,

@@ -6,7 +6,7 @@ import { useLocalSearchParams, Stack } from 'expo-router'
 import { supabase } from '../../lib/supabase'
 import { useTargetPatient } from '../../hooks/useTargetPatient'
 import { iOS, AppText, Title2, Subhead, Body, Footnote } from '../../components/ui'
-import { CHART_DIRECTION } from '../../lib/direction'
+import { CHART_DIRECTION, WEB_LTR } from '../../lib/direction'
 import { tintAlpha } from '../../constants/design'
 import { theme } from '../../lib/theme'
 import { t, fmtTime } from '../../lib/i18n'
@@ -140,7 +140,7 @@ export default function VitalDetail() {
         </View>
 
         {/* Chart */}
-        <View style={[{ marginTop: 24 }, CHART_DIRECTION]}>
+        <View {...WEB_LTR} style={[{ marginTop: 24 }, CHART_DIRECTION]}>
           {pts.length > 1 ? (
             <LineChart
               data={{ labels, datasets: [{ data: pts }] }}

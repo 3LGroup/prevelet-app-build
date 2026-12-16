@@ -100,7 +100,7 @@ export default function LabsScreen() {
       busy.current = true
       setUploading(true)
       const { reportId, duplicate } = await uploadLabReport(patient.id, file, (step) => markUpload(AsyncStorage, patient.id, step))
-      router.push({ pathname: '/medical/lab/[id]', params: duplicate ? { id: reportId, notice: 'duplicate' } : { id: reportId, extract: '1' } } as any)
+      router.push({ pathname: '/medical/lab/[id]', params: { id: reportId, extract: '1', ...(duplicate ? { notice: 'duplicate' } : {}) } } as any)
     } catch (e) {
       setError(recordsErrorText(e))
     } finally {

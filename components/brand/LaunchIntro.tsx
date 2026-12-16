@@ -34,7 +34,7 @@ import { usePathname } from 'expo-router'
 import Svg, { Circle } from 'react-native-svg'
 import Reanimated, { Easing as REasing, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated'
 import { theme } from '../../lib/theme'
-import { LOGO_DIRECTION } from '../../lib/direction'
+import { LOGO_DIRECTION, WEB_LTR } from '../../lib/direction'
 import { useAuthStore } from '../../stores/authStore'
 import { notificationService } from '../../services/notifications'
 import { useReduceMotion } from '../ui/motion'
@@ -191,6 +191,7 @@ export function LaunchIntro() {
           splash-mark.png is splash-icon.png with its plate made transparent,
           so no square shows around the mark on the ground. */}
       <Animated.View
+        {...WEB_LTR}
         style={[StyleSheet.absoluteFill, LOGO_DIRECTION, {
           opacity: condense.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 0.25, 0] }),
           transform: [{ scale: condense.interpolate({ inputRange: [0, 1], outputRange: [1, 0.06] }) }],

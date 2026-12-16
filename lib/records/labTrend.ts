@@ -65,14 +65,27 @@ export function trendFor(target: LabResultLike, all: LabResultLike[], importedRe
     seen.add(r.id)
     if (!usable(r) || !importedReportIds.has(r.report_id)) continue
     if (r.analyte_code !== target.analyte_code || r.unit !== target.unit || !sameMethod(r, target)) continue
-    points.push({ day: String(r.collected_on).slice(0, 10), value: Number(r.value_num), resultId: r.id, reportId: r.report_id })
+    const day = String(r.collected_on).slice(0, 10)
+    // A history report repeats results that other reports already hold: the same day and value is one result.
+    if (points.some((p) => p.day === day && p.value === Number(r.value_num))) continue
+    points.push({ day, value: Number(r.value_num), resultId: r.id, reportId: r.report_id })
   }
   if (points.length < TREND_MIN_POINTS) return null
   points.sort((a, b) => a.day.localeCompare(b.day) || a.resultId.localeCompare(b.resultId))
   return { code: target.analyte_code, name: target.analyte_name, unit: target.unit as string, points }
 }
 
-/** A trend for each result of a report that has one, in the report's order. */
+/**
+ * A trend for each test of a report that has one, in the report's order. A history report holds a test
+ * many times: its own results are points too, and the test still gets one trend.
+ */
 export function trendsForReport(results: LabResultLike[], history: LabResultLike[], importedReportIds: ReadonlySet<string>): TrendSeries[] {
-  return results.map((r) => trendFor(r, history, importedReportIds)).filter((s): s is TrendSeries => s !== null)
+  const out: TrendSeries[] = []
+  for (const r of results) {
+    const day = String(r.collected_on).slice(0, 10)
+    if (out.some((s) => s.code === r.analyte_code && s.unit === r.unit && s.points.some((p) => p.day === day && p.value === Number(r.value_num)))) continue
+    const s = trendFor(r, [...results, ...history], importedReportIds)
+    if (s) out.push(s)
+  }
+  return out
 }

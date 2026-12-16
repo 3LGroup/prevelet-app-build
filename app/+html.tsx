@@ -19,6 +19,9 @@ export default function Root({ children }: { children: React.ReactNode }) {
           * { -webkit-tap-highlight-color: transparent; }
           :focus { outline: none; }
           :focus:not(:focus-visible) { outline: none; }
+          /* A hint reads in its own language's direction: an empty field counts as English,
+             which put the 6 of an Arabic "6 characters" at the wrong end. */
+          ::placeholder { unicode-bidi: plaintext; }
         ` }} />
       </head>
       <body>{children}</body>

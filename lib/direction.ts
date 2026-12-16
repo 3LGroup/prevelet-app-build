@@ -67,6 +67,26 @@ export function useIsRTL(): boolean {
   return useDirection() === 'rtl'
 }
 
+/**
+ * Spread on the app's root view. React Native Web doesn't read the document's
+ * `dir` for start / end styles (it compiles them to left / right itself), only a
+ * `dir` prop on a view above: without it an Arabic page kept English sides for
+ * every marginStart, paddingEnd and accent bar. Nothing on iOS / Android, where
+ * the native RTL mode does this.
+ *
+ * Nothing while the website is being built (no `window`): the pages are made in English, and
+ * React keeps a made page's attributes when it takes over, so a written 'ltr' stayed in
+ * Arabic. Left out, the view takes the document's own direction, set in lib/locale.ts.
+ */
+export const WEB_DIRECTION: object = Platform.OS === 'web' && typeof window !== 'undefined'
+  ? { dir: IS_RTL ? 'rtl' : 'ltr' } : {}
+
+/**
+ * Spread beside FIXED_SIDES, CHART_DIRECTION and LOGO_DIRECTION, on the same view: the
+ * web's version of "nothing inside mirrors", for the same reason as WEB_DIRECTION.
+ */
+export const WEB_LTR: object = Platform.OS === 'web' ? { dir: 'ltr' } : {}
+
 // ============================================
 // LAYOUT HELPERS (these mirror)
 // ============================================
