@@ -203,7 +203,11 @@ export interface ReportSource {
   /** Set only for diabetes with eligible CGM data in the period (5, section 3). */
   glucose?: GlucoseSummary | null
   logoDataUri?: string | null
-  attachments?: { images: { label: string; dataUri: string }[]; documents: { label: string }[] } | null
+  /**
+   * Originals to include: photos as pages; a PDF with `pages` is added after the report
+   * (its bytes in `pdfs`, in the same order), one without stays in the app.
+   */
+  attachments?: { images: { label: string; dataUri: string }[]; documents: { label: string; pages?: number }[]; pdfs?: Uint8Array[] } | null
 }
 
 // ─── Wearable measurements ─────────────────────────────────────────────────
@@ -356,6 +360,12 @@ export function prnRows(src: ReportSource): PrnRow[] {
       }).length,
     }))
     .sort((a, b) => a.nameDose.localeCompare(b.nameDose))
+}
+
+/** What the Attachments table says about one original PDF. */
+export function attachmentNote(pages: number | undefined): string {
+  if (!pages) return 'Original PDF kept in the Prevelet app'
+  return `Added after this report (${pages} ${pages === 1 ? 'page' : 'pages'})`
 }
 
 // ─── Laboratory records ────────────────────────────────────────────────────
@@ -724,7 +734,7 @@ export function buildReportHtml(src: ReportSource, computed: ComputedReport = co
   if (src.attachments && (src.attachments.images.length || src.attachments.documents.length)) {
     if (src.attachments.documents.length) {
       blocks.push(h2('Attachments'))
-      blocks.push(table(['Document', 'Note'], src.attachments.documents.map((doc) => [esc(doc.label), 'Original PDF kept in the Prevelet app'])))
+      blocks.push(table(['Document', 'Note'], src.attachments.documents.map((doc) => [esc(doc.label), attachmentNote(doc.pages)])))
     }
     for (const im of src.attachments.images) {
       blocks.push(`<div class="attach" data-break-before><h2>Attachment</h2><p class="note">${esc(im.label)}</p><img src="${im.dataUri}" alt=""></div>`)

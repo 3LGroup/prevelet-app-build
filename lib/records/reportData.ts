@@ -21,7 +21,8 @@ import { CGM_METRICS_ENABLED, CGM_RANGE, CGM_SLOT_MINUTES, cgmMetrics } from '..
 import { hasDiabetes } from '../account/conditions'
 import { buildGlucoseHtml, type GlucoseRow, type GlucoseSource } from './glucoseReport'
 import { localDateKey } from '../dates'
-import { isImage, storedImageDataUri, RecordsError } from './files'
+import { isImage, storedImageDataUri, signedUrl, RecordsError } from './files'
+import { MAX_ATTACHED_PAGES, appendPdfs, pdfPageCount } from './pdfAttach'
 
 const PAGE = 1000
 const MAX_ROWS = 50_000
@@ -112,7 +113,9 @@ export async function loadReportSource(patient: Patient, period: Period, include
   let attachments: ReportSource['attachments'] = null
   if (includeAttachments) {
     const images: { label: string; dataUri: string }[] = []
-    const documents: { label: string }[] = []
+    const documents: { label: string; pages?: number }[] = []
+    const pdfs: Uint8Array[] = []
+    let pagesAdded = 0
     const items: { path: string; mime: string; label: string }[] = []
     for (const r of labReports) {
       const fp = (r as any).file_path as string | null
@@ -131,10 +134,19 @@ export async function loadReportSource(patient: Patient, period: Period, include
         if (uri) images.push({ label: it.label, dataUri: uri })
         else documents.push({ label: `${it.label} (image could not be included)` })
       } else {
-        documents.push({ label: it.label })
+        // A PDF's own pages go after the printed report (phones only: the web prints from the browser).
+        const bytes = it.mime === 'application/pdf' && Platform.OS !== 'web' ? await storedBytes(it.path) : null
+        const pages = bytes ? await pdfPageCount(bytes) : null
+        if (bytes && pages && pagesAdded + pages <= MAX_ATTACHED_PAGES) {
+          pdfs.push(bytes)
+          pagesAdded += pages
+          documents.push({ label: it.label, pages })
+        } else {
+          documents.push({ label: it.label })
+        }
       }
     }
-    attachments = { images, documents }
+    attachments = { images, documents, pdfs }
   }
 
   const who = profile.data as { name?: string | null; phone?: string | null } | null
@@ -184,7 +196,32 @@ async function glucoseSummary(patient: Patient, period: Period): Promise<Glucose
 /** Build, print and share. Resolves when the share sheet (or print dialog) closes. */
 export async function exportPhysicianReport(patient: Patient, period: Period, includeAttachments: boolean): Promise<void> {
   const src = await loadReportSource(patient, period, includeAttachments)
-  await printAndShare(buildReportHtml(src, computeReport(src)), 'Prevelet health report')
+  const report = computeReport(src)
+  const pdfs = src.attachments?.pdfs ?? []
+  // If the pages can't be added on this phone, the report says the PDFs stay in the app instead.
+  const withoutPages = () => buildReportHtml({
+    ...src,
+    attachments: src.attachments && { ...src.attachments, documents: src.attachments.documents.map(({ label }) => ({ label })), pdfs: [] },
+  }, report)
+  await printAndShare(buildReportHtml(src, report), 'Prevelet health report', pdfs, withoutPages)
+}
+
+/** A stored original's bytes, through a file in the cache (never a base64 copy in memory), or null. */
+async function storedBytes(path: string): Promise<Uint8Array | null> {
+  const url = await signedUrl(path, 600)
+  if (!url) return null
+  try {
+    const { File, Paths } = require('expo-file-system') as typeof import('expo-file-system')
+    const target = new File(Paths.cache, 'prevelet-attachment.pdf')
+    if (target.exists) target.delete()
+    const file = await File.downloadFileAsync(url, target)
+    const bytes = await file.bytes()
+    file.delete()
+    return bytes
+  } catch (e) {
+    console.warn('[report] attachment unavailable:', e)
+    return null
+  }
 }
 
 /**
@@ -218,8 +255,11 @@ export async function exportGlucoseReport(patient: Patient, period: Period): Pro
   await printAndShare(buildGlucoseHtml(src), 'Prevelet blood glucose export')
 }
 
-/** Print HTML to an A4 PDF and hand it to the share sheet (the print dialog on the web). */
-async function printAndShare(html: string, title: string): Promise<void> {
+/**
+ * Print HTML to an A4 PDF, add the attached PDFs' pages after it, and hand it to the share
+ * sheet (the print dialog on the web, where nothing is added).
+ */
+async function printAndShare(html: string, title: string, pdfs: Uint8Array[] = [], withoutPages?: () => string): Promise<void> {
   if (Platform.OS === 'web') {
     await printOnWeb(html, title)
     return
@@ -227,7 +267,23 @@ async function printAndShare(html: string, title: string): Promise<void> {
   const Print = require('expo-print') as typeof import('expo-print')
   // Margins live inside the document's own page boxes (see physicianReport's
   // paginator), so the printable area is the whole A4 sheet.
-  const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842 })
+  let { uri } = await Print.printToFileAsync({ html, width: 595, height: 842 })
+  if (pdfs.length > 0) {
+    const { File, Paths } = require('expo-file-system') as typeof import('expo-file-system')
+    try {
+      const printed = new File(uri)
+      const merged = await appendPdfs(await printed.bytes(), pdfs)
+      const out = new File(Paths.cache, 'Prevelet-health-report.pdf')
+      if (out.exists) out.delete()
+      out.create()
+      out.write(merged)
+      printed.delete()
+      uri = out.uri
+    } catch (e) {
+      console.warn('[report] PDF attachments could not be added:', e)
+      if (withoutPages) uri = (await Print.printToFileAsync({ html: withoutPages(), width: 595, height: 842 })).uri
+    }
+  }
   const Sharing = require('expo-sharing') as typeof import('expo-sharing')
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: title })
