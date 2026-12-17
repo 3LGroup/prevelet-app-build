@@ -1,12 +1,13 @@
 /**
  * 03 · Lab Results (File 04 §07) — the list of saved reports, newest first,
- * and "Upload PDF or photo". An identical file is recognised ("This report is
- * already saved.") and opened instead of being stored twice. No push
- * notifications for routine lab results.
+ * "Upload PDF or photo" and "Enter Results" (founder, 17 Dec 2026: results entered
+ * by hand make trends, uploaded files are only saved). An identical file is
+ * recognised ("This report is already saved.") and opened instead of being stored
+ * twice. No push notifications for routine lab results.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { View, Pressable, RefreshControl, StyleSheet, ActivityIndicator } from 'react-native'
-import { useRouter, useFocusEffect } from 'expo-router'
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Ionicons } from '@expo/vector-icons'
 import { Screen, Button, SectionLabel, AppText, ForwardChevron, iOS, iOSRadius as radius } from '../../components/ui'
@@ -44,6 +45,8 @@ export default function LabsScreen() {
   const router = useRouter()
   // The person's own record, or (caregiver, ?patientId) the one they help with.
   const { patient } = useTargetPatient()
+  const { patientId: forPatient } = useLocalSearchParams<{ patientId?: string }>()
+  const patientParam = forPatient ? { patientId: String(forPatient) } : {}
   const [reports, setReports] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -120,6 +123,13 @@ export default function LabsScreen() {
     >
       <Button variant="filled" size="lg" icon="plus" fullWidth onPress={upload} loading={uploading}>{t('rec.uploadCta')}</Button>
       <AppText variant="subhead" color={iOS.secondaryLabel} style={styles.hint}>{t('rec.uploadHint')}</AppText>
+      <View style={{ marginTop: 16 }}>
+        <Button
+          variant="gray" size="lg" icon="pencil" fullWidth
+          onPress={() => router.push({ pathname: '/medical/lab-entry', params: patientParam } as any)}
+        >{t('rec.enterCta')}</Button>
+      </View>
+      <AppText variant="subhead" color={iOS.secondaryLabel} style={styles.hint}>{t('rec.enterHint')}</AppText>
       {error ? <Notice tone="warning" body={error} style={{ marginTop: 12 }} /> : null}
 
       <View style={{ marginTop: 24 }}>

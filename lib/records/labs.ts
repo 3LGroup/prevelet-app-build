@@ -4,15 +4,18 @@
  *
  * Automatic reading may be unavailable (switched off — the current
  * production state). Then the report is marked 'unavailable' and shows its
- * original file only: results are never typed in (founder, 14 Dec 2026). What is
- * read is rendered by the template (lib/records/labTemplate.ts), whose English
- * overview, specialties and version are persisted on the report.
+ * original file only. Results are entered by hand instead, as a report of their
+ * own with no file ('manual'): "Through manually entering we give trends, through
+ * files we only save them" (founder, 17 Dec 2026, replacing her 14 Dec "never typed
+ * in"). Either way the template (lib/records/labTemplate.ts) renders the results,
+ * and its English overview, specialties and version are persisted on the report.
  */
 import { supabase } from '../supabase'
 import { currentActor } from '../actor'
 import type { LabReport, LabResult, LabExtractionStatus } from '../../types/database'
 import { prepare, uploadOriginal, discardUpload, RecordsError, type PickedFile } from './files'
-import { isImportedLabReport } from './labTrend'
+import { analyteByCode } from './analytes'
+import { isTrendSource } from './labTrend'
 import type { UploadStep } from './uploadTrail'
 import {
   buildLabTemplate, computeFlag, findPrevious, compareValues, renderOverview, ENGLISH, LAB_TEMPLATE_VERSION,
@@ -99,8 +102,8 @@ export interface LoadedReport {
   results: LabResult[]
   /** Every other result of this patient (for comparisons). */
   history: LabResult[]
-  /** Reports read from an original file, this one included: only they can make a trend. */
-  importedReportIds: Set<string>
+  /** Reports whose results count for trends (`isTrendSource`), this one included. */
+  trendReportIds: Set<string>
 }
 
 export async function loadReport(reportId: string): Promise<LoadedReport | null> {
@@ -116,13 +119,13 @@ export async function loadReport(reportId: string): Promise<LoadedReport | null>
   if (e1 || e2) throw new RecordsError('read')
   type WithReport = LabResult & { lab_reports?: { file_name: string | null; file_path: string | null; extraction_status: string | null } | null }
   const rows = (history as WithReport[]) ?? []
-  const importedReportIds = new Set(rows.filter((h) => h.lab_reports && isImportedLabReport(h.lab_reports)).map((h) => h.report_id))
-  if (isImportedLabReport(r)) importedReportIds.add(r.id)
+  const trendReportIds = new Set(rows.filter((h) => h.lab_reports && isTrendSource(h.lab_reports)).map((h) => h.report_id))
+  if (isTrendSource(r)) trendReportIds.add(r.id)
   return {
     report: r,
     results: (results as LabResult[]) ?? [],
     history: rows.map(({ lab_reports: _, ...h }) => h as LabResult),
-    importedReportIds,
+    trendReportIds,
   }
 }
 
@@ -156,8 +159,66 @@ export async function persistTemplate(l: LoadedReport): Promise<void> {
   for (const res of results) if (res && (res as any).error) console.warn('[labs] template not persisted:', (res as any).error.message)
 }
 
-/** Remove one value typed in before 14 Dec 2026. */
+export interface ManualResultInput {
+  code: string
+  /** The printed name, for a test outside the catalog. */
+  name?: string
+  value: number
+  unit: string
+  refLow: number | null
+  refHigh: number | null
+  /** 'YYYY-MM-DD' */
+  collectedOn: string
+}
+
+/**
+ * Start a report for results typed in by hand: no file, 'manual', dated by the first
+ * result's collection date. Returns its id.
+ */
+export async function createTypedReport(patientId: string, labName: string, collectedOn: string): Promise<string> {
+  const actor = currentActor()
+  const { data, error } = await supabase.from('lab_reports').insert({
+    patient_id: patientId,
+    lab_name: labName.trim() || null,
+    report_date: collectedOn,
+    extraction_status: 'manual',
+    extraction_source: 'manual',
+    created_by: actor.id,
+    author_name: actor.name,
+  }).select('*').single()
+  if (error || !data) throw new RecordsError('save')
+  return (data as LabReport).id
+}
+
+/** Add (or replace) one result typed in by hand. Adding the same test again replaces it. */
+export async function saveManualResult(report: LabReport, input: ManualResultInput): Promise<void> {
+  const a = analyteByCode(input.code)
+  const { error } = await supabase.from('lab_results').upsert({
+    report_id: report.id,
+    patient_id: report.patient_id,
+    analyte_code: input.code,
+    analyte_name: a?.en ?? (input.name?.trim() || 'Test'),
+    value_num: input.value,
+    value_text: null,
+    unit: input.unit.trim() || null,
+    ref_low: input.refLow,
+    ref_high: input.refHigh,
+    ref_text: null,
+    method: null,
+    collected_on: input.collectedOn,
+    readable: true,
+    flag: computeFlag(input.value, input.refLow, input.refHigh),
+  }, { onConflict: 'report_id,analyte_code' })
+  if (error) throw new RecordsError('save')
+}
+
+/** Remove one result typed in by hand. */
 export async function removeResult(resultId: string): Promise<void> {
   const { error } = await supabase.from('lab_results').delete().eq('id', resultId)
+  if (error) throw new RecordsError('save')
+}
+
+export async function saveLabName(reportId: string, labName: string): Promise<void> {
+  const { error } = await supabase.from('lab_reports').update({ lab_name: labName.trim() || null }).eq('id', reportId)
   if (error) throw new RecordsError('save')
 }

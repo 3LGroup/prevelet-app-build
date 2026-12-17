@@ -79,7 +79,7 @@ export function ConsultSection({ tpl }: { tpl: LabTemplate }) {
   )
 }
 
-/** `typed`: values someone typed in before 14 Dec 2026, so never described as imported. */
+/** `typed`: results entered by hand (founder, 17 Dec 2026), so never described as imported. */
 export function ResultsSection({ tpl, typed, onRemove }: { tpl: LabTemplate; typed?: boolean; onRemove?: (resultId: string) => void }) {
   if (tpl.rows.length === 0) return null
   return (

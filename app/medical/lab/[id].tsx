@@ -4,31 +4,33 @@
  *
  * Just uploaded (`extract=1`): the report is read by the `lab-extract` Edge
  * Function while this screen shows "Reading your report…". When automatic
- * reading is unavailable (switched off, the current production state) the report
- * shows its original file only: results are never typed in (founder, 14 Dec
- * 2026), and an Arabic-only report says its results could not be extracted
- * (founder, 16 Dec 2026). Values typed before that stay here, marked "Entered manually", and can
- * be removed; they never reach a trend or the Health Report. Nothing is guessed;
- * a partly read report never claims that everything is normal.
+ * reading is unavailable (switched off, the current production state) an uploaded
+ * report shows its original file only, and an Arabic-only report says its results
+ * could not be extracted (founder, 16 Dec 2026). Results entered by hand ("Enter
+ * Results", founder, 17 Dec 2026) are a report of their own, marked "Entered
+ * manually": more can be added (`add=1` opens the form) or removed, and they make
+ * trends. Nothing is guessed; a partly read report never claims that everything is
+ * normal.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, RefreshControl, ActivityIndicator, StyleSheet, Platform, Alert } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
-import { Screen, Card, AppText, iOS } from '../../../components/ui'
+import { Screen, Card, Button, AppText, iOS } from '../../../components/ui'
+import { ManualResultForm } from '../../../components/records/ManualResultForm'
 import { Notice } from '../../../components/records/Notice'
 import { OverviewSection, ConsultSection, ResultsSection, OriginalSection, TrendSection } from '../../../components/records/LabSections'
 import {
   loadReport, runExtraction, persistTemplate, templateFor, removeResult, isArabicOnlyReport, EXTRACTION_STALE_MS, type LoadedReport,
 } from '../../../lib/records/labs'
 import { LAB_TEMPLATE_VERSION } from '../../../lib/records/labTemplate'
-import { LAB_TREND_ENABLED, isImportedLabReport, trendsForReport } from '../../../lib/records/labTrend'
+import { LAB_TREND_ENABLED, isTypedLabReport, trendsForReport } from '../../../lib/records/labTrend'
 import { openStored } from '../../../lib/records/files'
 import { recordsErrorText } from '../../../lib/records/messages'
 import { fmtDay } from '../../../lib/records/appLang'
 import { t } from '../../../lib/i18n'
 
 export default function LabReportScreen() {
-  const params = useLocalSearchParams<{ id: string; notice?: string; extract?: string }>()
+  const params = useLocalSearchParams<{ id: string; notice?: string; extract?: string; add?: string }>()
   const id = String(params.id ?? '')
   const [loaded, setLoaded] = useState<LoadedReport | null>(null)
   const [missing, setMissing] = useState(false)
@@ -36,6 +38,7 @@ export default function LabReportScreen() {
   const [extracting, setExtracting] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [formOpen, setFormOpen] = useState(params.add === '1')
   const started = useRef(false)
 
   const load = useCallback(async (): Promise<LoadedReport | null> => {
@@ -120,7 +123,7 @@ export default function LabReportScreen() {
   const stalePending = status === 'pending' && !extracting && report
     && Date.now() - new Date(report.created_at).getTime() > EXTRACTION_STALE_MS
   const noResults = (loaded?.results.length ?? 0) === 0
-  const typed = !!report && !isImportedLabReport(report)
+  const typed = !!report && isTypedLabReport(report)
   const title = report?.lab_name || t('rec.labReport')
 
   return (
@@ -164,9 +167,24 @@ export default function LabReportScreen() {
           <ConsultSection tpl={tpl} />
           <ResultsSection tpl={tpl} typed={typed} onRemove={status === 'manual' ? confirmRemove : undefined} />
           {LAB_TREND_ENABLED && loaded ? (
-            <TrendSection series={trendsForReport(loaded.results, loaded.history, loaded.importedReportIds)} />
+            <TrendSection series={trendsForReport(loaded.results, loaded.history, loaded.trendReportIds)} />
           ) : null}
         </>
+      ) : null}
+
+      {typed && loaded ? (
+        <View style={{ marginTop: 20 }}>
+          {formOpen ? (
+            <ManualResultForm
+              report={loaded.report}
+              patientId={loaded.report.patient_id}
+              usedCodes={loaded.results.map((r) => r.analyte_code)}
+              onSaved={() => { void afterChange() }}
+            />
+          ) : (
+            <Button variant="gray" icon="plus" fullWidth onPress={() => setFormOpen(true)}>{t('rec.addResult')}</Button>
+          )}
+        </View>
       ) : null}
 
       {actionError ? <Notice tone="warning" body={actionError} style={{ marginTop: 12 }} /> : null}

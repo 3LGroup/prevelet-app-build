@@ -203,6 +203,7 @@ function RootLayoutNav() {
             <Stack.Screen name="medical/observations" options={nativeHeader()} />
             <Stack.Screen name="medical/labs" options={nativeHeader()} />
             <Stack.Screen name="medical/lab/[id]" options={nativeHeader()} />
+            <Stack.Screen name="medical/lab-entry" options={nativeHeader()} />
             <Stack.Screen name="medical/visits" options={nativeHeader()} />
             <Stack.Screen name="medical/export" options={nativeHeader()} />
             <Stack.Screen name="medical/medications" options={nativeHeader()} />

@@ -1,25 +1,30 @@
 /**
  * Lab trends, built to the founder's Lab trend SFDA note and Engineering rules
  * (Nov 2026). A trend is the same test, identified by its code, with the
- * IDENTICAL recorded unit string, ordered by specimen date, from imported reports
- * only, and only when there are at least two dated numeric results. Nothing is
- * converted, combined or interpreted: no labels, directions, risk or advice.
+ * IDENTICAL recorded unit string, ordered by specimen date, and only when there
+ * are at least two dated numeric results. Nothing is converted, combined or
+ * interpreted: no labels, directions, risk or advice.
  *
  * On since 14 Dec 2026 (founder, Q13: SFDA approval for descriptive lab trends only).
- * Results from uploaded reports only, never typed in; the same test, the identical unit
- * and the same method when both name one; actual specimen dates; at least two numeric
+ * Since 17 Dec 2026 results typed in by hand make trends, as glucose and vitals do
+ * (founder: "If you enter manually we can just give you trends"; uploaded files are
+ * only saved while automatic reading is off). The same test, the identical unit and
+ * the same method when both name one; actual specimen dates; at least two numeric
  * results. Unmatched results stay in Records without a chart. Pure, so `npm test`
  * covers every rule.
  */
 import type { LabResultLike } from './labTemplate'
 
 /**
- * A report whose results came from its uploaded file. One with no file, or whose
- * results someone typed in (even onto an uploaded file), is not: typed values never
- * reach a trend or the Health Report (founder, 14 Dec 2026).
+ * A report whose results can make a trend and appear in the Health Report: typed in by
+ * a person (founder, 17 Dec 2026, replacing her 14 Dec "never typed in") or read from
+ * its uploaded file.
  */
-export const isImportedLabReport = (r: { file_name?: string | null; file_path?: string | null; extraction_status?: string | null }): boolean =>
-  !!(r.file_name || r.file_path) && r.extraction_status !== 'manual'
+export const isTrendSource = (r: { file_name?: string | null; file_path?: string | null; extraction_status?: string | null }): boolean =>
+  r.extraction_status === 'manual' || !!(r.file_name || r.file_path)
+
+/** A report whose results someone typed in, so they are labelled "Entered manually". */
+export const isTypedLabReport = (r: { extraction_status?: string | null }): boolean => r.extraction_status === 'manual'
 
 /** Founder, 14 Dec 2026, Q13: SFDA approved descriptive lab trends. */
 export const LAB_TREND_ENABLED = true
@@ -54,16 +59,16 @@ const usable = (r: LabResultLike) =>
 
 /**
  * The trend for one result: every comparable result (this one included) from
- * imported reports, oldest first. Null when there are fewer than two.
+ * reports that count (`isTrendSource`), oldest first. Null when there are fewer than two.
  */
-export function trendFor(target: LabResultLike, all: LabResultLike[], importedReportIds: ReadonlySet<string>): TrendSeries | null {
-  if (!usable(target) || !importedReportIds.has(target.report_id)) return null
+export function trendFor(target: LabResultLike, all: LabResultLike[], trendReportIds: ReadonlySet<string>): TrendSeries | null {
+  if (!usable(target) || !trendReportIds.has(target.report_id)) return null
   const seen = new Set<string>()
   const points: TrendPoint[] = []
   for (const r of [target, ...all]) {
     if (seen.has(r.id)) continue
     seen.add(r.id)
-    if (!usable(r) || !importedReportIds.has(r.report_id)) continue
+    if (!usable(r) || !trendReportIds.has(r.report_id)) continue
     if (r.analyte_code !== target.analyte_code || r.unit !== target.unit || !sameMethod(r, target)) continue
     const day = String(r.collected_on).slice(0, 10)
     // A history report repeats results that other reports already hold: the same day and value is one result.
@@ -79,12 +84,12 @@ export function trendFor(target: LabResultLike, all: LabResultLike[], importedRe
  * A trend for each test of a report that has one, in the report's order. A history report holds a test
  * many times: its own results are points too, and the test still gets one trend.
  */
-export function trendsForReport(results: LabResultLike[], history: LabResultLike[], importedReportIds: ReadonlySet<string>): TrendSeries[] {
+export function trendsForReport(results: LabResultLike[], history: LabResultLike[], trendReportIds: ReadonlySet<string>): TrendSeries[] {
   const out: TrendSeries[] = []
   for (const r of results) {
     const day = String(r.collected_on).slice(0, 10)
     if (out.some((s) => s.code === r.analyte_code && s.unit === r.unit && s.points.some((p) => p.day === day && p.value === Number(r.value_num)))) continue
-    const s = trendFor(r, [...results, ...history], importedReportIds)
+    const s = trendFor(r, [...results, ...history], trendReportIds)
     if (s) out.push(s)
   }
   return out

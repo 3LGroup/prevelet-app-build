@@ -23,7 +23,7 @@ import { isPrn, weeklyAdherence, withScheduleHistory } from '../meds/doses'
 import { ageFrom, addMonths, localDateKey, startOfDay, addDays } from '../dates'
 import { analyteByCode } from './analytes'
 import type { LabResultLike } from './labTemplate'
-import { isImportedLabReport } from './labTrend'
+import { isTrendSource } from './labTrend'
 import { en as REVIEW_EN } from '../strings/review'
 
 export const REPORT_TEMPLATE_VERSION = 'physician-export-v1.0-2026-12'
@@ -386,7 +386,7 @@ const isNumeric = (r: LabResultLike) => r.readable && r.value_num != null && Num
  * are never assumed equal, and the laboratory's precision is kept as recorded.
  */
 export function labRows(src: ReportSource): LabRow[] {
-  const imported = new Set(src.labReports.filter(isImportedLabReport).map((r) => r.id))
+  const imported = new Set(src.labReports.filter(isTrendSource).map((r) => r.id))
   const reportDates = new Map(src.labReports.map((r) => [r.id, r.report_date]))
   const day = (r: LabResultLike) => printedDay(r, reportDates.get(r.report_id))
   const results = src.labResults.filter((r) => imported.has(r.report_id) && r.readable)

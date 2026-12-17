@@ -70,3 +70,40 @@ const BY_CODE = new Map(ANALYTES.map((a) => [a.code, a]))
 export function analyteByCode(code: string | null | undefined): Analyte | undefined {
   return code ? BY_CODE.get(code) : undefined
 }
+
+/**
+ * A wide physiological sanity range per test, to refuse a typing error (a value that
+ * cannot be real), NOT a reference range: the laboratory's own printed range is the only
+ * range a result is shown against. The same numbers as `CATALOG` in
+ * supabase/functions/_shared/labs/read.ts (a test keeps them in step).
+ */
+export const PLAUSIBLE: Record<string, [number, number]> = {
+  hba1c: [2, 25],
+  glucose_fasting: [10, 1500],
+  tsh: [0, 500],
+  free_t4: [0, 300],
+  hemoglobin: [1, 260],
+  wbc: [0, 500],
+  platelets: [0, 3000],
+  ferritin: [0, 100000],
+  vitamin_d: [0, 600],
+  vitamin_b12: [0, 20000],
+  creatinine: [0, 3000],
+  egfr: [0, 250],
+  urea: [0, 500],
+  alt: [0, 20000],
+  ast: [0, 20000],
+  cholesterol_total: [0, 2000],
+  ldl: [0, 1500],
+  hdl: [0, 500],
+  triglycerides: [0, 20000],
+  potassium: [0.5, 15],
+  sodium: [80, 220],
+  crp: [0, 1000],
+}
+
+/** The code saved for a test outside the catalog, from its printed name. */
+export function otherCode(name: string): string {
+  const slug = name.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48)
+  return `other:${slug || 'test'}`
+}
