@@ -6,8 +6,8 @@
  *     saved on the account, patients.step_goal).
  *   Activity Trends · Month / Week / Day bars; tap a bar to read it; the average
  *     steps per recorded day.
- * Steps only: the bands send no distance or active minutes yet, so those tiles
- * stay hidden until they do (her sheet: they wait for the device data).
+ *   Distance and calories today, and Workouts (the sessions started on the band's sport mode,
+ *     newest first), from the VB10 (founder, 19 Dec 2026). Hidden while a band sends none.
  *
  * One read of the server's vitals_history (reliable readings, hour buckets,
  * 28 days = 672 rows, under the API's 1,000-row cap) feeds everything.
@@ -24,7 +24,8 @@ import { useTargetPatient } from '../hooks/useTargetPatient'
 import { useCanEditCare } from '../hooks/useCanEditCare'
 import { supabase } from '../lib/supabase'
 import { theme } from '../lib/theme'
-import { t, fmtDate, fmtTime } from '../lib/i18n'
+import { t, fmtDate, fmtTime, fmtDateTime } from '../lib/i18n'
+import { sportKey } from '../lib/bands/sleepWorkouts'
 import { safeZone } from '../lib/insights/weekly'
 import { RANGE_LABEL_KEY } from '../lib/vitalsHistory'
 import {
@@ -34,6 +35,18 @@ import {
 
 const RANGES = ['Month', 'Week', 'Day'] as const // her order
 const n = (v: number) => v.toLocaleString('en-US')
+const km = (m: number) => (m / 1000).toFixed(m >= 10_000 ? 1 : 2)
+
+/** A row of band_workouts (lib/bands/storeSleepWorkouts.ts). */
+interface WorkoutRow {
+  started_at: string
+  sport_code: number
+  duration_seconds: number
+  steps: number | null
+  distance_m: number | null
+  calories: number | null
+  avg_heart_rate: number | null
+}
 
 export default function ActivityScreen() {
   const { patient, viewer, refresh } = useTargetPatient()
@@ -50,15 +63,28 @@ export default function ActivityScreen() {
   const [saving, setSaving] = useState(false)
   const [note, setNote] = useState('')
   const [refreshing, setRefreshing] = useState(false)
+  const [moved, setMoved] = useState<{ distance_m: number | null; calories: number | null } | null>(null)
+  const [workouts, setWorkouts] = useState<WorkoutRow[] | null>(null)
 
   const load = useCallback(async () => {
     if (!patient?.id) return
     const since = localMidnight(new Date(), tz, 27).toISOString()
-    const { data, error } = await supabase.rpc('vitals_history', {
-      p_patient: patient.id, p_since: since, p_bucket: '1 hour', p_origin: since,
-    })
+    const [{ data, error }, today, sessions] = await Promise.all([
+      supabase.rpc('vitals_history', { p_patient: patient.id, p_since: since, p_bucket: '1 hour', p_origin: since }),
+      // Today's distance and calories: the band's latest running total since local midnight.
+      supabase.from('bracelet_readings').select('distance_m, calories')
+        .eq('patient_id', patient.id).gte('timestamp', localMidnight(new Date(), tz).toISOString())
+        .not('steps', 'is', null).order('timestamp', { ascending: false }).limit(1),
+      supabase.from('band_workouts')
+        .select('started_at, sport_code, duration_seconds, steps, distance_m, calories, avg_heart_rate')
+        .eq('patient_id', patient.id).gte('started_at', since)
+        .order('started_at', { ascending: false }).limit(20),
+    ])
     if (error) console.warn('[activity] not loaded:', error.message)
     setRows((data as StepRow[]) ?? [])
+    setMoved((today.data?.[0] as { distance_m: number | null; calories: number | null } | undefined) ?? null)
+    // Hidden when it can't be read (e.g. a server without the table yet).
+    setWorkouts(sessions.error ? null : ((sessions.data as WorkoutRow[] | null) ?? []))
   }, [patient?.id, tz])
   useEffect(() => { load() }, [load])
   useEffect(() => { if (goal != null) setDraft(goal) }, [goal])
@@ -119,6 +145,22 @@ export default function ActivityScreen() {
               {goal != null ? <Footnote color={iOS.secondaryLabel}>{t('ind.actDailyGoal', { n: n(goal) })}</Footnote> : null}
             </View>
           </View>
+          {moved && (moved.distance_m != null || moved.calories != null) ? (
+            <View style={styles.moved}>
+              {moved.distance_m != null ? (
+                <View style={{ flex: 1 }} accessible accessibilityLabel={`${t('ind.actDistance')}: ${t('ind.actKm', { n: km(moved.distance_m) })}`}>
+                  <Footnote color={iOS.secondaryLabel}>{t('ind.actDistance')}</Footnote>
+                  <AppText weight="600" style={styles.movedValue}>{t('ind.actKm', { n: km(moved.distance_m) })}</AppText>
+                </View>
+              ) : null}
+              {moved.calories != null ? (
+                <View style={{ flex: 1 }} accessible accessibilityLabel={`${t('ind.actCalories')}: ${t('ind.actKcal', { n: n(moved.calories) })}`}>
+                  <Footnote color={iOS.secondaryLabel}>{t('ind.actCalories')}</Footnote>
+                  <AppText weight="600" style={styles.movedValue}>{t('ind.actKcal', { n: n(moved.calories) })}</AppText>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
           <View style={styles.goalRow}>
             {canEdit && !editing ? (
               <Pressable onPress={() => { setDraft(goal ?? sliderStart(average)); setEditing(true); setNote('') }} accessibilityRole="button" style={styles.editPill}>
@@ -136,6 +178,34 @@ export default function ActivityScreen() {
           ) : null}
           {note ? <Footnote color={iOS.secondaryLabel} style={{ marginTop: 8 }} accessibilityLiveRegion="polite">{note}</Footnote> : null}
         </Card>
+
+        {/* Workouts: sessions started on the band's sport mode */}
+        {workouts ? (
+          <Card>
+            <HomeSectionTitle>{t('ind.actWorkouts')}</HomeSectionTitle>
+            {workouts.length ? workouts.map((w, i) => {
+              const parts = [t('ind.actMinutes', { n: Math.max(1, Math.round(w.duration_seconds / 60)) })]
+              if (w.distance_m) parts.push(t('ind.actKm', { n: km(w.distance_m) }))
+              if (w.steps) parts.push(t('ind.actSteps', { n: n(w.steps) }))
+              if (w.calories) parts.push(t('ind.actKcal', { n: n(w.calories) }))
+              const line = parts.join(' · ')
+              const when = fmtDateTime(new Date(w.started_at))
+              return (
+                <View key={w.started_at} style={[styles.workout, i > 0 ? styles.workoutRule : null]} accessible
+                  accessibilityLabel={`${t(sportKey(w.sport_code))}, ${when}. ${line}${w.avg_heart_rate ? `. ${t('ind.actAvgHeart', { n: w.avg_heart_rate })}` : ''}`}>
+                  <View style={styles.workoutHead}>
+                    <Body weight="600" style={{ flex: 1 }}>{t(sportKey(w.sport_code))}</Body>
+                    <Footnote color={iOS.secondaryLabel}>{when}</Footnote>
+                  </View>
+                  <Footnote color={iOS.secondaryLabel}>{line}</Footnote>
+                  {w.avg_heart_rate ? <Footnote color={iOS.secondaryLabel}>{t('ind.actAvgHeart', { n: w.avg_heart_rate })}</Footnote> : null}
+                </View>
+              )
+            }) : (
+              <Body color={iOS.secondaryLabel} style={{ marginTop: 8 }}>{t('ind.actWorkoutsNone')}</Body>
+            )}
+          </Card>
+        ) : null}
 
         {/* Activity Trends */}
         <Card>
@@ -166,6 +236,14 @@ export default function ActivityScreen() {
 }
 
 const styles = StyleSheet.create({
+  moved: {
+    flexDirection: 'row', gap: 16, marginTop: 12, paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: iOS.separator,
+  },
+  movedValue: { fontSize: 20, lineHeight: 26, color: iOS.label },
+  workout: { paddingVertical: 10, gap: 2 },
+  workoutRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: iOS.separator },
+  workoutHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   todayRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 },
   big: { fontSize: 32, lineHeight: 38, color: iOS.label },
   goalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 },

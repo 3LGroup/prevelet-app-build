@@ -1,6 +1,8 @@
 /**
  * Sleep (founder's 15 Nov video), opened from Home's Sleep section:
- *   Last Night · the sleep the band recorded and when, and below it the person's
+ *   Last Night · the sleep the band recorded and when; with the VB10 also deep and light sleep,
+ *     times woken and when the person fell asleep and woke up (founder, 19 Dec 2026; the band's
+ *     own quality grade is left out until she decides on it); and below it the person's
  *     planned Bedtime and Wake-up Time (the band sends no real bed or wake times,
  *     so they are labelled "Planned" and hidden until a schedule is saved).
  *   Sleep Planner · "Set your preferred sleep schedule" → app/sleep-planner.tsx
@@ -32,6 +34,16 @@ import { nightlySleep, averageSleep, sleepWeekBars, parseHHMM, type SleepRow } f
 import { fmtSleep } from '../lib/sleep/format'
 import { lastNightSleep } from '../lib/vitalFreshness'
 
+/** A row of band_sleep_nights (lib/bands/storeSleepWorkouts.ts). */
+interface NightDetail {
+  night: string
+  deep_minutes: number | null
+  light_minutes: number | null
+  wake_count: number | null
+  fell_asleep_at: string | null
+  woke_up_at: string | null
+}
+
 const RANGES = ['Month', 'Week'] as const // her order
 const clock = (x: { h: number; m: number }) => fmtTime(new Date(2000, 0, 1, x.h, x.m))
 
@@ -44,15 +56,22 @@ export default function SleepScreen() {
   const [range, setRange] = useState(1) // Week
   const [selected, setSelected] = useState<number | null>(null)
   const [refreshing, setRefreshing] = useState(false)
+  const [detail, setDetail] = useState<NightDetail | null>(null)
 
   const load = useCallback(async () => {
     if (!patient?.id) return
     const since = localMidnight(new Date(), tz, 27).toISOString()
-    const { data, error } = await supabase.rpc('vitals_history', {
-      p_patient: patient.id, p_since: since, p_bucket: '1 hour', p_origin: since,
-    })
+    const [{ data, error }, nights] = await Promise.all([
+      supabase.rpc('vitals_history', { p_patient: patient.id, p_since: since, p_bucket: '1 hour', p_origin: since }),
+      supabase.from('band_sleep_nights')
+        .select('night, deep_minutes, light_minutes, wake_count, fell_asleep_at, woke_up_at')
+        .eq('patient_id', patient.id).order('night', { ascending: false }).limit(1),
+    ])
     if (error) console.warn('[sleep] not loaded:', error.message)
     setRows((data as SleepRow[]) ?? [])
+    // Only last night (filed under the day it ended); older nights stay in the trends.
+    const n = (nights.data?.[0] as NightDetail | undefined) ?? null
+    setDetail(n && n.night === dayKey(new Date(), tz) ? n : null)
   }, [patient?.id, tz])
   useEffect(() => { load() }, [load])
 
@@ -93,6 +112,7 @@ export default function SleepScreen() {
           ) : (
             <Body color={iOS.secondaryLabel} style={{ marginTop: 8 }}>{rows ? t('ind.sleepNoData') : t('loading')}</Body>
           )}
+          {last && detail ? <NightDetails d={detail} /> : null}
           {bed && wake ? (
             <View style={styles.times}>
               <View accessible accessibilityLabel={`${t('ind.sleepWakeTime')} (${t('ind.sleepPlanned')}): ${clock(wake)}`}>
@@ -152,7 +172,37 @@ export default function SleepScreen() {
   )
 }
 
+/** Deep / light sleep, times woken, fell asleep / woke up: only what the band recorded. */
+function NightDetails({ d }: { d: NightDetail }) {
+  const items: { label: string; value: string }[] = []
+  if (d.deep_minutes != null) items.push({ label: t('ind.sleepDeep'), value: fmtSleep(d.deep_minutes) })
+  if (d.light_minutes != null) items.push({ label: t('ind.sleepLight'), value: fmtSleep(d.light_minutes) })
+  if (d.wake_count != null) items.push({ label: t('ind.sleepWoken'), value: String(d.wake_count) })
+  if (d.fell_asleep_at) items.push({ label: t('ind.sleepFellAsleep'), value: fmtTime(new Date(d.fell_asleep_at)) })
+  if (d.woke_up_at) items.push({ label: t('ind.sleepWokeUp'), value: fmtTime(new Date(d.woke_up_at)) })
+  if (!items.length) return null
+  return (
+    <View style={styles.details}>
+      <View style={styles.grid}>
+        {items.map((x) => (
+          <View key={x.label} style={styles.cell} accessible accessibilityLabel={`${x.label}: ${x.value}`}>
+            <Footnote color={iOS.secondaryLabel}>{x.label}</Footnote>
+            <AppText weight="600" style={styles.time}>{x.value}</AppText>
+          </View>
+        ))}
+      </View>
+      <Footnote color={iOS.secondaryLabel}>{t('ind.sleepFromBand')}</Footnote>
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
+  details: {
+    marginTop: 12, paddingTop: 12, gap: 8,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: iOS.separator,
+  },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
+  cell: { width: '50%', paddingEnd: 8 },
   big: { fontSize: 32, lineHeight: 38, color: iOS.label, marginTop: 4 },
   time: { fontSize: 20, lineHeight: 26, color: iOS.label },
   times: {

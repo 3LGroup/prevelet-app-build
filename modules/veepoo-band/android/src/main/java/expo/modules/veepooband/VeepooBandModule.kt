@@ -21,6 +21,7 @@ import com.veepoo.protocol.listener.data.ISleepDataListener
 import com.veepoo.protocol.listener.data.ISocialMsgDataListener
 import com.veepoo.protocol.listener.data.ISpo2hDataListener
 import com.veepoo.protocol.listener.data.ISportDataListener
+import com.veepoo.protocol.listener.data.ISportModelOriginListener
 import com.veepoo.protocol.listener.data.ITemptureDetectDataListener
 import com.veepoo.protocol.model.datas.AutoMeasureData
 import com.veepoo.protocol.model.datas.BatteryData
@@ -42,6 +43,10 @@ import com.veepoo.protocol.model.datas.SleepData
 import com.veepoo.protocol.model.datas.Spo2hData
 import com.veepoo.protocol.model.datas.Spo2hOriginData
 import com.veepoo.protocol.model.datas.SportData
+import com.veepoo.protocol.model.datas.SportModelGPSWatchOriginHeadData
+import com.veepoo.protocol.model.datas.SportModelOriginHeadData
+import com.veepoo.protocol.model.datas.SportModelOriginItemData
+import com.veepoo.protocol.model.datas.TimeData
 import com.veepoo.protocol.model.datas.TemptureDetectData
 import com.veepoo.protocol.model.enums.EAutoMeasureType
 import com.veepoo.protocol.model.enums.EBPDetectModel
@@ -264,13 +269,30 @@ class VeepooBandModule : Module() {
     }
   }
 
-  /** Read the record, then sleep, then today's steps, one after another (the band answers one read at a time). */
+  /** The band's TimeData as "yyyy-MM-dd HH:mm" (or with seconds), band local time; null when unset. */
+  private fun stamp(t: TimeData?, seconds: Boolean = false): String? {
+    if (t == null || t.year < 2020 || t.month !in 1..12 || t.day !in 1..31) return null
+    return if (seconds) String.format(Locale.US, "%04d-%02d-%02d %02d:%02d:%02d", t.year, t.month, t.day, t.hour, t.minute, t.second)
+    else String.format(Locale.US, "%04d-%02d-%02d %02d:%02d", t.year, t.month, t.day, t.hour, t.minute)
+  }
+
+  /** Workout sessions already read on this phone (their checksums), so each is sent once per run. */
+  private val readSportCrcs = mutableSetOf<Int>()
+
+  /** Read the record, then sleep, then today's steps, then workouts, one after another (the band answers one read at a time). */
   private fun sync(promise: Promise) {
     val today = day(0)
     val keep = setOf(today, day(1))
     val history = mutableListOf<Map<String, Any>>()
     val out = mutableMapOf<String, Any>()
     var sleep = 0
+    // Last night's details (founder, 19 Dec 2026); the band's quality grade is left out on purpose.
+    var deep = 0
+    var light = 0
+    var wakes = 0
+    var fell: String? = null
+    var woke: String? = null
+    val workouts = mutableListOf<Map<String, Any>>()
     var finished = false
     fun finish() {
       if (finished) return
@@ -278,18 +300,57 @@ class VeepooBandModule : Module() {
       syncing = false
       out["history"] = history
       out["sleepMinutes"] = sleep
+      if (sleep > 0) {
+        val night = mutableMapOf<String, Any>(
+          "date" to today, "totalMinutes" to sleep, "deepMinutes" to deep, "lightMinutes" to light, "wakeCount" to wakes,
+        )
+        fell?.let { night["fellAsleep"] = it }
+        woke?.let { night["wokeUp"] = it }
+        out["sleepNight"] = night
+      }
+      if (workouts.isNotEmpty()) out["workouts"] = workouts
       autoStatus?.let { out["autoMeasure"] = it }
       promise.resolve(out)
       main.postDelayed({ if (rearming) startTests() }, SETTLE_MS)
     }
     main.postDelayed({ finish() }, 90_000)
 
+    // Exercise sessions the person started on the band (its sport mode), the ones not read yet.
+    fun sportRead() {
+      var done = false
+      fun next() { if (!done) { done = true; main.post { finish() } } }
+      main.postDelayed({ next() }, 30_000)
+      mgr.readSportModelOrigin(write, object : ISportModelOriginListener {
+        override fun onReadOriginProgress(progress: Float) { }
+        override fun onReadOriginProgressDetail(day: Int, date: String?, all: Int, current: Int) { }
+        override fun onHeadChangeListListener(h: SportModelOriginHeadData?) {
+          if (h == null || readSportCrcs.contains(h.crc)) return
+          readSportCrcs.add(h.crc)
+          val start = stamp(h.startTime, seconds = true) ?: return
+          val from = h.startTime?.timestampSeconds ?: 0
+          val to = h.stopTime?.timestampSeconds ?: 0
+          val seconds = if (to > from) to - from else h.sportTime
+          if (seconds <= 0) return
+          val w = mutableMapOf<String, Any>(
+            "start" to start, "sport" to h.sportType, "duration" to seconds,
+            "steps" to h.stepCount, "distanceKm" to h.distance, "calories" to h.kcals,
+          )
+          stamp(h.stopTime, seconds = true)?.let { w["end"] = it }
+          if (h.averRate > 0) w["avgHeartRate"] = h.averRate
+          workouts.add(w)
+        }
+        override fun onGPSWatchSportModeHeadChange(h: SportModelGPSWatchOriginHeadData?) { }
+        override fun onItemChangeListListener(items: MutableList<SportModelOriginItemData>?) { }
+        override fun onReadOriginComplete() { next() }
+      })
+    }
+
     fun steps() {
       mgr.readSportStep(write, ISportDataListener { s: SportData ->
         out["steps"] = s.step
         out["distanceKm"] = s.dis
         out["calories"] = s.kcal
-        main.post { finish() }
+        main.post { sportRead() }
       })
     }
 
@@ -297,7 +358,14 @@ class VeepooBandModule : Module() {
       mgr.readSleepData(write, object : ISleepDataListener {
         override fun onSleepDataChange(dateKey: String?, data: SleepData?) {
           // A night is filed under the day it ended, as on iOS: today's rows are last night.
-          if (data != null && (data.date ?: dateKey) == today) sleep += max(0, data.allSleepTime)
+          if (data != null && (data.date ?: dateKey) == today) {
+            sleep += max(0, data.allSleepTime)
+            deep += max(0, data.deepSleepTime)
+            light += max(0, data.lowSleepTime)
+            wakes += max(0, data.wakeCount)
+            stamp(data.sleepDown)?.let { if (fell == null || it < fell!!) fell = it }
+            stamp(data.sleepUp)?.let { if (woke == null || it > woke!!) woke = it }
+          }
         }
         override fun onSleepProgress(progress: Float) { }
         override fun onSleepProgressDetail(dateKey: String?, packages: Int) { }

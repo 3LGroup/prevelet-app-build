@@ -158,20 +158,83 @@ public class VeepooBandModule: Module {
     return nil
   }
 
-  /// Minutes slept in the segments the SDK filed under `date` (0 when none).
-  private func sleepMinutes(date: String, mac: String, accurate: Bool) -> Int {
+  /// Last night from the segments the SDK filed under `date` (the day the night ended): total,
+  /// deep and light minutes, times woken, and when the person fell asleep and woke up (the band's
+  /// local "yyyy-MM-dd HH:mm" or "yyyy/MM/dd HH:mm"). The band's quality grade is left out on
+  /// purpose (founder, 19 Dec 2026: to be discussed). Empty when the band filed nothing.
+  private func sleepNight(date: String, mac: String, accurate: Bool) -> [String: Any] {
+    var total = 0.0, deep = 0.0, light = 0.0, wakes = 0.0
+    var hasDeep = false, hasWakes = false
+    var fell: String? = nil, woke: String? = nil
+    func times(_ start: Any?, _ end: Any?) {
+      if let a = start as? String, !a.isEmpty, fell == nil || a < fell! { fell = a }
+      if let b = end as? String, !b.isEmpty, woke == nil || b > woke! { woke = b }
+    }
     if accurate {
       let rows = VPDataBaseOperation.veepooSDKGetAccurateSleepData(withDate: date, andTableID: mac) ?? []
-      var total = 0.0
-      for m in rows { total += number(m.sleepDuration) ?? 0 }
-      return Int(total.rounded())
+      for m in rows {
+        total += number(m.sleepDuration) ?? 0
+        if let d = number(m.deepDuration) { deep += d; hasDeep = true }
+        if let l = number(m.lightDuration) { light += l; hasDeep = true }
+        if let w = number(m.getUpTimes) { wakes += w; hasWakes = true }
+        times(m.sleepTime, m.wakeTime)
+      }
+    } else {
+      let rows = VPDataBaseOperation.veepooSDKGetSleepData(withDate: date, andTableID: mac) ?? []
+      for case let d as [AnyHashable: Any] in rows {
+        total += (number(d["SLE_HOUR"]) ?? 0) * 60 + (number(d["SLE_MINUTE"]) ?? 0)
+        // Deep and light come in hours here ("2.833").
+        if let h = number(d["DEEP_HOUR"]) { deep += h * 60; hasDeep = true }
+        if let h = number(d["LIGHT_HOUR"]) { light += h * 60; hasDeep = true }
+        if let w = number(d["WakeUpTime"]) { wakes += w; hasWakes = true }
+        times(d["SLEEP_TIME"], d["WAKE_TIME"])
+      }
     }
-    let rows = VPDataBaseOperation.veepooSDKGetSleepData(withDate: date, andTableID: mac) ?? []
-    var total = 0.0
-    for case let d as [AnyHashable: Any] in rows {
-      total += (number(d["SLE_HOUR"]) ?? 0) * 60 + (number(d["SLE_MINUTE"]) ?? 0)
+    guard total > 0 else { return [:] }
+    var out: [String: Any] = ["date": date, "totalMinutes": Int(total.rounded())]
+    if hasDeep { out["deepMinutes"] = Int(deep.rounded()); out["lightMinutes"] = Int(light.rounded()) }
+    if hasWakes { out["wakeCount"] = Int(wakes.rounded()) }
+    if let f = fell { out["fellAsleep"] = f }
+    if let w = woke { out["wokeUp"] = w }
+    return out
+  }
+
+  /// Exercise sessions the person started on the band (its sport mode), with the CRCs already
+  /// read on this phone skipped. Each: sport code, start / end ("2023-03-24 14:38:42", band time),
+  /// seconds, steps, metres, kcal, average heart rate.
+  private var readSportCrcs = Set<UInt16>()
+  private func readWorkouts(_ pm: VPPeripheralBaseManage, done: @escaping ([[String: Any]]) -> Void) {
+    var finished = false
+    let finish: ([[String: Any]]) -> Void = { list in
+      DispatchQueue.main.async {
+        guard !finished else { return }
+        finished = true
+        done(list)
+      }
     }
-    return Int(total.rounded())
+    DispatchQueue.main.asyncAfter(deadline: .now() + 30) { finish([]) }
+    pm.readDeviceSportCRCArr { [weak self] success, crcs in
+      guard let self = self else { finish([]); return }
+      let fresh = (crcs ?? []).filter { !self.readSportCrcs.contains($0.uint16Value) }
+      guard success, !fresh.isEmpty else { finish([]); return }
+      pm.readDeviceSport(withCRC: fresh) { [weak self] models, _ in
+        var out: [[String: Any]] = []
+        for m in models ?? [] {
+          self?.readSportCrcs.insert(m.crc)
+          // beginTime / endTime are non-null strings in the SDK (NS_ASSUME_NONNULL).
+          let begin: String = m.beginTime, end: String = m.endTime
+          guard !begin.isEmpty, m.totalTime > 0 else { continue }
+          var w: [String: Any] = [
+            "start": begin, "sport": Int(m.type), "duration": Int(m.totalTime),
+            "steps": Int(m.totalStep), "distance": Int(m.totalDis), "calories": Int(m.totalCal),
+          ]
+          if !end.isEmpty { w["end"] = end }
+          if m.averHeart > 0 { w["avgHeartRate"] = Int(m.averHeart) }
+          out.append(w)
+        }
+        finish(out)
+      }
+    }
   }
 
   /// "HH:MM" from the SDK's time strings ("07:05", "07:05:00" or "2026-12-02 07:05"), or nil.
@@ -211,7 +274,7 @@ public class VeepooBandModule: Module {
   }
 
   /// Today's steps / distance / calories and last night's sleep, from the SDK database.
-  private func dayTotals(promise: Promise) {
+  private func dayTotals(promise: Promise, workouts: [[String: Any]] = []) {
     guard let mgr = VPBleCentralManage.sharedBleManager(), let model = mgr.peripheralModel,
           let mac = model.deviceAddress else {
       promise.resolve([String: Any]())
@@ -221,10 +284,12 @@ public class VeepooBandModule: Module {
     let accurate = model.sleepType != 0 && model.sleepType != 2
     // The SDK files a night under the day it ended, so "today" is last night. No
     // fallback to the day before: that night belongs to yesterday's row.
-    let sleep = sleepMinutes(date: dayString(0), mac: mac, accurate: accurate)
+    let night = sleepNight(date: dayString(0), mac: mac, accurate: accurate)
+    let sleep = night["totalMinutes"] as? Int ?? 0
     let stature = model.deviceStature > 0 ? model.deviceStature : 170
     VPDataBaseOperation.veepooSDKGetStepData(withDate: dayString(0), andTableID: mac, changeUserStature: stature) { [weak self] stepDict in
       var out: [String: Any] = ["sleepMinutes": sleep]
+      if !night.isEmpty { out["sleepNight"] = night }
       // The band's own record ("original data", 5-minute slots keyed "HH:MM"): the latest slot
       // with a heart rate. Used when the live test gives none, and while Prevelet was closed.
       if let orig = VPDataBaseOperation.veepooSDKGetOriginalData(withDate: self?.dayString(0) ?? "", andTableID: mac) as? [String: Any] {
@@ -291,6 +356,7 @@ public class VeepooBandModule: Module {
         }
       }
       out["history"] = history
+      if !workouts.isEmpty { out["workouts"] = workouts }
       if let s = self?.autoStatus { out["autoMeasure"] = s }
       if let d = stepDict {
         if let s = self?.number(d["Step"]) { out["steps"] = Int(s) }
@@ -398,10 +464,14 @@ public class VeepooBandModule: Module {
       let finish = { [weak self] in
         guard let self = self, !finished else { return }
         finished = true
-        self.syncing = false
-        self.dayTotals(promise: promise)
-        DispatchQueue.main.asyncAfter(deadline: .now() + self.SETTLE) { [weak self] in
-          if self?.rearmTimer != nil { self?.startTests() }
+        // Then the workouts the band kept (its sport mode), before the live tests resume.
+        self.readWorkouts(pm) { [weak self] workouts in
+          guard let self = self else { return }
+          self.syncing = false
+          self.dayTotals(promise: promise, workouts: workouts)
+          DispatchQueue.main.asyncAfter(deadline: .now() + self.SETTLE) { [weak self] in
+            if self?.rearmTimer != nil { self?.startTests() }
+          }
         }
       }
       // The all-data read covers steps, sleep, heart rate, BP and SpO2, and temperature only when

@@ -20,6 +20,7 @@
  */
 import { requireOptionalNativeModule } from 'expo-modules-core'
 import { fromSlots, type HistoryPoint } from '../../bands/history'
+import type { RawSleepNight, RawWorkout } from '../../bands/sleepWorkouts'
 import { ensureBluetoothPermission } from '../androidPermissions'
 
 export interface VeepooVitals {
@@ -44,6 +45,10 @@ export interface VeepooDay {
   distanceKm?: number
   calories?: number
   sleepMinutes?: number
+  /** Last night's deep / light minutes, times woken, fell asleep / woke up (no quality grade). */
+  sleepNight?: RawSleepNight
+  /** Exercise sessions started on the band (its sport mode), not yet read on this phone. */
+  workouts?: RawWorkout[]
   /** The latest heart rate in the band's own record today, and its slot ("HH:MM", phone time). */
   lastHeartRate?: number
   lastHeartTime?: string

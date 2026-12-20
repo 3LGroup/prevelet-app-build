@@ -7,6 +7,7 @@
  */
 
 import type { HistoryPoint } from '../../bands/history'
+import type { RawSleepNight, RawWorkout } from '../../bands/sleepWorkouts'
 
 /** The band families the app can pair. Saved as settingsStore.pairedBandKind. */
 export type BandKind = 'veepoo' | 'iwown' | 'jstyle' | 'h59'
@@ -20,6 +21,10 @@ export interface BandDay {
   distanceKm?: number
   calories?: number
   sleepMinutes?: number
+  /** Last night's details (lib/bands/sleepWorkouts.ts RawSleepNight); the VB10 only. */
+  sleepNight?: RawSleepNight
+  /** Exercise sessions started on the band (RawWorkout[]); the VB10 only. */
+  workouts?: RawWorkout[]
   // The latest value of each vital in the band's own record today, with its time: "HH:MM"
   // (phone time, today; the VB10) or an ISO instant (the B9).
   lastHeartRate?: number

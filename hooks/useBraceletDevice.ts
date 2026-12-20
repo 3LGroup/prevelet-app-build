@@ -4,6 +4,7 @@ import { driverFor, type BandDriver, type LiveKey } from '../lib/ble/drivers'
 import { recordTime } from '../lib/ble/drivers/recordTime'
 import { processBraceletReading, storeBandHistory, type DeviceReadingInput } from '../lib/bracelet-ingest'
 import { flushReadingQueue } from '../lib/readingQueue'
+import { storeSleepAndWorkouts } from '../lib/bands/storeSleepWorkouts'
 import { supabase } from '../lib/supabase'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useBandLink, linkProblem } from '../stores/bandLinkStore'
@@ -139,6 +140,15 @@ export function useBraceletDevice({ patient, intervalMs = 60000, onReadingGenera
         if (stored) onGenRef.current?.()
       } catch (e) {
         console.warn('[useBraceletDevice] band history not saved:', e)
+      }
+    }
+    // Last night's sleep details and the workouts started on the band (founder, 19 Dec 2026).
+    if (day.sleepNight || day.workouts?.length) {
+      try {
+        const saved = await storeSleepAndWorkouts(pid, deviceNameRef.current ?? 'Band', day.sleepNight, day.workouts)
+        if (saved.night || saved.workouts) onGenRef.current?.()
+      } catch (e) {
+        console.warn('[useBraceletDevice] sleep details / workouts not saved:', e)
       }
     }
     // The newest value of each vital from the band's own record, sent once per record time with
