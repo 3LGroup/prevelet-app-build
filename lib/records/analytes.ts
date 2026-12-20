@@ -102,6 +102,57 @@ export const PLAUSIBLE: Record<string, [number, number]> = {
   crp: [0, 1000],
 }
 
+/**
+ * The units laboratories commonly print for each test, most common first (founder, 20 Dec 2026:
+ * "Let's just add a drop list of most commonly used units to make it easier"). The first is the
+ * catalog's `unit`; the person can still type another ("Other unit"). Choosing from the list also
+ * keeps the unit written the same way each time, which a trend needs (it joins identical units only).
+ *
+ * The first unit is checked against PLAUSIBLE; every other unit carries its own wide sanity range
+ * in that unit (a typing-error guard, never a reference range). Values are never converted.
+ */
+export const UNIT_CHOICES: Record<string, { unit: string; range?: [number, number] }[]> = {
+  hba1c: [{ unit: '%' }, { unit: 'mmol/mol', range: [0, 250] }],
+  glucose_fasting: [{ unit: 'mg/dL' }, { unit: 'mmol/L', range: [0.5, 85] }],
+  tsh: [{ unit: 'mIU/L' }, { unit: 'µIU/mL', range: [0, 500] }],
+  free_t4: [{ unit: 'pmol/L' }, { unit: 'ng/dL', range: [0, 25] }],
+  hemoglobin: [{ unit: 'g/dL' }, { unit: 'g/L', range: [10, 260] }],
+  wbc: [{ unit: '10^3/µL' }, { unit: '10^9/L', range: [0, 500] }],
+  platelets: [{ unit: '10^3/µL' }, { unit: '10^9/L', range: [0, 3000] }],
+  ferritin: [{ unit: 'ng/mL' }, { unit: 'µg/L', range: [0, 100000] }],
+  vitamin_d: [{ unit: 'ng/mL' }, { unit: 'nmol/L', range: [0, 1500] }],
+  vitamin_b12: [{ unit: 'pg/mL' }, { unit: 'pmol/L', range: [0, 15000] }],
+  creatinine: [{ unit: 'mg/dL' }, { unit: 'µmol/L', range: [0, 3000] }],
+  egfr: [{ unit: 'mL/min/1.73m²' }],
+  urea: [{ unit: 'mg/dL' }, { unit: 'mmol/L', range: [0, 180] }],
+  alt: [{ unit: 'U/L' }, { unit: 'IU/L', range: [0, 20000] }],
+  ast: [{ unit: 'U/L' }, { unit: 'IU/L', range: [0, 20000] }],
+  cholesterol_total: [{ unit: 'mg/dL' }, { unit: 'mmol/L', range: [0, 52] }],
+  ldl: [{ unit: 'mg/dL' }, { unit: 'mmol/L', range: [0, 40] }],
+  hdl: [{ unit: 'mg/dL' }, { unit: 'mmol/L', range: [0, 13] }],
+  triglycerides: [{ unit: 'mg/dL' }, { unit: 'mmol/L', range: [0, 230] }],
+  potassium: [{ unit: 'mmol/L' }, { unit: 'mEq/L', range: [0.5, 15] }],
+  sodium: [{ unit: 'mmol/L' }, { unit: 'mEq/L', range: [80, 220] }],
+  crp: [{ unit: 'mg/L' }, { unit: 'mg/dL', range: [0, 100] }],
+}
+
+/** The listed units for a test, most common first (empty for a test outside the catalog). */
+export function unitsFor(code: string): string[] {
+  return (UNIT_CHOICES[code] ?? []).map((u) => u.unit)
+}
+
+/**
+ * The sanity range for a value of this test in this unit, or null when there is none to apply
+ * (a test outside the catalog, or a unit typed by hand: nothing is known about it).
+ */
+export function plausibleFor(code: string, unit: string): [number, number] | null {
+  const list = UNIT_CHOICES[code]
+  if (!list) return null
+  const i = list.findIndex((u) => u.unit === unit.trim())
+  if (i < 0) return null
+  return i === 0 ? PLAUSIBLE[code] ?? null : list[i].range ?? null
+}
+
 /** The code saved for a test outside the catalog, from its printed name. */
 export function otherCode(name: string): string {
   const slug = name.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48)

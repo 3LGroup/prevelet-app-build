@@ -4,14 +4,15 @@
  * Results entered by hand make trends, as glucose and vitals do (founder, 17 Dec
  * 2026: "If you enter manually we can just give you trends"). With no report yet
  * (`report` null) the first save starts one, with no file. Adding the same test
- * to a report again replaces it.
+ * to a report again replaces it. The unit is picked from the test's common units (founder, 20 Dec
+ * 2026), or typed as printed with "Other unit"; a test outside the catalog has its unit typed.
  */
 import React, { useMemo, useState } from 'react'
 import { View, StyleSheet } from 'react-native'
 import { Card, Input, Button, MenuPicker, AppText, iOS } from '../ui'
 import { Notice } from './Notice'
 import { DateField } from './WhenFields'
-import { ANALYTES, PLAUSIBLE, analyteByCode, otherCode } from '../../lib/records/analytes'
+import { ANALYTES, analyteByCode, otherCode, plausibleFor, unitsFor } from '../../lib/records/analytes'
 import { analyteLabel } from '../../lib/records/appLang'
 import { createTypedReport, saveManualResult, saveLabName } from '../../lib/records/labs'
 import { recordsErrorText } from '../../lib/records/messages'
@@ -21,6 +22,7 @@ import type { LabReport } from '../../types/database'
 import { t, westernDigits } from '../../lib/i18n'
 
 const OTHER = '__other'
+const OTHER_UNIT = '__other_unit'
 
 /** "5,4" / "٥٫٤" / " 5.4 " → 5.4; anything else → null. */
 export function parseNumber(text: string): number | null {
@@ -43,6 +45,8 @@ export function ManualResultForm({ report, patientId, usedCodes, onSaved }: {
   const [otherName, setOtherName] = useState('')
   const [valueText, setValueText] = useState('')
   const [unit, setUnit] = useState(analyteByCode(firstFree)?.unit ?? '')
+  // A unit from the list, or OTHER_UNIT while the person types one (`unit` then holds the text).
+  const [unitChoice, setUnitChoice] = useState<string>(analyteByCode(firstFree)?.unit ?? OTHER_UNIT)
   const [lowText, setLowText] = useState('')
   const [highText, setHighText] = useState('')
   const [date, setDate] = useState<Date>(report?.report_date ? parseDateKey(report.report_date) : new Date())
@@ -56,10 +60,20 @@ export function ManualResultForm({ report, patientId, usedCodes, onSaved }: {
     { label: t('rec.otherTest'), value: OTHER },
   ], [])
 
+  const unitOptions = useMemo(() => [
+    ...unitsFor(code).map((u) => ({ label: u, value: u })),
+    { label: t('rec.unitOther'), value: OTHER_UNIT },
+  ], [code])
+
   const pick = (v: string) => {
     setCode(v); setError(null); setSaved(null)
     const a = analyteByCode(v)
-    if (a) setUnit(a.unit)
+    if (a) { setUnit(a.unit); setUnitChoice(a.unit) } else { setUnit(''); setUnitChoice(OTHER_UNIT) }
+  }
+
+  const pickUnit = (v: string) => {
+    setUnitChoice(v); setError(null)
+    setUnit(v === OTHER_UNIT ? '' : v)
   }
 
   const save = async () => {
@@ -69,7 +83,7 @@ export function ManualResultForm({ report, patientId, usedCodes, onSaved }: {
     if (isOther && !name) { setError(t('rec.errTestName')); return }
     const value = parseNumber(valueText)
     if (value == null) { setError(t('rec.errValue')); return }
-    const sane = PLAUSIBLE[code]
+    const sane = plausibleFor(code, unit)
     if (sane && (value < sane[0] || value > sane[1])) { setError(t('rec.errImplausible')); return }
     if (!unit.trim()) { setError(t('rec.errUnit')); return }
     const low = lowText.trim() ? parseNumber(lowText) : null
@@ -125,9 +139,19 @@ export function ManualResultForm({ report, patientId, usedCodes, onSaved }: {
         </View>
         <View style={{ width: 12 }} />
         <View style={{ flex: 1 }}>
-          <Input label={t('rec.unitLabel')} value={unit} onChangeText={setUnit} autoCapitalize="none" maxLength={24} />
+          {code === OTHER ? (
+            <Input label={t('rec.unitLabel')} value={unit} onChangeText={setUnit} autoCapitalize="none" maxLength={24} />
+          ) : (
+            <MenuPicker label={t('rec.unitLabel')} options={unitOptions} value={unitChoice} onChange={pickUnit} placeholder={t('rec.unitLabel')} />
+          )}
         </View>
       </View>
+      {code !== OTHER && unitChoice === OTHER_UNIT ? (
+        <>
+          <View style={styles.gap} />
+          <Input label={t('rec.unitOtherLabel')} value={unit} onChangeText={setUnit} autoCapitalize="none" maxLength={24} />
+        </>
+      ) : null}
       <View style={styles.gap} />
       <AppText variant="subhead" color={iOS.secondaryLabel} style={{ marginBottom: 6 }}>{t('rec.rangeLabel')}</AppText>
       <View style={styles.pair}>
