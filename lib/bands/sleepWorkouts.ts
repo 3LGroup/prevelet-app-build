@@ -156,5 +156,16 @@ export const SPORT_KEYS: Record<number, string> = {
   19: 'volleyball', 20: 'football', 21: 'badminton', 22: 'tennis', 23: 'climbStairs', 24: 'fitness',
 }
 
+/** The Ionicons name drawn beside each sport in the Workouts list; any other code is a general workout. */
+export const SPORT_ICONS: Record<number, string> = {
+  1: 'walk-outline', 2: 'walk-outline', 3: 'walk-outline', 4: 'walk-outline', 5: 'trail-sign-outline',
+  6: 'fitness-outline', 7: 'bicycle-outline', 8: 'bicycle-outline', 9: 'fitness-outline', 10: 'fitness-outline',
+  11: 'trail-sign-outline', 12: 'water-outline', 13: 'barbell-outline', 14: 'snow-outline', 15: 'fitness-outline',
+  16: 'body-outline', 17: 'tennisball-outline', 18: 'basketball-outline', 19: 'fitness-outline',
+  20: 'football-outline', 21: 'tennisball-outline', 22: 'tennisball-outline', 23: 'walk-outline', 24: 'barbell-outline',
+}
+
+export const sportIcon = (code: number): string => SPORT_ICONS[code] ?? 'stopwatch-outline'
+
 /** The i18n key for a sport's name. */
 export const sportKey = (code: number): string => `ind.sport_${SPORT_KEYS[code] ?? 'workout'}`

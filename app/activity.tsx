@@ -20,12 +20,13 @@ import { ProgressRing } from '../components/ui/ProgressRing'
 import { GoalSlider } from '../components/activity/GoalSlider'
 import { StepBars, type Bar } from '../components/activity/StepBars'
 import { HomeSectionTitle } from '../components/home/HomeSectionTitle'
+import { IconTile } from '../components/activity/IconTile'
 import { useTargetPatient } from '../hooks/useTargetPatient'
 import { useCanEditCare } from '../hooks/useCanEditCare'
 import { supabase } from '../lib/supabase'
 import { theme } from '../lib/theme'
 import { t, fmtDate, fmtTime, fmtDateTime } from '../lib/i18n'
-import { sportKey } from '../lib/bands/sleepWorkouts'
+import { sportIcon, sportKey } from '../lib/bands/sleepWorkouts'
 import { safeZone } from '../lib/insights/weekly'
 import { RANGE_LABEL_KEY } from '../lib/vitalsHistory'
 import {
@@ -148,15 +149,21 @@ export default function ActivityScreen() {
           {moved && (moved.distance_m != null || moved.calories != null) ? (
             <View style={styles.moved}>
               {moved.distance_m != null ? (
-                <View style={{ flex: 1 }} accessible accessibilityLabel={`${t('ind.actDistance')}: ${t('ind.actKm', { n: km(moved.distance_m) })}`}>
-                  <Footnote color={iOS.secondaryLabel}>{t('ind.actDistance')}</Footnote>
-                  <AppText weight="600" style={styles.movedValue}>{t('ind.actKm', { n: km(moved.distance_m) })}</AppText>
+                <View style={styles.movedItem} accessible accessibilityLabel={`${t('ind.actDistance')}: ${t('ind.actKm', { n: km(moved.distance_m) })}`}>
+                  <IconTile name="navigate-outline" />
+                  <View style={{ flex: 1 }}>
+                    <Footnote color={iOS.secondaryLabel}>{t('ind.actDistance')}</Footnote>
+                    <AppText weight="600" style={styles.movedValue}>{t('ind.actKm', { n: km(moved.distance_m) })}</AppText>
+                  </View>
                 </View>
               ) : null}
               {moved.calories != null ? (
-                <View style={{ flex: 1 }} accessible accessibilityLabel={`${t('ind.actCalories')}: ${t('ind.actKcal', { n: n(moved.calories) })}`}>
-                  <Footnote color={iOS.secondaryLabel}>{t('ind.actCalories')}</Footnote>
-                  <AppText weight="600" style={styles.movedValue}>{t('ind.actKcal', { n: n(moved.calories) })}</AppText>
+                <View style={styles.movedItem} accessible accessibilityLabel={`${t('ind.actCalories')}: ${t('ind.actKcal', { n: n(moved.calories) })}`}>
+                  <IconTile name="flame-outline" />
+                  <View style={{ flex: 1 }}>
+                    <Footnote color={iOS.secondaryLabel}>{t('ind.actCalories')}</Footnote>
+                    <AppText weight="600" style={styles.movedValue}>{t('ind.actKcal', { n: n(moved.calories) })}</AppText>
+                  </View>
                 </View>
               ) : null}
             </View>
@@ -193,12 +200,17 @@ export default function ActivityScreen() {
               return (
                 <View key={w.started_at} style={[styles.workout, i > 0 ? styles.workoutRule : null]} accessible
                   accessibilityLabel={`${t(sportKey(w.sport_code))}, ${when}. ${line}${w.avg_heart_rate ? `. ${t('ind.actAvgHeart', { n: w.avg_heart_rate })}` : ''}`}>
-                  <View style={styles.workoutHead}>
-                    <Body weight="600" style={{ flex: 1 }}>{t(sportKey(w.sport_code))}</Body>
-                    <Footnote color={iOS.secondaryLabel}>{when}</Footnote>
+                  <View style={styles.workoutRow}>
+                    <IconTile name={sportIcon(w.sport_code) as React.ComponentProps<typeof IconTile>['name']} size={40} />
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.workoutHead}>
+                        <Body weight="600" style={{ flex: 1 }}>{t(sportKey(w.sport_code))}</Body>
+                        <Footnote color={iOS.secondaryLabel}>{when}</Footnote>
+                      </View>
+                      <Footnote color={iOS.secondaryLabel}>{line}</Footnote>
+                      {w.avg_heart_rate ? <Footnote color={iOS.secondaryLabel}>{t('ind.actAvgHeart', { n: w.avg_heart_rate })}</Footnote> : null}
+                    </View>
                   </View>
-                  <Footnote color={iOS.secondaryLabel}>{line}</Footnote>
-                  {w.avg_heart_rate ? <Footnote color={iOS.secondaryLabel}>{t('ind.actAvgHeart', { n: w.avg_heart_rate })}</Footnote> : null}
                 </View>
               )
             }) : (
@@ -236,6 +248,8 @@ export default function ActivityScreen() {
 }
 
 const styles = StyleSheet.create({
+  movedItem: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  workoutRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   moved: {
     flexDirection: 'row', gap: 16, marginTop: 12, paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: iOS.separator,

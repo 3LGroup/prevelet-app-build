@@ -21,6 +21,7 @@ import { router } from 'expo-router'
 import { Screen, Card, AppText, Body, Footnote, Segmented, iOS, ForwardChevron } from '../components/ui'
 import { StepBars, type Bar } from '../components/activity/StepBars'
 import { HomeSectionTitle } from '../components/home/HomeSectionTitle'
+import { IconTile } from '../components/activity/IconTile'
 import { useTargetPatient } from '../hooks/useTargetPatient'
 import { useCanEditCare } from '../hooks/useCanEditCare'
 import { supabase } from '../lib/supabase'
@@ -174,20 +175,23 @@ export default function SleepScreen() {
 
 /** Deep / light sleep, times woken, fell asleep / woke up: only what the band recorded. */
 function NightDetails({ d }: { d: NightDetail }) {
-  const items: { label: string; value: string }[] = []
-  if (d.deep_minutes != null) items.push({ label: t('ind.sleepDeep'), value: fmtSleep(d.deep_minutes) })
-  if (d.light_minutes != null) items.push({ label: t('ind.sleepLight'), value: fmtSleep(d.light_minutes) })
-  if (d.wake_count != null) items.push({ label: t('ind.sleepWoken'), value: String(d.wake_count) })
-  if (d.fell_asleep_at) items.push({ label: t('ind.sleepFellAsleep'), value: fmtTime(new Date(d.fell_asleep_at)) })
-  if (d.woke_up_at) items.push({ label: t('ind.sleepWokeUp'), value: fmtTime(new Date(d.woke_up_at)) })
+  const items: { label: string; value: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = []
+  if (d.deep_minutes != null) items.push({ label: t('ind.sleepDeep'), value: fmtSleep(d.deep_minutes), icon: 'moon' })
+  if (d.light_minutes != null) items.push({ label: t('ind.sleepLight'), value: fmtSleep(d.light_minutes), icon: 'moon-outline' })
+  if (d.wake_count != null) items.push({ label: t('ind.sleepWoken'), value: String(d.wake_count), icon: 'eye-outline' })
+  if (d.fell_asleep_at) items.push({ label: t('ind.sleepFellAsleep'), value: fmtTime(new Date(d.fell_asleep_at)), icon: 'bed-outline' })
+  if (d.woke_up_at) items.push({ label: t('ind.sleepWokeUp'), value: fmtTime(new Date(d.woke_up_at)), icon: 'sunny-outline' })
   if (!items.length) return null
   return (
     <View style={styles.details}>
       <View style={styles.grid}>
         {items.map((x) => (
           <View key={x.label} style={styles.cell} accessible accessibilityLabel={`${x.label}: ${x.value}`}>
-            <Footnote color={iOS.secondaryLabel}>{x.label}</Footnote>
-            <AppText weight="600" style={styles.time}>{x.value}</AppText>
+            <IconTile name={x.icon} />
+            <View style={{ flex: 1 }}>
+              <Footnote color={iOS.secondaryLabel}>{x.label}</Footnote>
+              <AppText weight="600" style={styles.time}>{x.value}</AppText>
+            </View>
           </View>
         ))}
       </View>
@@ -202,7 +206,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: iOS.separator,
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
-  cell: { width: '50%', paddingEnd: 8 },
+  cell: { width: '50%', paddingEnd: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },
   big: { fontSize: 32, lineHeight: 38, color: iOS.label, marginTop: 4 },
   time: { fontSize: 20, lineHeight: 26, color: iOS.label },
   times: {
