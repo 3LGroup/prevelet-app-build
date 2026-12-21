@@ -105,7 +105,8 @@ export function HomeMedicationCard({
   const doses = useMemo(() => cardDoses(meds, logs, now, tz), [meds, logs, now, tz])
   const active = useMemo(() => activeDoses(doses, now), [doses, now])
   const [userOpen, setUserOpen] = useState<boolean | null>(null)
-  const open = !collapsible || (userOpen ?? active.length > 0)
+  // Open by default when a dose is due, or when there are no medicines yet (so Add Medication shows).
+  const open = !collapsible || (userOpen ?? (active.length > 0 || !meds.length))
   const next = useMemo(() => nextDose(meds, logs, now, tz), [meds, logs, now, tz])
   const prnMeds = useMemo(() => current.filter((m) => isPrn(m)), [current])
   const hasScheduledMeds = current.some((m) => !isPrn(m))
@@ -258,11 +259,13 @@ export function HomeMedicationCard({
     return (
       <Card>
         {header}
-        <View style={styles.empty}>
-          <Ionicons name="medical-outline" size={28} color={iOS.tertiaryLabel} />
-          <Body style={{ marginTop: 8, textAlign: 'center' }}>{t('med.empty')}</Body>
-          {canEdit ? <Button onPress={add} className="mt-4">{t('med.addMedication')}</Button> : null}
-        </View>
+        {open ? (
+          <View style={styles.empty}>
+            <Ionicons name="medical-outline" size={28} color={iOS.tertiaryLabel} />
+            <Body style={{ marginTop: 8, textAlign: 'center' }}>{t('med.empty')}</Body>
+            {canEdit ? <Button onPress={add} className="mt-4">{t('med.addMedication')}</Button> : null}
+          </View>
+        ) : null}
       </Card>
     )
   }

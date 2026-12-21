@@ -104,7 +104,9 @@ export interface DialogContentProps {
 
 export function DialogContent({ children, className }: DialogContentProps) {
   return (
-    <ScrollView className={cn('p-4', className)}>
+    // Padding on the content, not the scroll view: in Arabic, iOS offset a padded scroll view's
+    // content by the padding, so fields touched one edge (founder, 21 Dec 2026, Edit Profile).
+    <ScrollView className={className} contentContainerClassName="p-4">
       {children}
     </ScrollView>
   )
