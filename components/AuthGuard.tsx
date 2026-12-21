@@ -247,11 +247,11 @@ export function AuthGuard({ children }: AuthGuardProps) {
     // role's screens are its group PLUS these — and the other role is sent home.
     const seg = (segments as string[])[0]
     const inPatientGroup = seg === '(patient)'
-      || ['insights', 'care', 'medications', 'tasks', 'medical', 'reminder', 'checkins', 'account', 'vitals', 'activity', 'sleep', 'sleep-planner'].includes(seg)
+      || ['insights', 'care', 'medications', 'tasks', 'medical', 'reminder', 'checkins', 'account', 'vitals', 'activity', 'sleep', 'sleep-planner', 'workout'].includes(seg)
     const inCaregiverGroup = seg === '(caregiver)' || ['patient', 'person', 'care-reminders', 'clinical', 'thresholds'].includes(seg)
     // Records, Check-ins and All vitals are shared: a caregiver opens them from a patient's
     // dashboard with ?patientId=… to help (File 02 §5 / §11, useTargetPatient).
-    const inShared = ['medical', 'checkins', 'vitals', 'activity', 'sleep', 'sleep-planner', 'medications', 'reminder'].includes(seg)
+    const inShared = ['medical', 'checkins', 'vitals', 'activity', 'sleep', 'sleep-planner', 'medications', 'reminder', 'workout'].includes(seg)
     // The Bluetooth band probe (app/band-test): open without sign-in in development, and for any
     // signed-in account in every build (TestFlight testers open vitala://band-test). Diagnostics only.
     const inPublic = segments[0] === 'band-test' && (__DEV__ || !!user)

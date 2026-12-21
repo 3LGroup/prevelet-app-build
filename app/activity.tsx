@@ -6,8 +6,11 @@
  *     saved on the account, patients.step_goal).
  *   Activity Trends · Month / Week / Day bars; tap a bar to read it; the average
  *     steps per recorded day.
- *   Distance and calories today, and Workouts (the sessions started on the band's sport mode,
- *     newest first), from the VB10 (founder, 19 Dec 2026). Hidden while a band sends none.
+ *   Distance and calories today from the VB10 (founder, 19 Dec 2026; kept under the steps, her
+ *     answer of 21 Dec 2026). Hidden while a band sends none.
+ *   Workouts (founder's workout PDF, 21 Dec 2026): today's workouts (recorded in the app, added
+ *     by hand, or started on the band), "+ Add workout", Start Workout, Add Previous Workout,
+ *     the minimized recording with Return to Workout, and View Workout History. app/workout/*.
  *
  * One read of the server's vitals_history (reliable readings, hour buckets,
  * 28 days = 672 rows, under the API's 1,000-row cap) feeds everything.
@@ -15,7 +18,9 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { View, Pressable, RefreshControl, StyleSheet } from 'react-native'
-import { Screen, Card, AppText, Body, Footnote, Button, Segmented, iOS } from '../components/ui'
+import { Ionicons } from '@expo/vector-icons'
+import { router, useFocusEffect } from 'expo-router'
+import { Screen, Card, AppText, Body, Footnote, Button, Segmented, iOS, ForwardChevron } from '../components/ui'
 import { ProgressRing } from '../components/ui/ProgressRing'
 import { GoalSlider } from '../components/activity/GoalSlider'
 import { StepBars, type Bar } from '../components/activity/StepBars'
@@ -25,12 +30,14 @@ import { useTargetPatient } from '../hooks/useTargetPatient'
 import { useCanEditCare } from '../hooks/useCanEditCare'
 import { supabase } from '../lib/supabase'
 import { theme } from '../lib/theme'
-import { t, fmtDate, fmtTime, fmtDateTime } from '../lib/i18n'
-import { sportIcon, sportKey } from '../lib/bands/sleepWorkouts'
+import { t, fmtDate, fmtTime } from '../lib/i18n'
+import { StatusChip, WorkoutListRow, useBandDuring, useNow } from '../components/workouts/WorkoutParts'
+import { useWorkoutStore } from '../stores/workoutStore'
+import { WORKOUT_COLUMNS, elapsedSeconds, fmtClock, kindIcon, kindKey, mergeWorkouts, type ActiveWorkout, type WorkoutRow } from '../lib/workouts/workouts'
 import { safeZone } from '../lib/insights/weekly'
 import { RANGE_LABEL_KEY } from '../lib/vitalsHistory'
 import {
-  STEP_GOAL_MIN, averageDaily, goalOf, sliderStart, clampGoal, dayBars, dayTotalsBars, goalProgress, localMidnight, stepsToday,
+  STEP_GOAL_MIN, averageDaily, goalOf, sliderStart, clampGoal, dayBars, dayTotalsBars, dayKey, goalProgress, localMidnight, stepsToday,
   weekAverageBars, type StepRow,
 } from '../lib/activity'
 
@@ -38,19 +45,8 @@ const RANGES = ['Month', 'Week', 'Day'] as const // her order
 const n = (v: number) => v.toLocaleString('en-US')
 const km = (m: number) => (m / 1000).toFixed(m >= 10_000 ? 1 : 2)
 
-/** A row of band_workouts (lib/bands/storeSleepWorkouts.ts). */
-interface WorkoutRow {
-  started_at: string
-  sport_code: number
-  duration_seconds: number
-  steps: number | null
-  distance_m: number | null
-  calories: number | null
-  avg_heart_rate: number | null
-}
-
 export default function ActivityScreen() {
-  const { patient, viewer, refresh } = useTargetPatient()
+  const { patient, viewer, refresh, params } = useTargetPatient()
   // The person, or the Care Admin and caregivers they allow (founder, 24 Nov 2026).
   const canEdit = useCanEditCare(patient?.id ?? null, viewer) === true
   const tz = safeZone(patient?.timezone)
@@ -76,22 +72,28 @@ export default function ActivityScreen() {
       supabase.from('bracelet_readings').select('distance_m, calories')
         .eq('patient_id', patient.id).gte('timestamp', localMidnight(new Date(), tz).toISOString())
         .not('steps', 'is', null).order('timestamp', { ascending: false }).limit(1),
-      supabase.from('band_workouts')
-        .select('started_at, sport_code, duration_seconds, steps, distance_m, calories, avg_heart_rate')
+      supabase.from('band_workouts').select(WORKOUT_COLUMNS)
         .eq('patient_id', patient.id).gte('started_at', since)
-        .order('started_at', { ascending: false }).limit(20),
+        .order('started_at', { ascending: false }).limit(100),
     ])
     if (error) console.warn('[activity] not loaded:', error.message)
     setRows((data as StepRow[]) ?? [])
     setMoved((today.data?.[0] as { distance_m: number | null; calories: number | null } | undefined) ?? null)
     // Hidden when it can't be read (e.g. a server without the table yet).
-    setWorkouts(sessions.error ? null : ((sessions.data as WorkoutRow[] | null) ?? []))
+    setWorkouts(sessions.error ? null : mergeWorkouts((sessions.data as WorkoutRow[] | null) ?? []))
   }, [patient?.id, tz])
-  useEffect(() => { load() }, [load])
+  // Again on return from a workout screen (a saved or deleted workout).
+  useFocusEffect(useCallback(() => { load() }, [load]))
   useEffect(() => { if (goal != null) setDraft(goal) }, [goal])
 
   const now = new Date()
   const today = rows ? stepsToday(rows, now, tz) : 0
+  // Workouts are recorded and added by the person only; caregivers read them.
+  const own = viewer === 'patient'
+  const active = useWorkoutStore((st) => st.active)
+  const recording = own && active && active.patientId === patient?.id ? active : null
+  const todayKey = dayKey(now, tz)
+  const todays = (workouts ?? []).filter((w) => dayKey(new Date(w.started_at), tz) === todayKey)
   const progress = goalProgress(today, goal)
 
   const bars: Bar[] = useMemo(() => {
@@ -186,36 +188,46 @@ export default function ActivityScreen() {
           {note ? <Footnote color={iOS.secondaryLabel} style={{ marginTop: 8 }} accessibilityLiveRegion="polite">{note}</Footnote> : null}
         </Card>
 
-        {/* Workouts: sessions started on the band's sport mode */}
+        {/* Workouts (founder's workout PDF, 21 Dec 2026): recording, today's list, start / add */}
         {workouts ? (
           <Card>
-            <HomeSectionTitle>{t('ind.actWorkouts')}</HomeSectionTitle>
-            {workouts.length ? workouts.map((w, i) => {
-              const parts = [t('ind.actMinutes', { n: Math.max(1, Math.round(w.duration_seconds / 60)) })]
-              if (w.distance_m) parts.push(t('ind.actKm', { n: km(w.distance_m) }))
-              if (w.steps) parts.push(t('ind.actSteps', { n: n(w.steps) }))
-              if (w.calories) parts.push(t('ind.actKcal', { n: n(w.calories) }))
-              const line = parts.join(' · ')
-              const when = fmtDateTime(new Date(w.started_at))
-              return (
-                <View key={w.started_at} style={[styles.workout, i > 0 ? styles.workoutRule : null]} accessible
-                  accessibilityLabel={`${t(sportKey(w.sport_code))}, ${when}. ${line}${w.avg_heart_rate ? `. ${t('ind.actAvgHeart', { n: w.avg_heart_rate })}` : ''}`}>
-                  <View style={styles.workoutRow}>
-                    <IconTile name={sportIcon(w.sport_code) as React.ComponentProps<typeof IconTile>['name']} size={40} />
-                    <View style={{ flex: 1 }}>
-                      <View style={styles.workoutHead}>
-                        <Body weight="600" style={{ flex: 1 }}>{t(sportKey(w.sport_code))}</Body>
-                        <Footnote color={iOS.secondaryLabel}>{when}</Footnote>
-                      </View>
-                      <Footnote color={iOS.secondaryLabel}>{line}</Footnote>
-                      {w.avg_heart_rate ? <Footnote color={iOS.secondaryLabel}>{t('ind.actAvgHeart', { n: w.avg_heart_rate })}</Footnote> : null}
-                    </View>
-                  </View>
-                </View>
-              )
-            }) : (
-              <Body color={iOS.secondaryLabel} style={{ marginTop: 8 }}>{t('ind.actWorkoutsNone')}</Body>
+            <HomeSectionTitle trailing={recording ? (
+              <StatusChip paused={!recording.runningSince} />
+            ) : own ? (
+              <Pressable onPress={() => router.push('/workout/add')} accessibilityRole="button" hitSlop={8} style={styles.addLink}>
+                <Ionicons name="add" size={20} color={theme.brand.tintText} />
+                <AppText variant="subhead" weight="600" color={theme.brand.tintText}>{t('ind.wkAdd')}</AppText>
+              </Pressable>
+            ) : undefined}>{t('ind.actWorkouts')}</HomeSectionTitle>
+
+            {recording ? (
+              <RecordingRow active={recording} />
+            ) : todays.length ? (
+              <>
+                <Footnote color={iOS.secondaryLabel} style={{ marginTop: 4 }}>{t('ind.wkToday')}</Footnote>
+                {todays.map((w, i) => (
+                  <WorkoutListRow key={w.id ?? w.started_at} w={w} rule={i > 0}
+                    onPress={() => w.id && router.push({ pathname: '/workout/[id]', params: { ...params, id: w.id } } as never)} />
+                ))}
+                {own ? <Button fullWidth variant="outline" icon="play" onPress={() => router.push('/workout/choose')}>{t('ind.wkStart')}</Button> : null}
+              </>
+            ) : (
+              <View style={{ gap: 12, marginTop: 4 }}>
+                <Body color={iOS.secondaryLabel}>{t('ind.wkNoneToday')}</Body>
+                {own ? (
+                  <>
+                    <Button fullWidth size="lg" icon="play" onPress={() => router.push('/workout/choose')}>{t('ind.wkStart')}</Button>
+                    <Button fullWidth size="lg" variant="outline" icon="clock.arrow.circlepath" onPress={() => router.push('/workout/add')}>{t('ind.wkAddPrevious')}</Button>
+                  </>
+                ) : null}
+              </View>
             )}
+            {!recording && workouts.length ? (
+              <Pressable onPress={() => router.push({ pathname: '/workout/history', params } as never)} accessibilityRole="button" style={styles.historyLink}>
+                <AppText variant="subhead" weight="600" color={theme.brand.tintText}>{t('ind.wkHistory')}</AppText>
+                <ForwardChevron size={14} color={theme.brand.tintText} />
+              </Pressable>
+            ) : null}
           </Card>
         ) : null}
 
@@ -247,17 +259,39 @@ export default function ActivityScreen() {
   )
 }
 
+/** The minimized recording (page 4): type, running time and estimated calories, Return to Workout. */
+function RecordingRow({ active }: { active: ActiveWorkout }) {
+  const paused = !active.runningSince
+  const now = useNow(1000, !paused)
+  const from = useMemo(() => new Date(active.startedAt), [active.startedAt])
+  const to = useMemo(() => (paused && active.pausedAt ? new Date(active.pausedAt) : null), [paused, active.pausedAt])
+  const band = useBandDuring(active.patientId, from, to)
+  const name = active.kind === 'other' && active.customName ? active.customName : t(kindKey(active.kind))
+  const line = [fmtClock(elapsedSeconds(active, now)), band.calories != null ? t('ind.wkEstimated', { n: band.calories }) : null].filter(Boolean).join(' · ')
+  return (
+    <View style={{ gap: 12, marginTop: 8 }}>
+      <View style={styles.workoutRow} accessible accessibilityLabel={`${name}. ${line}`}>
+        <IconTile name={kindIcon(active.kind) as React.ComponentProps<typeof IconTile>['name']} size={52} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Body weight="600">{name}</Body>
+          <Footnote color={iOS.secondaryLabel}>{line}</Footnote>
+        </View>
+      </View>
+      <Button fullWidth size="lg" icon="chevron.up" onPress={() => router.push('/workout/record')}>{t('ind.wkReturn')}</Button>
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
+  addLink: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
+  historyLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, marginTop: 4 },
   movedItem: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  workoutRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  workoutRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   moved: {
     flexDirection: 'row', gap: 16, marginTop: 12, paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: iOS.separator,
   },
   movedValue: { fontSize: 20, lineHeight: 26, color: iOS.label },
-  workout: { paddingVertical: 10, gap: 2 },
-  workoutRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: iOS.separator },
-  workoutHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   todayRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 },
   big: { fontSize: 32, lineHeight: 38, color: iOS.label },
   goalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 },

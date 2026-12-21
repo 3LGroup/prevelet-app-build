@@ -1,8 +1,9 @@
 /**
  * Sleep (founder's 15 Nov video), opened from Home's Sleep section:
- *   Last Night · the sleep the band recorded and when; with the VB10 also deep and light sleep,
- *     times woken and when the person fell asleep and woke up (founder, 19 Dec 2026; the band's
- *     own quality grade is left out until she decides on it); and below it the person's
+ *   Last Night · her dark card (21 Dec 2026): the sleep the band recorded; with the VB10 one bar of
+ *     light and deep sleep with its legend, and a small line with times woken, fell asleep and
+ *     woke up (founder, 19 Dec 2026; the band's own quality grade is left out until she decides
+ *     on it); and below it the person's
  *     planned Bedtime and Wake-up Time (the band sends no real bed or wake times,
  *     so they are labelled "Planned" and hidden until a schedule is saved).
  *   Sleep Planner · "Set your preferred sleep schedule" → app/sleep-planner.tsx
@@ -21,12 +22,11 @@ import { router } from 'expo-router'
 import { Screen, Card, AppText, Body, Footnote, Segmented, iOS, ForwardChevron } from '../components/ui'
 import { StepBars, type Bar } from '../components/activity/StepBars'
 import { HomeSectionTitle } from '../components/home/HomeSectionTitle'
-import { IconTile } from '../components/activity/IconTile'
 import { useTargetPatient } from '../hooks/useTargetPatient'
 import { useCanEditCare } from '../hooks/useCanEditCare'
 import { supabase } from '../lib/supabase'
 import { theme } from '../lib/theme'
-import { TOUCH } from '../constants/design'
+import { TOUCH, tintAlpha } from '../constants/design'
 import { t, fmtDate, fmtTime, fmtWhen } from '../lib/i18n'
 import { safeZone } from '../lib/insights/weekly'
 import { RANGE_LABEL_KEY } from '../lib/vitalsHistory'
@@ -103,30 +103,8 @@ export default function SleepScreen() {
         onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false) }} />}>
       <View style={{ gap: 12 }}>
         {/* Last Night */}
-        <Card>
-          <HomeSectionTitle>{t('ind.sleepLastNight')}</HomeSectionTitle>
-          {last ? (
-            <View accessible accessibilityLabel={`${t('ind.sleepRecorded')}: ${fmtSleep(last.minutes)}. ${t('ind.sleepRecordedOn', { when: fmtWhen(last.at) })}`}>
-              <AppText weight="600" style={styles.big}>{fmtSleep(last.minutes)}</AppText>
-              <Footnote color={iOS.secondaryLabel}>{t('ind.sleepRecorded')} · {t('ind.sleepRecordedOn', { when: fmtWhen(last.at) })}</Footnote>
-            </View>
-          ) : (
-            <Body color={iOS.secondaryLabel} style={{ marginTop: 8 }}>{rows ? t('ind.sleepNoData') : t('loading')}</Body>
-          )}
-          {last && detail ? <NightDetails d={detail} /> : null}
-          {bed && wake ? (
-            <View style={styles.times}>
-              <View accessible accessibilityLabel={`${t('ind.sleepWakeTime')} (${t('ind.sleepPlanned')}): ${clock(wake)}`}>
-                <Footnote color={iOS.secondaryLabel}>{t('ind.sleepWakeTime')} · {t('ind.sleepPlanned')}</Footnote>
-                <AppText weight="600" style={styles.time}>{clock(wake)}</AppText>
-              </View>
-              <View accessible accessibilityLabel={`${t('ind.sleepBedtime')} (${t('ind.sleepPlanned')}): ${clock(bed)}`} style={{ alignItems: 'flex-end' }}>
-                <Footnote color={iOS.secondaryLabel}>{t('ind.sleepBedtime')} · {t('ind.sleepPlanned')}</Footnote>
-                <AppText weight="600" style={styles.time}>{clock(bed)}</AppText>
-              </View>
-            </View>
-          ) : null}
-        </Card>
+        <LastNightCard minutes={last?.minutes ?? null} at={last?.at ?? null} detail={last ? detail : null}
+          bed={bed} wake={wake} loaded={rows != null} />
 
         {/* Sleep Planner */}
         {canEdit ? (
@@ -173,45 +151,106 @@ export default function SleepScreen() {
   )
 }
 
-/** Deep / light sleep, times woken, fell asleep / woke up: only what the band recorded. */
-function NightDetails({ d }: { d: NightDetail }) {
-  const items: { label: string; value: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = []
-  if (d.deep_minutes != null) items.push({ label: t('ind.sleepDeep'), value: fmtSleep(d.deep_minutes), icon: 'moon' })
-  if (d.light_minutes != null) items.push({ label: t('ind.sleepLight'), value: fmtSleep(d.light_minutes), icon: 'moon-outline' })
-  if (d.wake_count != null) items.push({ label: t('ind.sleepWoken'), value: String(d.wake_count), icon: 'eye-outline' })
-  if (d.fell_asleep_at) items.push({ label: t('ind.sleepFellAsleep'), value: fmtTime(new Date(d.fell_asleep_at)), icon: 'bed-outline' })
-  if (d.woke_up_at) items.push({ label: t('ind.sleepWokeUp'), value: fmtTime(new Date(d.woke_up_at)), icon: 'sunny-outline' })
-  if (!items.length) return null
+/**
+ * Last Night as the founder drew it (21 Dec 2026): a dark card with the total, one bar split
+ * into light and deep sleep with its legend, and under it a small line with times woken,
+ * fell asleep and woke up (her answer the same day: "keep a small line under light and deep
+ * sleep"). Only what the band recorded; nothing is drawn for a value it didn't send.
+ */
+function LastNightCard({ minutes, at, detail, bed, wake, loaded }: {
+  minutes: number | null
+  at: Date | string | null
+  detail: NightDetail | null
+  bed: { h: number; m: number } | null
+  wake: { h: number; m: number } | null
+  loaded: boolean
+}) {
+  const deep = detail?.deep_minutes ?? null
+  const light = detail?.light_minutes ?? null
+  const split = deep != null && light != null && deep + light > 0
+  const line: string[] = []
+  if (detail?.wake_count != null) line.push(`${t('ind.sleepWoken')}: ${detail.wake_count}`)
+  if (detail?.fell_asleep_at) line.push(`${t('ind.sleepFellAsleep')} ${fmtTime(new Date(detail.fell_asleep_at))}`)
+  if (detail?.woke_up_at) line.push(`${t('ind.sleepWokeUp')} ${fmtTime(new Date(detail.woke_up_at))}`)
   return (
-    <View style={styles.details}>
-      <View style={styles.grid}>
-        {items.map((x) => (
-          <View key={x.label} style={styles.cell} accessible accessibilityLabel={`${x.label}: ${x.value}`}>
-            <IconTile name={x.icon} />
-            <View style={{ flex: 1 }}>
-              <Footnote color={iOS.secondaryLabel}>{x.label}</Footnote>
-              <AppText weight="600" style={styles.time}>{x.value}</AppText>
+    <View style={styles.night}>
+      <View style={styles.nightHead}>
+        <View style={{ flex: 1 }}>
+          <AppText weight="600" style={styles.nightTitle} accessibilityRole="header">{t('ind.sleepLastNight')}</AppText>
+          {minutes != null ? (
+            <View accessible accessibilityLabel={`${t('ind.sleepEstimated')}: ${fmtSleep(minutes)}${at ? `. ${t('ind.sleepRecordedOn', { when: fmtWhen(new Date(at)) })}` : ''}`}>
+              <AppText weight="600" style={styles.nightBig}>{fmtSleep(minutes)}</AppText>
+              <Footnote color={ON_INK_DIM}>{t('ind.sleepEstimated')}</Footnote>
             </View>
-          </View>
-        ))}
+          ) : (
+            <Body color={ON_INK_DIM} style={{ marginTop: 8 }}>{loaded ? t('ind.sleepNoData') : t('loading')}</Body>
+          )}
+        </View>
+        <View style={styles.moon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Ionicons name="moon-outline" size={26} color={ON_INK} />
+        </View>
       </View>
-      <Footnote color={iOS.secondaryLabel}>{t('ind.sleepFromBand')}</Footnote>
+
+      {minutes != null && split ? (
+        <View style={styles.split}>
+          <View style={styles.bar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <View style={{ flex: light!, backgroundColor: LIGHT_SLEEP }} />
+            <View style={{ flex: deep!, backgroundColor: DEEP_SLEEP }} />
+          </View>
+          {([['ind.sleepLight', light!, LIGHT_SLEEP], ['ind.sleepDeep', deep!, DEEP_SLEEP]] as const).map(([key, value, color]) => (
+            <View key={key} style={styles.legend} accessible accessibilityLabel={`${t(key)}: ${fmtSleep(value)}`}>
+              <View style={[styles.dot, { backgroundColor: color }]} />
+              <Body color={ON_INK} style={{ flex: 1 }}>{t(key)}</Body>
+              <AppText weight="600" style={styles.legendValue}>{fmtSleep(value)}</AppText>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {minutes != null && line.length ? (
+        <Footnote color={ON_INK_DIM} style={{ marginTop: 12 }}>{line.join(' · ')}</Footnote>
+      ) : null}
+
+      {bed && wake ? (
+        <View style={styles.times}>
+          <View accessible accessibilityLabel={`${t('ind.sleepWakeTime')} (${t('ind.sleepPlanned')}): ${clock(wake)}`}>
+            <Footnote color={ON_INK_DIM}>{t('ind.sleepWakeTime')} · {t('ind.sleepPlanned')}</Footnote>
+            <AppText weight="600" style={styles.time}>{clock(wake)}</AppText>
+          </View>
+          <View accessible accessibilityLabel={`${t('ind.sleepBedtime')} (${t('ind.sleepPlanned')}): ${clock(bed)}`} style={{ alignItems: 'flex-end' }}>
+            <Footnote color={ON_INK_DIM}>{t('ind.sleepBedtime')} · {t('ind.sleepPlanned')}</Footnote>
+            <AppText weight="600" style={styles.time}>{clock(bed)}</AppText>
+          </View>
+        </View>
+      ) : null}
     </View>
   )
 }
 
+// The dark plate and its two sleep tones come from the theme (no colour literals here).
+const ON_INK = theme.brand.onInk
+const ON_INK_DIM = theme.brand.onInkDim
+const LIGHT_SLEEP = theme.brand.tintPale
+const DEEP_SLEEP = theme.brand.tintSoft
+
 const styles = StyleSheet.create({
-  details: {
-    marginTop: 12, paddingTop: 12, gap: 8,
-    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: iOS.separator,
+  night: { borderRadius: 24, padding: 20, backgroundColor: theme.brand.ink },
+  nightHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  nightTitle: { fontSize: 17, lineHeight: 22, color: ON_INK },
+  nightBig: { fontSize: 36, lineHeight: 44, color: ON_INK, marginTop: 8 },
+  moon: {
+    width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: tintAlpha(0.1, theme.brand.onInk),
   },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
-  cell: { width: '50%', paddingEnd: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  big: { fontSize: 32, lineHeight: 38, color: iOS.label, marginTop: 4 },
-  time: { fontSize: 20, lineHeight: 26, color: iOS.label },
+  split: { marginTop: 16, gap: 8 },
+  bar: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', gap: 2, marginBottom: 4 },
+  legend: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  legendValue: { fontSize: 17, color: ON_INK },
+  time: { fontSize: 20, lineHeight: 26, color: ON_INK },
   times: {
-    flexDirection: 'row', justifyContent: 'space-between', marginTop: 12, paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: iOS.separator,
+    flexDirection: 'row', justifyContent: 'space-between', marginTop: 16, paddingTop: 16,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.surface.inkSeparator,
   },
   plannerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: TOUCH.min },
   plannerIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: iOS.fillSecondary },

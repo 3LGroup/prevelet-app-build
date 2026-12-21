@@ -185,6 +185,13 @@ function RootLayoutNav() {
             <Stack.Screen name="activity" options={nativeHeader()} />
             <Stack.Screen name="sleep" options={nativeHeader()} />
             <Stack.Screen name="sleep-planner" options={nativeHeader()} />
+            {/* Workouts (founder's workout PDF, 21 Dec 2026). */}
+            <Stack.Screen name="workout/choose" options={nativeHeader()} />
+            <Stack.Screen name="workout/record" options={nativeHeader()} />
+            <Stack.Screen name="workout/summary" options={nativeHeader()} />
+            <Stack.Screen name="workout/add" options={nativeHeader()} />
+            <Stack.Screen name="workout/history" options={nativeHeader()} />
+            <Stack.Screen name="workout/[id]" options={nativeHeader()} />
             <Stack.Screen name="delete-account" options={nativeHeader()} />
             {/* Detail screens push OVER the tab bar from here. They used to be
                 hidden tabs, and iOS's native tab bar can't navigate to a hidden
