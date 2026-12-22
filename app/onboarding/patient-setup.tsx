@@ -197,7 +197,9 @@ export default function PatientSetupScreen() {
   useEffect(() => () => { mounted.current = false }, [])
   const leave = async () => {
     setLeaving(true)
-    await fetchPatient()
+    // Onboarding saved the preferred name on the profile: reload it too, or Home
+    // greets with the registered name until the next launch.
+    await Promise.all([fetchPatient(), useAuthStore.getState().fetchProfile()])
     const p = useAuthStore.getState().patient
     if (!(p?.date_of_birth && p.mobility_status && p.cognitive_status)) {
       setLeaving(false)

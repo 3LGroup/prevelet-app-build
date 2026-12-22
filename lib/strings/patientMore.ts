@@ -342,7 +342,6 @@ export const en: Record<string, string> = {
   'patient.watchLinkButton': 'Link watch',
 
   // ---- Care team (CareTeamCard.tsx) ----
-  'patient.careTeamEmpty': 'No family caregivers yet. Ask a family member to add you using your email address.',
   'patient.caregiverFallback': 'Caregiver',
   'patient.careTeamSince': 'since {date}',
 
@@ -695,7 +694,6 @@ export const ar: Record<string, string> = {
   'patient.watchLinkButton': 'ربط الساعة',
 
   // ---- Care team (CareTeamCard.tsx) ----
-  'patient.careTeamEmpty': 'لا يوجد مقدمو رعاية من العائلة بعد. اطلب من أحد أفراد عائلتك إضافتك باستخدام بريدك الإلكتروني.',
   'patient.caregiverFallback': 'مقدم الرعاية',
   'patient.careTeamSince': 'منذ {date}',
 
