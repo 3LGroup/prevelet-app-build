@@ -6,6 +6,7 @@ import { Screen, AppText, Footnote, Card, Button, iOS, iOSRadius as radius } fro
 import { PatientTasks, FallCheckModal } from '../../components/patient'
 import { NetworkStatus } from '../../components/common'
 import { WeeklyProgressCard } from '../../components/home/WeeklyProgressCard'
+import { FreeYearCard } from '../../components/home/FreeYearCard'
 import { ActivitySection, SleepSection } from '../../components/home/ActivitySleep'
 import { VitalsPanel } from '../../components/home/VitalsPanel'
 import { SOSButton, SOSSheet } from '../../components/home/SOSSheet'
@@ -285,6 +286,9 @@ export default function PatientDashboard() {
             individual screen we don't need this anymore"); the Switch button does it. */}
         {patient ? (
           <View style={{ gap: 24 }}>
+            {/* No free year yet: connect a bracelet to start it. A cellular watch isn't one. */}
+            {hasRealWatch ? null : <FreeYearCard />}
+
             {/* 2 · Weekly Progress ring, in the overview's place (15 Nov 2026). Tapping it
                 opens Prevelet Insights, which has no card of its own on Home. */}
             <WeeklyProgressCard

@@ -187,6 +187,9 @@ export default function ConnectBracelet() {
           </View>
         </View>
 
+        {/* What Skip means, said before it is tapped (founder, 23 Dec 2026). */}
+        {fromOnboarding ? <AppText style={[styles.hint, styles.skipNote]}>{t('mem.skipNote')}</AppText> : null}
+
         <View style={styles.actions}>
           {phase === 'ready' && (
             <Button onPress={search} fullWidth>{t('auth.searchMyBracelet')}</Button>
@@ -228,6 +231,7 @@ const styles = StyleSheet.create({
   },
   body: { fontSize: 17, lineHeight: 24, color: iOS.secondaryLabel, textAlign: 'center', marginTop: 10, maxWidth: 320 },
   hint: { fontSize: 16, lineHeight: 22, color: iOS.secondaryLabel, textAlign: 'center', marginTop: 6, maxWidth: 320 },
+  skipNote: { alignSelf: 'center', marginBottom: 16 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   radar: { width: RING, height: RING, alignItems: 'center', justifyContent: 'center' },
   staticRing: {

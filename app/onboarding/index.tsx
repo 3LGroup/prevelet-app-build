@@ -5,8 +5,8 @@
  *   How will you use Prevelet?
  *     ( ) Monitor my health      → Individual (role 'patient') → patient-setup
  *     ( ) Care for someone       → Caregiver (role 'caregiver') → caregiver app
- *   [Health insurance]           caregiver path only (required there, as before;
- *                                the Individual answers it later, optionally)
+ *       how it works             caregiver path: the other person's account comes first
+ *   [Health insurance]           caregiver path only, optional (founder, 23 Dec 2026)
  *   [✓] PDPL consent             required for everyone
  *   [ Continue ]
  *
@@ -21,6 +21,7 @@ import { Button, Card, iOS, radius, Title2, Title3, Body, Subhead, AppText } fro
 import { ForwardChevron } from '../../components/ui'
 import { PreveletLockup } from '../../components/brand/PreveletMark'
 import { InsurancePicker } from '../../components/common'
+import { NumberedSteps } from '../../components/account/NumberedSteps'
 import { LanguagePills } from '../../components/account/LanguageSwitch'
 import { useAuthStore } from '../../stores/authStore'
 import { supabase } from '../../lib/supabase'
@@ -52,18 +53,18 @@ export default function OnboardingScreen() {
   const [busy, setBusy] = useState(false)
   const { setRole, signOut, isLoading, user } = useAuthStore()
 
-  // Insurance — asked here on the caregiver path only (required; 'none' is
-  // a valid answer). The Individual answers it in setup step 5, optionally.
+  // Insurance — asked here on the caregiver path only, optional (founder, 23 Dec 2026:
+  // "health insurance is not mandatory"). The Individual answers it in setup step 5.
   const [insurance, setInsurance] = useState<string | null>(null)
   const [insuranceOther, setInsuranceOther] = useState<string | null>(null)
   const [showInsurance, setShowInsurance] = useState(false)
-  const needsInsurance = selectedRole === 'caregiver'
+  const isCaregiver = selectedRole === 'caregiver'
 
   // Terms of Use + Privacy Policy (required) and marketing (optional, unticked).
   const [consented, setConsented] = useState(false)
   const [marketing, setMarketing] = useState(false)
 
-  const canContinue = !!selectedRole && consented && (!needsInsurance || !!insurance)
+  const canContinue = !!selectedRole && consented
 
   const handleSignOut = async () => {
     const ok = await confirmAction({
@@ -81,7 +82,7 @@ export default function OnboardingScreen() {
     setBusy(true)
     try {
       if (user) {
-        if (needsInsurance) {
+        if (isCaregiver && insurance) {
           const { error: insError } = await supabase.from('profiles').update({
             insurance_provider: insurance,
             insurance_provider_other: insurance === 'other' ? insuranceOther : null,
@@ -179,14 +180,18 @@ export default function OnboardingScreen() {
               })}
             </View>
 
-            {/* Health insurance — caregiver path (required there) */}
-            {needsInsurance ? (
-              <View style={{ marginBottom: 14 }}>
+            {/* Caregiver path: the person they care for needs an account first (founder, 23 Dec
+                2026), then the optional insurance question. */}
+            {isCaregiver ? (
+              <View style={{ marginBottom: 14, gap: 14 }}>
+                <Card>
+                  <NumberedSteps title={t('acct.howItWorks')} steps={[t('acct.careStep1'), t('acct.careStep2'), t('acct.careStep3')]} />
+                </Card>
                 <Card>
                   <Pressable
                     onPress={() => setShowInsurance(true)}
                     accessibilityRole="button"
-                    accessibilityLabel={t('acct.healthInsurance')}
+                    accessibilityLabel={`${t('acct.healthInsurance')}, ${t('acct.optional')}`}
                     style={styles.insuranceRow}
                   >
                     <View style={[styles.roleIconTile, { backgroundColor: theme.status.tealWash }]}>
@@ -194,6 +199,7 @@ export default function OnboardingScreen() {
                     </View>
                     <View style={{ flex: 1 }}>
                       <Body weight="600">{t('acct.healthInsurance')}</Body>
+                      <AppText variant="subhead" color={iOS.secondaryLabel}>{t('acct.optional')}</AppText>
                       <AppText variant="callout" color={insurance ? iOS.link : iOS.secondaryLabel} style={{ marginTop: 2 }}>
                         {insurance ? insuranceLabel(insurance, insuranceOther) : t('acct.chooseInsurance')}
                       </AppText>

@@ -37,6 +37,7 @@ import { confirmAction, notify } from '../../lib/account/notify'
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
 import { leaveOnboarding } from '../../lib/plans'
+import { createInvitation, revokeOpenInvitations, type Invitation } from '../../lib/care-team'
 
 const TOTAL = 6
 type Errors = Record<string, string | undefined>
@@ -129,6 +130,28 @@ export default function PatientSetupScreen() {
   const [warnings, setWarnings] = useState<string[]>([])
   const progress = useRef<SaveProgress>({})
 
+  // The invitation code on the last step: made once, as soon as they choose to share, and kept
+  // while they move between steps.
+  const [invite, setInvite] = useState<Invitation | null>(null)
+  const [inviteError, setInviteError] = useState<string | null>(null)
+  const inviting = useRef(false)
+  const makeInvite = async () => {
+    const id = useAuthStore.getState().patient?.id
+    if (!id || inviting.current) return
+    inviting.current = true
+    setInviteError(null)
+    const res = await createInvitation(id).catch(() => null)
+    inviting.current = false
+    if (res?.ok) setInvite(res.invite)
+    else setInviteError('team.codeFailed')
+  }
+  const wantsCode = step === 6 && draft.sharing === 'with_caregiver' && !!patient
+  useEffect(() => {
+    if (wantsCode && !invite && !inviteError) void makeInvite()
+  // one try per choice; Try Again asks again
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsCode])
+
   const set = (patch: Partial<OnboardingDraft>) => {
     setDraft((d) => ({ ...d, ...patch }))
     if (hasErrors(errors)) setErrors({})
@@ -140,7 +163,9 @@ export default function PatientSetupScreen() {
 
   const finish = async () => {
     // Re-check every required answer before writing anything.
-    for (const s of [1, 2, 3, 4, 6]) {
+    // "Add later" on the medicines step is an answer too (no choice, nothing typed).
+    const medsLater = draft.takesMeds == null && draft.meds.length === 0
+    for (const s of medsLater ? [1, 2, 4, 6] : [1, 2, 3, 4, 6]) {
       const e = validate(s, draft, medPending)
       if (hasErrors(e)) { setStep(s); setErrors(e); return }
     }
@@ -160,6 +185,8 @@ export default function PatientSetupScreen() {
         notify(t('acct.saveFailedTitle'), t('acct.setupSaveFailed'))
         return
       }
+      // They ended on "Just me": a code made on the way must not still let someone in.
+      if (draft.sharing === 'personal' && invite) await revokeOpenInvitations(current.patient.id).catch(() => {})
       setWarnings(res.warnings)
       const diabetes = draft.purpose === 'condition' && hasDiabetes(draft.illnesses, draft.otherConditions)
       setPhase(diabetes ? 'glucose' : 'ready')
@@ -341,7 +368,9 @@ export default function PatientSetupScreen() {
       {step === 3 && <MedicationsStep {...stepProps} onPendingChange={setMedPending} />}
       {step === 4 && <MobilityStep {...stepProps} />}
       {step === 5 && <CoverageStep {...stepProps} />}
-      {step === 6 && <SharingStep {...stepProps} />}
+      {step === 6 && (
+        <SharingStep {...stepProps} sharing={{ invite, errorKey: inviteError, onRetry: makeInvite }} />
+      )}
     </OnboardingShell>
   )
 }

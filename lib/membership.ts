@@ -6,8 +6,9 @@
  * 20261223000000) starts 365 days with 2 caregiver places, once per bracelet. Nothing to scan.
  *
  *   Bracelet connected → Your first year is free (/membership/free-year) → covered
- *   (/membership/covered) → Home. Not Now on the bracelet screen goes straight Home; the year starts
- *   whenever a bracelet is connected later (Profile › My Bracelet, or My Subscription).
+ *   (/membership/covered) → Home. Skip on the bracelet screen goes straight Home: the app works, the
+ *   year has NOT started, and Home says so (components/home/FreeYearCard) until a bracelet is
+ *   connected later (that card, Profile › My Bracelet, or My Subscription).
  *
  * No payment exists yet: renewals must go through Apple In-App Purchase / Google Play Billing, so
  * the screens only save the person's choice and never say a payment or auto-renewal is set up. The
@@ -18,6 +19,7 @@ import { router } from 'expo-router'
 import { supabase } from './supabase'
 import { goBack } from './nav'
 import { useSettingsStore } from '../stores/settingsStore'
+import { useAuthStore } from '../stores/authStore'
 import { parseOffer, type MembershipOffer } from './membershipOffer'
 
 export interface Membership {
@@ -45,6 +47,16 @@ export async function fetchMembership(): Promise<Membership | null> {
     .select('name, started_at, expires_at, caregiver_slots, renewal_status, renewal_plan').maybeSingle()
   if (error) return null
   return (data as Membership | null) ?? null
+}
+
+/** Demo accounts never get a free year (claim_bracelet_year refuses them). */
+const isDemoLogin = (email?: string | null) => /^demo\.[a-z]+@aimura\.app$/i.test(email ?? '')
+
+/** True only when the server clearly says there has never been a membership; a failed lookup says nothing. */
+export async function freeYearNotStarted(): Promise<boolean> {
+  if (isDemoLogin(useAuthStore.getState().user?.email)) return false
+  const { data, error } = await supabase.from('memberships').select('expires_at').limit(1)
+  return !error && Array.isArray(data) && data.length === 0
 }
 
 /** The renewal price, or null when it can't be read. */

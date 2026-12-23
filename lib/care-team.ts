@@ -28,6 +28,13 @@ export async function createInvitation(patientId?: string): Promise<{ ok: true; 
   return { ok: true, invite: data as Invitation }
 }
 
+/** Cancel the codes nobody has used yet: someone who ends up choosing "Just me" at sign-up. Best effort. */
+export async function revokeOpenInvitations(patientId: string): Promise<void> {
+  const { data } = await supabase.from('invitations').select('id')
+    .eq('patient_id', patientId).is('used_at', null).is('revoked_at', null)
+  await Promise.all((data ?? []).map((r) => supabase.rpc('revoke_invitation', { p_invitation_id: r.id })))
+}
+
 /** Normalise what was typed: spaces, dashes and case don't matter. */
 export const normaliseCode = (raw: string) => raw.toUpperCase().replace(/[^A-Z0-9]/g, '')
 

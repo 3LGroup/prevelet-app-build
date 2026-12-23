@@ -411,7 +411,16 @@ export const en: Record<string, string> = {
   'acct.sharing_with_caregiverDesc': 'An authorized caregiver can also follow my health.',
   'acct.sharingPermissions': 'Sharing permissions',
   'acct.sharingPermissionsSub': 'Choose what your care team can see',
-  'acct.sharingLater': 'You can connect someone from Profile → Caregivers & Sharing.',
+  // Sign-up, how caregivers connect (founder's notes, 23 Dec 2026; DRAFT wording)
+  'acct.howItWorks': 'How it works',
+  'acct.careStep1': 'The person you care for needs their own Prevelet account first. In it, they choose “Monitor my health”.',
+  'acct.careStep2': 'Their app gives them an invitation code to share with you.',
+  'acct.careStep3': 'Create your account here, then enter their code to connect.',
+  'acct.creatingCode': 'Creating your invitation code…',
+  'acct.shareStep1': 'Share this code with the person who cares for you.',
+  'acct.shareStep2': 'They download Prevelet, create their own account and choose “Care for someone”.',
+  'acct.shareStep3': 'They enter your code, and then they can follow your health.',
+  'acct.sharingLater': 'You can also get a new code later in Profile → Caregivers & Sharing.',
 
   // ── Notifications ────────────────────────────────────────────────────────
   'acct.notifPush': 'Notifications',
@@ -970,7 +979,15 @@ export const ar: Record<string, string> = {
   'acct.sharing_with_caregiverDesc': 'يمكن لمقدم رعاية مصرح له متابعة صحتي أيضا.',
   'acct.sharingPermissions': 'أذونات المشاركة',
   'acct.sharingPermissionsSub': 'اختر ما يمكن لفريق الرعاية الاطلاع عليه',
-  'acct.sharingLater': 'يمكنك ربط شخص من الملف الشخصي ← مقدمو الرعاية والمشاركة.',
+  'acct.howItWorks': 'كيف يتم الربط',
+  'acct.careStep1': 'يحتاج الشخص الذي تعتني به إلى حساب خاص به في بريڤيلت أولا، مع اختيار «متابعة صحتي».',
+  'acct.careStep2': 'يظهر في تطبيقه رمز دعوة ليشاركه معك.',
+  'acct.careStep3': 'أنشئ حسابك هنا، ثم أدخل الرمز للربط بينكما.',
+  'acct.creatingCode': 'جار إنشاء رمز الدعوة…',
+  'acct.shareStep1': 'شارك هذا الرمز مع الشخص الذي يهتم برعايتك.',
+  'acct.shareStep2': 'ينزل هذا الشخص تطبيق بريڤيلت وينشئ حسابا خاصا به ويختار «متابعة صحة شخص آخر».',
+  'acct.shareStep3': 'يدخل رمزك، وبعدها يمكنه متابعة صحتك.',
+  'acct.sharingLater': 'يمكنك أيضا إنشاء رمز جديد لاحقا من الملف الشخصي ← مقدمو الرعاية والمشاركة.',
 
   // ── Notifications ────────────────────────────────────────────────────────
   'acct.notifPush': 'الإشعارات',

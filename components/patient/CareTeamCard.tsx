@@ -1,12 +1,13 @@
 import React, { useEffect, useState, useCallback } from 'react'
-import { View, StyleSheet, Platform, Alert, Share, Pressable } from 'react-native'
+import { View, StyleSheet, Platform, Alert, Pressable } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { Card, Badge, Button, iOS, Headline, Body, Footnote, SecondaryText, Title1 } from '../ui'
+import { Card, Badge, Button, iOS, Headline, Body, Footnote, SecondaryText } from '../ui'
 import { supabase } from '../../lib/supabase'
 import { createInvitation, removeCaregiver, setCaregiverRole, type Invitation } from '../../lib/care-team'
+import { InvitationCode } from './InvitationCode'
 import { useAuthStore } from '../../stores/authStore'
 import type { CareTeamMember } from '../../types/database'
-import { useT, fmtDate, fmtDateTime } from '../../lib/i18n'
+import { useT, fmtDate } from '../../lib/i18n'
 import { GradientFill } from '../ui/GradientFill'
 import { theme } from '../../lib/theme'
 
@@ -51,19 +52,6 @@ export function CareTeamCard({ className }: { className?: string }) {
     setBusy(false)
     if (res.ok) setInvite(res.invite)
     else setMessage(tr(res.errorKey === 'team.errGeneric' ? 'team.codeFailed' : res.errorKey))
-  }
-
-  const share = async () => {
-    if (!invite) return
-    const msg = tr('team.codeShareMessage', { code: invite.code, when: fmtDateTime(invite.expires_at) })
-    try {
-      if (Platform.OS === 'web') {
-        if ((navigator as any).share) await (navigator as any).share({ text: msg })
-        else await navigator.clipboard?.writeText(msg)
-      } else {
-        await Share.share({ message: msg })
-      }
-    } catch { /* the person cancelled the share sheet */ }
   }
 
   const remove = (m: CareTeamMember) => {
@@ -159,18 +147,7 @@ export function CareTeamCard({ className }: { className?: string }) {
       ) : null}
 
       {invite ? (
-        <View style={[styles.codeBox, { backgroundColor: iOS.fill }]}>
-          <Footnote color={iOS.secondaryLabel}>{tr('team.codeTitle')}</Footnote>
-          <Title1 center selectable style={{ letterSpacing: 6, marginVertical: 6 }} accessibilityLabel={invite.code.split('').join(' ')}>
-            {invite.code}
-          </Title1>
-          <Footnote color={iOS.secondaryLabel} center>
-            {tr('team.codeBody', { when: fmtDateTime(invite.expires_at) })}
-          </Footnote>
-          <Button variant="tinted" icon="square.and.arrow.up" onPress={share} fullWidth className="mt-3">
-            {tr('team.codeShare')}
-          </Button>
-        </View>
+        <View style={{ marginTop: 12 }}><InvitationCode invite={invite} /></View>
       ) : full && !loading ? (
         <Footnote color={iOS.secondaryLabel} style={{ marginTop: 12 }}>{tr('team.noSlots', { n: slots })}</Footnote>
       ) : !loading ? (
@@ -186,7 +163,6 @@ export function CareTeamCard({ className }: { className?: string }) {
 
 const styles = StyleSheet.create({
   removeBtn: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' },
-  codeBox: { marginTop: 12, borderRadius: 12, padding: 16 },
 })
 
 export default CareTeamCard

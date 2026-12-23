@@ -20,6 +20,9 @@ import {
   genderChoices, mobilityChoices, cognitiveChoices, activityChoices, sharingChoices,
   type MonitoringPurpose, type ActivityLevel, type SharingIntent,
 } from '../../../lib/account/options'
+import { InvitationCode } from '../../patient/InvitationCode'
+import { NumberedSteps } from '../NumberedSteps'
+import type { Invitation } from '../../../lib/care-team'
 import { insuranceLabel } from '../../../constants/insurance'
 import { t } from '../../../lib/i18n'
 import type { OnboardingDraft } from '../../../lib/account/onboarding'
@@ -302,7 +305,11 @@ export function CoverageStep({ draft, set }: StepProps) {
 
 // ── 6 · One last question. ──────────────────────────────────────────────────
 
-export function SharingStep({ draft, set, errors }: StepProps) {
+/** Choosing "Me and someone who cares for me" gives the invitation code right here, with what
+ *  happens next under it (founder, 23 Dec 2026). The screen creates and keeps the code. */
+export interface SharingInvite { invite: Invitation | null; errorKey: string | null; onRetry: () => void }
+
+export function SharingStep({ draft, set, errors, sharing }: StepProps & { sharing: SharingInvite }) {
   return (
     <View>
       <ChoiceList<SharingIntent>
@@ -314,11 +321,18 @@ export function SharingStep({ draft, set, errors }: StepProps) {
       {errors.sharing ? <ErrorLine text={errors.sharing} /> : null}
       {draft.sharing === 'with_caregiver' ? (
         <Card style={styles.section}>
-          <View style={styles.noteRow}>
-            <Ionicons name="information-circle-outline" size={22} color={iOS.label} />
-            <View style={styles.gap12} />
-            <AppText variant="callout" style={styles.flex}>{t('acct.sharingLater')}</AppText>
+          <View accessibilityLiveRegion="polite">
+            {sharing.invite ? <InvitationCode invite={sharing.invite} />
+              : sharing.errorKey ? (
+                <>
+                  <AppText variant="callout" color={theme.status.redText} style={styles.codeError}>{t(sharing.errorKey)}</AppText>
+                  <Button variant="tinted" onPress={sharing.onRetry} fullWidth>{t('auth.tryAgain')}</Button>
+                </>
+              ) : <AppText variant="callout" color={iOS.secondaryLabel}>{t('acct.creatingCode')}</AppText>}
           </View>
+          <View style={styles.stepsGap} />
+          <NumberedSteps title={t('acct.howItWorks')} steps={[t('acct.shareStep1'), t('acct.shareStep2'), t('acct.shareStep3')]} />
+          <AppText variant="subhead" color={iOS.secondaryLabel} style={styles.laterNote}>{t('acct.sharingLater')}</AppText>
         </Card>
       ) : null}
     </View>
@@ -339,6 +353,9 @@ const styles = StyleSheet.create({
   sectionSub: { marginBottom: 16, marginStart: 4 },
   error: { marginTop: 8, marginStart: 4 },
   noteRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  codeError: { marginBottom: 12 },
+  stepsGap: { height: 20 },
+  laterNote: { marginTop: 16 },
   optionalCard: { marginBottom: 20 },
   gap12: { width: 12 },
   flex: { flex: 1 },
