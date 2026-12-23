@@ -1,14 +1,8 @@
 /**
- * Set Up Your Renewal (founder's handoff, 24 Nov 2026; her 25 Nov note: "Just after I saw that my
- * membership is successful there was no option of renewal or set up later. It should be the last
- * part before we enter [Home]"). The last step after Membership Activated, and Profile › My
- * Subscription › Renewal & Billing.
- *
- * Annual or Monthly, then Set Up Now or Later, both equally easy (her rule), and Home stays open
- * without a payment method. No payment is taken here: renewals of a digital membership go through
- * Apple In-App Purchase / Google Play Billing, which is built once prices exist. Until then the
- * price reads "To be finalized", as in her preview. "Later" is remembered so a reminder goes out
- * before the membership ends.
+ * Set Up Your Renewal (founder's handoff, 24 Nov 2026), from Profile › My Subscription › Renewal &
+ * Billing. Annual or Monthly, then Set Up Now or Later, both equally easy (her rule). It saves the
+ * choice only: payment goes through Apple In-App Purchase / Google Play Billing, which isn't built.
+ * Prices come from the server (membership_offer); one that isn't decided reads "To be finalized".
  */
 import React, { useEffect, useState } from 'react'
 import { View, StyleSheet, Pressable } from 'react-native'
@@ -23,7 +17,8 @@ import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
 import { IS_RTL } from '../../lib/locale'
 import { goBack } from '../../lib/nav'
-import { fetchMembership, setRenewal } from '../../lib/membership'
+import { fetchMembership, fetchOffer, setRenewal } from '../../lib/membership'
+import { formatPrice, type MembershipOffer } from '../../lib/membershipOffer'
 
 type Plan = 'annual' | 'monthly'
 
@@ -33,9 +28,11 @@ export default function RenewalSetup() {
   const [plan, setPlan] = useState<Plan>('annual')
   const [busy, setBusy] = useState<'now' | 'later' | null>(null)
   const [saved, setSaved] = useState(false)
+  const [offer, setOffer] = useState<MembershipOffer | null>(null)
 
   useEffect(() => {
     fetchMembership().then((m) => { if (m?.renewal_plan) setPlan(m.renewal_plan) })
+    fetchOffer().then(setOffer).catch(() => {})
   }, [])
 
   const leave = () => (fromProfile ? goBack('/account/subscription' as never) : router.replace('/(patient)'))
@@ -48,6 +45,13 @@ export default function RenewalSetup() {
     leave()
   }
 
+  const priceOf = (value: Plan): string => {
+    const amount = value === 'annual' ? offer?.yearly : offer?.monthly
+    if (!offer || !amount) return t('mem.priceToBeFinalized')
+    const price = formatPrice(amount, offer.currency, IS_RTL)
+    return offer.is_test ? t('mem.priceTest', { price }) : price
+  }
+
   const Option = ({ value, title, desc }: { value: Plan; title: string; desc: string }) => {
     const on = plan === value
     return (
@@ -55,14 +59,14 @@ export default function RenewalSetup() {
         onPress={() => setPlan(value)}
         accessibilityRole="radio"
         accessibilityState={{ selected: on }}
-        accessibilityLabel={`${title}. ${desc}`}
+        accessibilityLabel={`${title}. ${desc} ${t('mem.renewalPrice')}: ${priceOf(value)}`}
         style={[styles.option, on && styles.optionOn]}
       >
         <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={22} color={on ? theme.brand.tintText : iOS.secondaryLabel} />
         <View style={{ flex: 1, gap: 2 }}>
           <AppText weight="600" style={styles.optionTitle}>{title}</AppText>
           <AppText style={styles.optionDesc}>{desc}</AppText>
-          <AppText style={styles.optionDesc}>{`${t('mem.renewalPrice')}: ${t('mem.priceToBeFinalized')}`}</AppText>
+          <AppText style={styles.optionDesc}>{`${t('mem.renewalPrice')}: ${priceOf(value)}`}</AppText>
         </View>
       </Pressable>
     )

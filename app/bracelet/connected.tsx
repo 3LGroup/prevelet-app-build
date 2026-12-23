@@ -1,12 +1,14 @@
 /**
  * Bracelet connected. — the pairing step's resolution. One check mark
  * settling in, "Your health monitoring has started." / "We're collecting
- * your first readings.", the band's name, and Continue.
+ * your first readings.", the band's name, and Continue. A Prevelet bracelet also starts its free
+ * year here, with nothing to scan (founder, 23 Dec 2026): when it does, the words say so and the
+ * button opens it. Anything else (no connection, another band) just continues.
  */
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { View, Animated, Easing, StyleSheet } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams, type Href } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { LinearGradient } from 'expo-linear-gradient'
 import { ScreenGround } from '../../components/ui/Aura'
@@ -16,12 +18,23 @@ import { BRAND, GRADIENT, dyn, BRAND_EXT, tintAlpha, FONT } from '../../constant
 import { theme } from '../../lib/theme'
 import { t } from '../../lib/i18n'
 import { IS_RTL } from '../../lib/locale'
-import { afterBracelet } from '../../lib/membership'
+import { afterBracelet, claimBraceletYear, type ClaimResult } from '../../lib/membership'
+
+/** A slow server never holds anyone here: after this, Continue works and the year starts in the background. */
+const CLAIM_WAIT_MS = 6000
 
 export default function BraceletConnected() {
   const { name, onboarding } = useLocalSearchParams<{ name?: string; onboarding?: string }>()
   const mark = useRef(new Animated.Value(0)).current
   const copy = useRef(new Animated.Value(0)).current
+  const [claim, setClaim] = useState<ClaimResult | null>(null)
+  useEffect(() => {
+    let alive = true
+    const timer = setTimeout(() => { if (alive) setClaim((c) => c ?? 'none') }, CLAIM_WAIT_MS)
+    claimBraceletYear().then((r) => { if (alive) setClaim(r) })
+    return () => { alive = false; clearTimeout(timer) }
+  }, [])
+  const offer = claim === 'offer'
   useEffect(() => {
     // A gentle ease, never a spring (the motion rule: 150–250ms, no bounce);
     // the words follow a beat later.
@@ -43,9 +56,9 @@ export default function BraceletConnected() {
             </View>
           </Animated.View>
           <Animated.View style={{ opacity: copy, transform: [{ translateY: copy.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }], alignItems: 'center' }}>
-            <AppText style={styles.title} accessibilityRole="header">{t('acct.braceletConnected')}</AppText>
-            <AppText style={styles.body}>{t('acct.monitoringStarted')}</AppText>
-            <AppText style={styles.hint}>{t('acct.collectingFirstReadings')}</AppText>
+            <AppText style={styles.title} accessibilityRole="header">{offer ? t('mem.braceletConnectedTitle') : t('acct.braceletConnected')}</AppText>
+            <AppText style={styles.body}>{offer ? t('mem.yearAdded') : t('acct.monitoringStarted')}</AppText>
+            <AppText style={styles.hint}>{claim === 'used' ? t('mem.braceletUsed') : t('acct.collectingFirstReadings')}</AppText>
             {!!name && (
               <View style={styles.chip}>
                 <Ionicons name="watch-outline" size={16} color={iOS.link} />
@@ -55,7 +68,12 @@ export default function BraceletConnected() {
           </Animated.View>
         </View>
         <View style={styles.actions}>
-          <Button onPress={() => { afterBracelet(onboarding === '1') }} fullWidth>{t('auth.continue')}</Button>
+          <Button
+            onPress={() => { if (offer) router.replace('/membership/free-year' as Href); else afterBracelet(onboarding === '1') }}
+            loading={claim === null} disabled={claim === null} fullWidth
+          >
+            {offer ? t('mem.seeFreeYear') : t('auth.continue')}
+          </Button>
         </View>
       </SafeAreaView>
     </ScreenGround>

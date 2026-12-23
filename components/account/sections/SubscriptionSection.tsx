@@ -3,18 +3,40 @@
  * subscription you didn't add the below list"). Her layout: the Current Plan card (name, Active,
  * Start Date, Expiration Date, Renewal), then Your Plan, Renewal & Billing, Payment Method and
  * Caregiver Slots. Renewal & Billing opens Set Up Your Renewal; payment itself goes through the
- * App Store once prices exist.
+ * App Store once it is built. With no active membership, the free year starts from the bracelet:
+ * the one already paired, or one connected from here (23 Dec 2026).
  */
 import React, { useCallback, useState } from 'react'
 import { View } from 'react-native'
 import { router, useFocusEffect, type Href } from 'expo-router'
 import { ListSection, Row, Button } from '../../ui'
-import { fetchMembership, isActive, type Membership } from '../../../lib/membership'
+import { claimBraceletYear, fetchMembership, isActive, type Membership } from '../../../lib/membership'
+import { useSettingsStore } from '../../../stores/settingsStore'
 import { t, fmtDate } from '../../../lib/i18n'
 
 export function SubscriptionSection() {
   const [m, setM] = useState<Membership | null | undefined>(undefined)
   useFocusEffect(useCallback(() => { fetchMembership().then(setM) }, []))
+
+  const pairedBand = useSettingsStore((s) => s.pairedBand)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+
+  const start = async () => {
+    setBusy(true); setNote(null)
+    const r = await claimBraceletYear()
+    setBusy(false)
+    if (r === 'offer') { router.push('/membership/free-year' as Href); return }
+    if (r === 'active') { setM(await fetchMembership()); return }
+    setNote(t(r === 'used' ? 'mem.braceletUsed' : 'mem.yearNotStarted'))
+  }
+  const connect = () => router.push('/bracelet/connect' as Href)
+  const startButtons = (
+    <View style={{ gap: 8 }}>
+      {pairedBand ? <Button onPress={start} loading={busy} disabled={busy} fullWidth>{t('mem.startFreeYear')}</Button> : null}
+      <Button onPress={connect} variant={pairedBand ? 'gray' : 'filled'} fullWidth>{t('mem.connectBracelet')}</Button>
+    </View>
+  )
 
   if (m === undefined) return null
   const day = (iso: string) => fmtDate(iso, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -22,10 +44,10 @@ export function SubscriptionSection() {
   if (!m) {
     return (
       <View style={{ gap: 16 }}>
-        <ListSection footer={t('mem.firstYearIncluded')}>
+        <ListSection footer={note ?? t('mem.connectToStart')}>
           <Row label={t('mem.membership')} value={t('mem.none')} accessory="none" />
         </ListSection>
-        <Button onPress={() => router.push('/membership/activate' as Href)} fullWidth>{t('mem.activateMembership')}</Button>
+        {startButtons}
       </View>
     )
   }
@@ -54,7 +76,12 @@ export function SubscriptionSection() {
       </ListSection>
 
       {!active ? (
-        <Button onPress={() => router.push('/membership/activate' as Href)} fullWidth>{t('mem.activateMembership')}</Button>
+        <>
+          <ListSection footer={note ?? t('mem.connectToStart')}>
+            <Row label={t('mem.freeYear')} value={t('mem.expired')} accessory="none" />
+          </ListSection>
+          {startButtons}
+        </>
       ) : null}
     </View>
   )

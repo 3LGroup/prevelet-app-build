@@ -75,8 +75,8 @@ function Radar({ active }: { active: boolean }) {
 }
 
 export default function ConnectBracelet() {
-  // On the onboarding path the next step is membership activation, whether the band connects or
-  // the person taps Not Now (founder, 24 Nov 2026). The screen itself is unchanged.
+  // While setting up, Skip leads Home; a bracelet that connects starts the free year on the next
+  // screen (founder, 23 Dec 2026).
   const { onboarding } = useLocalSearchParams<{ onboarding?: string }>()
   const fromOnboarding = onboarding === '1'
   const setPairedBand = useSettingsStore((s) => s.setPairedBand)

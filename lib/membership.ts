@@ -1,25 +1,24 @@
 /**
- * PREVELET Membership (founder's handoff, 24 Nov 2026).
+ * PREVELET Membership.
  *
- * The flow right after Individual onboarding: Account Setup Complete → the existing bracelet
- * screen (connected, or Not Now) → Activate Your Membership (scan the QR code inside the bracelet
- * box, or enter it by hand) → Membership Activated! → Home. Renewal setup and payment come later:
- * renewals must go through Apple In-App Purchase / Google Play Billing, and no price exists yet
- * (her rule: no pricing placeholders in the app), so that step is not shown yet.
+ * The first year is free and starts from the bracelet itself (founder, 23 Dec 2026, replacing the
+ * QR code in the box): the first time a Prevelet bracelet connects, claim_bracelet_year (migration
+ * 20261223000000) starts 365 days with 2 caregiver places, once per bracelet. Nothing to scan.
  *
- * The code is checked by the server (redeem_membership_code, migration 20261125010000): single
- * use, 365 days from the first redemption, 2 caregiver slots; once redeemed it is restored on the
- * same account without scanning again.
+ *   Bracelet connected → Your first year is free (/membership/free-year) → covered
+ *   (/membership/covered) → Home. Not Now on the bracelet screen goes straight Home; the year starts
+ *   whenever a bracelet is connected later (Profile › My Bracelet, or My Subscription).
  *
- * Activation is required on the onboarding path (no skip on that screen). Existing accounts are
- * not sent there yet (MEMBERSHIP_REQUIRED_FOR_EXISTING): that waits for her decision, and codes
- * must be in the boxes first.
+ * No payment exists yet: renewals must go through Apple In-App Purchase / Google Play Billing, so
+ * the screens only save the person's choice and never say a payment or auto-renewal is set up. The
+ * price is on the server (lib/membershipOffer.ts). WHEN PAYMENTS ARE BUILT: Apple's free trial is
+ * per Apple account, not per bracelet, so never add a second free year on top of this one.
  */
 import { router } from 'expo-router'
 import { supabase } from './supabase'
 import { goBack } from './nav'
-
-export const MEMBERSHIP_REQUIRED_FOR_EXISTING = false
+import { useSettingsStore } from '../stores/settingsStore'
+import { parseOffer, type MembershipOffer } from './membershipOffer'
 
 export interface Membership {
   name: string
@@ -36,12 +35,6 @@ export async function setRenewal(status: 'later' | 'chosen', plan?: 'annual' | '
   return !error && !!(data as { ok?: boolean } | null)?.ok
 }
 
-export type RedeemResult =
-  | { ok: true; membership: Membership; restored: boolean }
-  | { ok: false; reason: 'invalid' | 'too_many' | 'failed' }
-
-export { normalizeCode } from './membershipCode'
-
 export function isActive(m: Membership | null | undefined, now = Date.now()): boolean {
   return !!m && Date.parse(m.expires_at) > now
 }
@@ -54,27 +47,38 @@ export async function fetchMembership(): Promise<Membership | null> {
   return (data as Membership | null) ?? null
 }
 
-export async function redeemCode(code: string): Promise<RedeemResult> {
-  const { data, error } = await supabase.rpc('redeem_membership_code', { p_code: code.trim() })
-  if (error) return { ok: false, reason: 'failed' }
-  const r = data as { ok?: boolean; error?: string; restored?: boolean } & Partial<Membership>
-  if (r?.ok && r.started_at && r.expires_at) {
-    return {
-      ok: true,
-      restored: !!r.restored,
-      membership: { name: r.name ?? 'PREVELET Membership', started_at: r.started_at, expires_at: r.expires_at, caregiver_slots: r.caregiver_slots ?? 2 },
-    }
-  }
-  return { ok: false, reason: r?.error === 'too_many' ? 'too_many' : r?.error === 'invalid' ? 'invalid' : 'failed' }
+/** The renewal price, or null when it can't be read. */
+export async function fetchOffer(): Promise<MembershipOffer | null> {
+  const { data, error } = await supabase.rpc('membership_offer')
+  return error ? null : parseOffer(data)
 }
 
 /**
- * Where the bracelet screen leads (connected or Not Now). On the onboarding path: membership
- * activation, unless this account already has one. Opened later from Profile › My Bracelet:
- * back to where it came from, as before.
+ * What the bracelet gave:
+ *   'offer'   the year is running and the person hasn't seen or answered the free-year screen yet
+ *   'active'  the year is running, nothing to show
+ *   'used'    this bracelet already gave its free year
+ *   'none'    not a Prevelet bracelet, no bracelet, no connection, a demo account…
  */
-export async function afterBracelet(onboarding: boolean): Promise<void> {
-  if (!onboarding) { goBack('/(patient)'); return }
-  const m = await fetchMembership().catch(() => null)
-  router.replace((isActive(m) ? '/(patient)' : '/membership/activate') as never)
+export type ClaimResult = 'offer' | 'active' | 'used' | 'none'
+
+/** Start the free year from the bracelet this phone is paired with. Safe to repeat. */
+export async function claimBraceletYear(): Promise<ClaimResult> {
+  const { pairedBand, pairedBandId } = useSettingsStore.getState()
+  if (!pairedBand) return 'none'
+  try {
+    const { data, error } = await supabase.rpc('claim_bracelet_year', { p_band_id: pairedBandId, p_band_name: pairedBand })
+    const r = data as { ok?: boolean; error?: string; renewal_status?: string } | null
+    if (error || !r) return 'none'
+    if (r.ok) return r.renewal_status === 'not_set' ? 'offer' : 'active'
+    return r.error === 'used' ? 'used' : 'none'
+  } catch {
+    return 'none'
+  }
+}
+
+/** Where the bracelet screens lead: Home while setting up, otherwise back to where they were opened. */
+export function afterBracelet(onboarding: boolean): void {
+  if (onboarding) router.replace('/(patient)' as never)
+  else goBack('/(patient)')
 }
